@@ -14,6 +14,7 @@ import {
   HOME_WEEK_MS,
   buildOnce,
   countHomeNew,
+  countHomeStoriesNew,
   feedAfter,
   feedWatermark,
   feedNewsAt,
@@ -21,6 +22,10 @@ import {
   homeAccount,
   readHomeFeed,
 } from "@elixir-mcp/tools/activity/home-feed";
+import {
+  homeReadsDirect,
+  readOrFallback,
+} from "@elixir-mcp/tools/activity/story-reads";
 import { gameWeekStartMs } from "@elixir-mcp/record/form";
 import { lastGameWeek } from "@elixir-mcp/record/game-week";
 
@@ -1238,9 +1243,23 @@ export function homeRoutes({
         since < now - 2 * FEED_DAYS_MS
       )
         return json(400, { error: "invalid_since" });
+      // From the stored stories with TimelineStoryHome on (a probe of the
+      // write markers, a count only when one moved: countHomeStoriesNew),
+      // falling back to the stored week's count.
       const row = questionsOnly
         ? null
-        : await countHomeNew(db, account.accountId, since);
+        : await readOrFallback({
+            name: "feed_new",
+            door: "feed_new",
+            db,
+            on: homeReadsDirect(story),
+            read: () =>
+              countHomeStoriesNew(db, account.accountId, since, {
+                timezone: account.timezone ?? "UTC",
+                now,
+              }),
+            fallback: () => countHomeNew(db, account.accountId, since),
+          });
       const live =
         account.kind === "person"
           ? await countNewPosts(db, account.accountId, since, {
@@ -1252,7 +1271,7 @@ export function homeRoutes({
           : 0;
       return json(200, {
         new: (row?.fresh ?? 0) + live,
-        built_at: row ? row.builtAt.toISOString() : null,
+        built_at: row?.builtAt ? row.builtAt.toISOString() : null,
       });
     },
 

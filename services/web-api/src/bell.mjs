@@ -471,12 +471,18 @@ export async function readBell(
     perf = null,
     comments: commentsOn = false,
     posts: postsOn = false,
+    // The stored stories' switch and wakes (routes/bell.mjs).
+    story = null,
   } = {},
 ) {
   const seen = await seenAt(db, accountId);
   const own = await ownVerifiedPlayers(db, accountId);
   // The bell's own shape: the channels' extra counts stay out of it.
-  const read = await readReactions(db, accountId, own, seen, { wake, perf });
+  const read = await readReactions(db, accountId, own, seen, {
+    wake,
+    perf,
+    story: { on: false, ...(story ?? {}), door: "bell" },
+  });
   let reactions = {
     items: read.items.map(({ fresh: _f, subject_tag: _s, ...it }) => it),
     new: read.new,

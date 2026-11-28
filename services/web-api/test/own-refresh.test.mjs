@@ -364,6 +364,46 @@ test("the follow-up read says when a read landed and wakes the stored week once"
   assert.equal(wakes.length, 1);
 });
 
+test("with the feed read from stories, it is current and a write behind the read is woken", async () => {
+  // A stored week built before the read would say not current; the
+  // stories' read builds a player with news, so it is.
+  await db.query(
+    `update home_feed set built_at = now() - interval '1 hour'
+      where account_id = $1`,
+    [person.accountId],
+  );
+  await readLog(PRIMARY, 0);
+  const woke = [];
+  const r = refreshRoutes({
+    resolveAccount: async () => person,
+    live: makeLive({ enqueue: enqueueJob }),
+    wake: async () => {
+      throw new Error("the stored week is not woken");
+    },
+    story: { on: true, wakeStory: async (tag) => woke.push(tag) },
+  })["GET /api/me/refresh"];
+  const info = console.info;
+  const lines = [];
+  console.info = (s) => lines.push(String(s));
+  let res;
+  try {
+    res = await r(db, { headers: { "x-elixir-client": "web" } });
+  } finally {
+    console.info = info;
+  }
+  const body = JSON.parse(res.body);
+  assert.equal(body.feed_current, true);
+  // PRIMARY was read and has no stories written: woken. ALT was never read.
+  assert.deepEqual(woke, [PRIMARY]);
+  const line = lines
+    .filter((l) => l.includes('"own_refresh_story_read"'))
+    .map((l) => JSON.parse(l));
+  assert.equal(line.length, 1);
+  assert.equal(line[0].behind, 1);
+  assert.equal(line[0].wakes, 1);
+  assert.doesNotMatch(JSON.stringify(line), /#/);
+});
+
 /* --- Any player's battles: the player page's button ------------------- */
 
 const liveday = async () =>

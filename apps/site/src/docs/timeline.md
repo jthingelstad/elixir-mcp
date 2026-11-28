@@ -120,9 +120,10 @@ battle shows as soon as Elixir has recorded it, and a clan's newest stories
 can trail by a couple of minutes while they are written again. A post, a
 cheer and your **New** marker are always read live, and following or
 unfollowing someone, changing a nickname or your time zone shows on your
-next visit. The **N new** button counts a copy of your week that is rebuilt
-every quarter hour while you use your Timeline, so it can light up to about
-twenty minutes after an item arrives.
+next visit. The **N new** button counts from the same stories, so it
+lights up soon after Elixir records a friend's or clan's news: usually
+within a couple of minutes, and at most about seven. A new verified player
+or Stamp isn't counted; you see it the next time you open your Timeline.
 
 Your clan's card beside the feed is kept the same way: your standing, your
 week and the war line are rebuilt in the background at most fifteen minutes
@@ -144,8 +145,8 @@ and the panels beside it read on regardless.
 
 Nothing in the feed moves while you read it. While your Timeline is open and on
 screen, Elixir checks about once a minute (and when you come back to the
-tab) whether your kept week has anything your feed doesn't, including a
-battle recorded late that belongs further down.
+tab) whether the stories of anyone you follow have anything your feed
+doesn't, including a battle recorded late that belongs further down.
 When it does, a small **N new** button appears over the top of the feed,
 staying in view as you scroll. Tap it to read the newest page again and
 jump back to the top. Nothing is checked while the tab is hidden. A new
@@ -587,12 +588,11 @@ seven days and at most 50 items, newest first.
 - New posts, edits, removed and hidden posts, reports and blocks reach
   your feed within an hour. An edit updates the same entry. Your reader may
   keep copies it already downloaded.
-- **How fresh it is:** Elixir keeps a copy of your feed for up to an hour
-  and answers your reader from it. When the copy is renewed, Elixir reads
-  the week it keeps for your Timeline and asks for a new one when that is
-  more than 15 minutes old. So a battle shows up as it did before, plus up
-  to an hour. When nothing has changed, your reader is told so and
-  downloads nothing.
+- **How fresh it is:** your feed reads the same stories as your Timeline.
+  Elixir keeps a copy of your feed for up to five minutes and answers your
+  reader from it, so a friend's battle shows up about five minutes after
+  your Timeline has it. When nothing has changed, your reader is told so
+  and downloads nothing.
 - Elixir itself answers your link up to 60 times an hour. Reads answered
   from the copy don't count.
 

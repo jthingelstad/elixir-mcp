@@ -37,6 +37,10 @@ import {
   cheersFor,
   withCheers as withRecordedCheers,
 } from "@elixir-mcp/tools/activity/cheers";
+import {
+  STORY_READ_PROBES_MS,
+  buildFromStories,
+} from "@elixir-mcp/tools/activity/story-reads";
 import { proofOf } from "./feed.mjs";
 import { timelineItemRef } from "./timeline-item-ref.mjs";
 import { visiblePost } from "./posts.mjs";
@@ -88,15 +92,26 @@ export async function feedItemsFor(db, { accountId, tags, subjects }) {
   const mine = subjects.filter((s) => asked.has(s.tag));
   if (mine.length === 0) return { items: [], tags: [] };
   const toMs = Date.now();
-  const built = await buildTimeline(db, mine, {
-    fromMs: toMs - 7 * 86_400_000,
-    toMs,
-    accountId,
-    interactive: true,
-    // Home's feed leaves the account's administration out; so does this.
-    accountLines: false,
-    // Items only: no entry, so no late count to read.
-    lateCounts: false,
+  // With TimelineStoryHome on, from the same stored rows Home's feed
+  // served (stage 8), so the item a person cheers is the one they saw.
+  const built = await buildFromStories({
+    db,
+    build: buildTimeline,
+    subjects: mine,
+    options: {
+      fromMs: toMs - 7 * 86_400_000,
+      toMs,
+      accountId,
+      interactive: true,
+      // Home's feed leaves the account's administration out; so does this.
+      accountLines: false,
+      // Items only: no entry, so no late count to read.
+      lateCounts: false,
+    },
+    name: "cheer",
+    players: ["budget"],
+    clans: ["budget", "news"],
+    probesMs: STORY_READ_PROBES_MS,
   });
   return {
     items: (built.timeline ?? []).filter(cheerable),
@@ -332,10 +347,15 @@ export async function cheersOnPage(db, { accountId, player, battle }) {
  *  never who. The items are rebuilt for the one player (the bell's way), so
  *  the count is of this week's items as anyone's feed shows them. */
 export async function cheersReceived(db, accountId, tag, fromMs, toMs) {
-  const built = await buildTimeline(
+  // From the player's stored rows with TimelineStoryHome on (stage 8):
+  // the items cheered are the ones the feeds served from them.
+  const built = await buildFromStories({
     db,
-    [{ kind: "player", tag, relationship: "primary", nickname: null }],
-    {
+    build: buildTimeline,
+    subjects: [
+      { kind: "player", tag, relationship: "primary", nickname: null },
+    ],
+    options: {
       fromMs,
       toMs,
       accountId,
@@ -344,7 +364,10 @@ export async function cheersReceived(db, accountId, tag, fromMs, toMs) {
       // Items only: no entry, so no late count to read.
       lateCounts: false,
     },
-  );
+    name: "cheers_received",
+    players: ["budget"],
+    probesMs: STORY_READ_PROBES_MS,
+  });
   const ids = (built.timeline ?? []).filter(cheerable).map((it) => it.id);
   if (ids.length === 0) return 0;
   const { rows } = await db.query(

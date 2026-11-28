@@ -74,10 +74,17 @@ export async function readReactions(
   accountId,
   own,
   seen,
-  { wake = null, perf = null, maxAgeMs = null } = {},
+  { wake = null, perf = null, maxAgeMs = null, story = null } = {},
 ) {
   if (own.length === 0) return { items: [], new: 0, fresh: 0 };
-  const week = await readBellWeek(db, accountId, { own, wake, maxAgeMs });
+  // `story`: how a read from the stored stories goes (readBellStories),
+  // when TimelineStoryHome is on.
+  const week = await readBellWeek(db, accountId, {
+    own,
+    wake,
+    maxAgeMs,
+    story,
+  });
   if (perf) {
     perf.stored = week.stored;
     perf.age_ms = week.ageMs;
@@ -273,8 +280,11 @@ export async function readAwayActivity(
     throw new Error("readAwayActivity: since is required");
   const own = await ownVerifiedPlayers(db, accountId);
   if (own.length === 0) return { own, cheers: [], followers: [] };
+  // Nobody waits on the mail or a push: from the stored stories, every
+  // refused player is built, so an item made since is in it.
   const reactions = await readReactions(db, accountId, own, since, {
     maxAgeMs,
+    story: { door: "away", asWritten: [], probesMs: null },
   });
   const followers = await readFollowers(db, accountId, own, followersSince);
   return {
