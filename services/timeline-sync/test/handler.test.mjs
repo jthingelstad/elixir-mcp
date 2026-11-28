@@ -350,42 +350,6 @@ test("the relay's receipts are read into the quality ledger and their object del
   }
 });
 
-test("a Home week's wake (retired 2026-11-28) is done: one line, no account, its object deleted, nothing built", async () => {
-  const key = `timeline-sync/home.${ACCOUNT}.1.json`;
-  const objects = new Map([
-    [key, JSON.stringify({ v: 1, home_feed: ACCOUNT, since: "soon" })],
-  ]);
-  let connects = 0;
-  const deleted = [];
-  const handler = makeHandler({
-    connect: async () => {
-      connects += 1;
-      return { end: async () => {} };
-    },
-    sync: async () => assert.fail("not an account sync"),
-    stories: async () => assert.fail("not a player's write"),
-    clanStories: async () => assert.fail("not a clan's write"),
-    readObject: async (obj) => objects.get(obj.key) ?? null,
-    deleteObject: async (obj) => {
-      deleted.push(obj.key);
-      objects.delete(obj.key);
-    },
-  });
-  const lines = [];
-  const [log, error] = [console.log, console.error];
-  console.log = (...a) => lines.push(a);
-  console.error = (...a) => lines.push(a);
-  try {
-    const out = await handler({ Records: [record("a", key)] });
-    assert.deepEqual(out, { batchItemFailures: [] });
-  } finally {
-    [console.log, console.error] = [log, error];
-  }
-  assert.deepEqual(deleted, [key]);
-  assert.deepEqual(lines, [["home_feed_retired"]]);
-  assert.equal(connects, 0);
-});
-
 test("web push receipts (2026-11-16) are read by their own reader and their object deleted", async () => {
   const key = "push-receipt/5f0c2d4e-8a1b-4c3d-9e2f-0a1b2c3d4e5f.json";
   const body = { v: 1, subscription_id: "7", notice_id: "n", outcome: "gone" };

@@ -281,20 +281,6 @@ before(async () => {
      values ($1, 'cheers', '2 cheers on your play', '/home', now())`,
     [ids.person],
   );
-  // Their stored Home week (0245, #649).
-  await db.query(
-    `insert into home_feed (account_id, window_from, window_to, build_ms,
-                            timezone, subjects_key, items)
-     values ($1, now() - interval '7 days', now(), 1, 'UTC', 'k', '[]')`,
-    [ids.person],
-  );
-  // Their stored bell week (0247, #649).
-  await db.query(
-    `insert into bell_week (account_id, window_from, window_to, build_ms,
-                            own_key, items)
-     values ($1, now() - interval '7 days', now(), 1, 'k', '[]')`,
-    [ids.person],
-  );
   // Their stored Home clan card (0248, #649).
   await db.query(
     `insert into home_clan_card (account_id, clan_tag, basis, build_ms, card)
@@ -462,8 +448,6 @@ test("a dry run is the default: it reports what would go and writes nothing", as
     push_subscription: 1,
     account_push_pref: 1,
     push_notice: 1,
-    home_feed: 1,
-    bell_week: 1,
     home_clan_card: 1,
     account_stamp_fact: 1,
     account_stamp_earned: 1,
@@ -604,8 +588,6 @@ test("the run removes the person, keeps the game record, and leaves a tombstone"
     "account_push_pref",
     "push_notice",
     "account_visit_day",
-    "home_feed",
-    "bell_week",
     "home_clan_card",
     "account_stamp_fact",
     "account_stamp_earned",
