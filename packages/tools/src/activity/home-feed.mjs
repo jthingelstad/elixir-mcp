@@ -44,6 +44,7 @@ import {
   plainItem,
   readClansStories,
   readPlayersStories,
+  withStatementTimeout,
 } from "./story-store.mjs";
 
 /** The week Home shows: the Timeline's one look-back (lookback.mjs). */
@@ -161,6 +162,25 @@ export async function homeAccount(db, accountId) {
   };
 }
 
+/** The builder's options for Home's week, one place for the stored build
+ *  (buildHomeWeek) and the direct read (readHomeStories), so the two tell
+ *  one week. */
+const homeOptions = ({ fromMs, now, timezone, accountId, accounts, perf }) => ({
+  fromMs,
+  toMs: now,
+  timezone,
+  accountId,
+  interactive: true,
+  accountLines: false,
+  // Items only (Home stores and serves no entry), so no late count to
+  // read, as the bell's week and cheers.
+  lateCounts: false,
+  // The account-level news of the accounts you follow and of the
+  // players you follow: a verified player, a Stamp, a place (0277).
+  people: { accounts, players: true },
+  perf,
+});
+
 /**
  * Build the account's week ending `now` and store it. Home's week leaves
  * the account's own administration out (the bell tells it). Returns the
@@ -192,21 +212,14 @@ export async function buildHomeWeek(
   },
 ) {
   const fromMs = now - HOME_WEEK_MS;
-  const options = {
+  const options = homeOptions({
     fromMs,
-    toMs: now,
+    now,
     timezone,
     accountId,
-    interactive: true,
-    accountLines: false,
-    // Items only (Home stores and serves no entry), so no late count to
-    // read, as the bell's week and cheers.
-    lateCounts: false,
-    // The account-level news of the accounts you follow and of the
-    // players you follow: a verified player, a Stamp, a place (0277).
-    people: { accounts, players: true },
+    accounts,
     perf,
-  };
+  });
   const clansMode = storyBuild === "on" ? storyClans : "off";
   const storedPlayers = { read: readPlayersStories, now: storyNow };
   const storedClans = { read: readClansStories, now: storyNow };
@@ -720,11 +733,27 @@ export async function readHomeWeek(
   }
   if (week.story) logStoryBuild(log, "home_read", week.story);
   if (week.storyClans) logStoryClans(log, "home_read", week.storyClans);
-  // Read live over the stored items, a statement each: highlights, so a
-  // post, an edit or a removal shows at once; attested facts, because who
-  // may see a clan or leaders' fact is decided at the read (factItems),
-  // and a reader who left the clan or lost the role must stop seeing it
-  // now, not at the next build (Codex on #818).
+  return {
+    subjects,
+    fromMs: week.fromMs,
+    toMs: week.toMs,
+    items: await liveOver(db, week, subjects, { accountId, now, timezone }),
+    more: week.more,
+    stored: week.stored,
+    ageMs: week.stored ? age : 0,
+  };
+}
+
+/**
+ * A week's items as Home serves them. Read live over the week's items, a
+ * statement each: highlights, so a post, an edit or a removal shows at
+ * once; attested facts, because who may see a clan or leaders' fact is
+ * decided at the read (factItems), and a reader who left the clan or
+ * lost the role must stop seeing it now, not at the next build (Codex on
+ * #818). Then Clan's own telling over them (clanStoriesFor), newest
+ * first. One function for the stored week and the direct read.
+ */
+async function liveOver(db, week, subjects, { accountId, now, timezone }) {
   const live = { fromMs: week.fromMs, toMs: Math.max(now, week.toMs) };
   const highlights = await windowHighlights(db, subjects, {
     accountId,
@@ -736,29 +765,274 @@ export async function readHomeWeek(
     ...live,
     timezone,
   });
-  const items = (
+  return (
     await clanStoriesFor(
       db,
-      [
-        ...week.items.filter(
-          (it) => it.kind !== "battle_highlight" && it.section !== "attested",
-        ),
-        ...highlights,
-        ...facts,
-      ],
+      [...week.items.filter((it) => !liveItem(it)), ...highlights, ...facts],
       subjects,
       { accountId, ...live, timezone },
     )
   ).sort(feedOrder);
+}
+
+/* ------------------------------------------------------------------ */
+/* Home read directly from the stored stories (2026-11-28)             */
+/* ------------------------------------------------------------------ */
+
+/** TIMELINE_STORY_HOME as a mode: `on` only when it says so. The stack
+ *  sets it (`on` by default); unset, as in tests and local runs, is
+ *  today's stored week. */
+export const storyHomeOf = (v) => (v === "on" ? "on" : "off");
+
+/** Whether a Home read goes direct: TimelineStoryHome on, and both
+ *  stored builds on (players and clans from rows), since the direct read
+ *  is those two seams at request time. Switching either build back off
+ *  puts Home back on its stored week too. */
+export const homeReadsDirect = ({ storyHome, storyBuild, storyClans }) =>
+  storyHome === "on" && storyBuild === "on" && storyClans === "on";
+
+/** Every statement of a direct read stops here: past it the read fails and
+ *  the request is served today's stored week. */
+export const HOME_STORY_STATEMENT_MS = 2_000;
+/** The news probes' time at a read, players and clans each: a person is
+ *  waiting, so a third of the lane's (STORY_PROBES_MS). Past it the rest
+ *  are served as written and woken. */
+export const HOME_STORY_PROBES_MS = 500;
+/** Subjects one read wakes at most (the rest wait for the sweep). */
+const HOME_STORY_WAKES = 5;
+
+/**
+ * The upkeep a Home read still owes the stored week while RSS, the bell
+ * and the New pill read it (step 2 moves them): the same read_at mark
+ * (once an hour) and the same wake past FRESH, so the five-minute run
+ * keeps the row warm for them exactly as before. A missing row is woken,
+ * never built here: the lane builds it, and the next read marks it. Reads
+ * the row's two instants, never its items.
+ */
+async function homeUpkeep(db, accountId, { now, wake }) {
+  const { rows } = await db.query(
+    `select built_at, read_at from home_feed where account_id = $1`,
+    [accountId],
+  );
+  const row = rows[0] ?? null;
+  if ((!row || now - row.built_at.getTime() > HOME_FRESH_MS) && wake)
+    await wake(accountId, now).catch((err) =>
+      console.error(
+        JSON.stringify({
+          at: "home_feed_wake_failed",
+          code: err?.code ?? err?.name ?? null,
+        }),
+      ),
+    );
+  if (row && (!row.read_at || now - row.read_at.getTime() >= READ_MARK_MS))
+    await db.query(`update home_feed set read_at = $2 where account_id = $1`, [
+      accountId,
+      new Date(now),
+    ]);
+}
+
+/**
+ * Home's week read directly from `timeline_story` rows at request time
+ * (docs/notes/2026-11-28-timeline-story-home-read.md): the week ending
+ * `now`, never a stored week up to fifteen minutes old. It is the stored
+ * build's own builder with both seams (buildTimeline's storedPlayers and
+ * storedClans) and Home's own options (homeOptions), then the same live
+ * layer (liveOver), so it tells what a home_feed row built at this
+ * instant would. Nothing is written but the upkeep's read_at.
+ *
+ * When a subject's rows cannot answer:
+ *  - built, as the lane builds it: a player refused for any reason
+ *    (`news` included: a friend's battle learned a minute ago is what Home
+ *    is for, and a player's build is one batched prefetch), and a clan
+ *    refused `unwritten`, `stale`, `span` or `open`;
+ *  - served as written and woken: a clan with `news`, and any subject past
+ *    the probes' budget (`budget`). Its rows are at most one write behind,
+ *    and the wake rewrites them within about two minutes; a clan's build
+ *    is most of a week's cost.
+ *
+ * Every statement runs under HOME_STORY_STATEMENT_MS. Logs one
+ * `home_story_read` line of counts and ms. Throws on any failure: the
+ * caller (readHomeFeed) serves the stored week then.
+ */
+export async function readHomeStories(
+  db,
+  accountId,
+  {
+    timezone,
+    now = Date.now(),
+    wake = null,
+    // (tag, now) => a player's stories wake (story-wake.mjs storyWake),
+    // and a clan's (storyClanWake); null = none (the sweep finds them).
+    wakeStory = null,
+    wakeClan = null,
+    door = "feed",
+    log = console.info,
+    // The wall clock the rows are judged against (tests pin it).
+    storyNow = Date.now(),
+    statementMs = HOME_STORY_STATEMENT_MS,
+    probesMs = HOME_STORY_PROBES_MS,
+    perf = null,
+  },
+) {
+  const started = Date.now();
+  const subjects = await subjectsFor(db, accountId);
+  const accounts = await followedAccountIds(db, accountId);
+  await homeUpkeep(db, accountId, { now, wake });
+  const fromMs = now - HOME_WEEK_MS;
+  const buildStarted = Date.now();
+  const built = await withStatementTimeout(db, statementMs, () =>
+    buildTimeline(db, subjects, {
+      ...homeOptions({ fromMs, now, timezone, accountId, accounts, perf }),
+      storedPlayers: {
+        read: readPlayersStories,
+        now: storyNow,
+        probesMs,
+        asWritten: ["budget"],
+      },
+      storedClans: {
+        read: readClansStories,
+        now: storyNow,
+        probesMs,
+        asWritten: ["budget", "news"],
+      },
+    }),
+  );
+  const buildMs = Date.now() - buildStarted;
+  const week = {
+    fromMs,
+    toMs: now,
+    items: built.timeline ?? [],
+    more: built.timeline_more ?? 0,
+  };
+  const items = await withStatementTimeout(db, statementMs, () =>
+    liveOver(db, week, subjects, { accountId, now, timezone }),
+  );
+  const wakes = await wakeBehind(
+    [
+      ...(built.stored_behind ?? []).map((tag) => [wakeStory, tag]),
+      ...(built.stored_clans_behind ?? []).map((tag) => [wakeClan, tag]),
+    ],
+    storyNow,
+  );
+  const p = built.stored_players ?? {};
+  const c = built.stored_clans ?? {};
+  logHomeStoryRead(log, {
+    door,
+    players_stored: (p.stored ?? 0) - sum(p.as_written),
+    players_as_written: p.as_written ?? {},
+    players_built: p.computed ?? {},
+    clans_stored: (c.stored ?? 0) - sum(c.as_written),
+    clans_as_written: c.as_written ?? {},
+    clans_built: c.computed ?? {},
+    ...(p.error ? { players_error: p.error } : {}),
+    ...(c.error ? { clans_error: c.error } : {}),
+    wakes,
+    read_ms: (p.ms ?? 0) + (c.ms ?? 0),
+    build_ms: buildMs,
+    total_ms: Date.now() - started,
+    items: items.length,
+    more: week.more,
+  });
   return {
     subjects,
-    fromMs: week.fromMs,
-    toMs: week.toMs,
+    fromMs,
+    toMs: now,
     items,
     more: week.more,
-    stored: week.stored,
-    ageMs: week.stored ? age : 0,
+    stored: false,
+    ageMs: 0,
+    direct: true,
   };
+}
+
+const sum = (counts) => Object.values(counts ?? {}).reduce((a, n) => a + n, 0);
+
+/** Wake the writes of the subjects a read served as written, at most
+ *  HOME_STORY_WAKES; a failed wake is a count, never the read's failure.
+ *  Answers `{ sent, failed, cut }`, or 0 when there was nothing to wake. */
+async function wakeBehind(list, now) {
+  const due = list.filter(([wake]) => wake);
+  if (!due.length) return 0;
+  const sent = await Promise.allSettled(
+    due.slice(0, HOME_STORY_WAKES).map(([wake, tag]) => wake(tag, now)),
+  );
+  return {
+    sent: sent.filter((r) => r.status === "fulfilled").length,
+    failed: sent.filter((r) => r.status === "rejected").length,
+    cut: Math.max(0, due.length - HOME_STORY_WAKES),
+  };
+}
+
+/** The one log line of a direct read: counts and ms only, never a tag, a
+ *  name, an account or an item's content. */
+export function logHomeStoryRead(log, line) {
+  try {
+    log(JSON.stringify({ at: "home_story_read", ...line }));
+  } catch {
+    // A log that fails never fails the read.
+  }
+}
+
+/**
+ * Home's week for a read, by the switch: the direct read when
+ * homeReadsDirect, else today's stored week (readHomeWeek), exactly. A
+ * direct read that fails is logged (`home_story_read_failed`, the error's
+ * class and the door) and the request is served the stored week. In
+ * direct mode `window` (a More page's or an evidence read's) is not
+ * pinned: the read is the week ending now, and the caller pages it by its
+ * keyed place (feedAfter) or finds the item by id.
+ */
+export async function readHomeFeed(
+  db,
+  accountId,
+  {
+    storyHome = "off",
+    storyBuild = "off",
+    storyClans = "off",
+    door = "feed",
+    wakeStory = null,
+    wakeClan = null,
+    log = console.info,
+    // The direct read's budgets (readHomeStories); tests lower them.
+    statementMs = HOME_STORY_STATEMENT_MS,
+    probesMs = HOME_STORY_PROBES_MS,
+    ...rest
+  },
+) {
+  if (homeReadsDirect({ storyHome, storyBuild, storyClans }))
+    try {
+      return await readHomeStories(db, accountId, {
+        timezone: rest.timezone,
+        now: rest.now ?? Date.now(),
+        wake: rest.wake ?? null,
+        perf: rest.perf ?? null,
+        ...(rest.storyNow === undefined ? {} : { storyNow: rest.storyNow }),
+        wakeStory,
+        wakeClan,
+        door,
+        log,
+        statementMs,
+        probesMs,
+      });
+    } catch (err) {
+      try {
+        console.error(
+          JSON.stringify({
+            at: "home_story_read_failed",
+            door,
+            error: err?.code ?? err?.name ?? "error",
+          }),
+        );
+      } catch {
+        // Never the read's failure.
+      }
+    }
+  return readHomeWeek(db, accountId, {
+    ...rest,
+    storyBuild,
+    storyClans,
+    log,
+  });
 }
 
 /**

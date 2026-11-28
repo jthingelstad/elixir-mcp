@@ -166,6 +166,16 @@ Parameters:
       again with clans from their stored stories, and one line of
       differences is logged. on - clans come from their stored stories
       when proved current. A deploy never resets it.
+  TimelineStoryHome:
+    Type: String
+    Default: "on"
+    AllowedValues: ["on", "off"]
+    Description: >-
+      Home read directly from the stored Timeline (2026-11-28). on - Home's
+      feed, its pages and the circle assemble the week at each read from
+      the stored stories, when TimelineStoryBuild and TimelineStoryBuildClans
+      are both on. off - Home serves its stored week as before. The stored
+      week is still built either way. A deploy never resets it.
   TimelineStoryClans:
     Type: String
     Default: shadow
@@ -1620,6 +1630,8 @@ Resources:
           # Home's week from stored stories, on a build on read (2026-11-25).
           TIMELINE_STORY_BUILD: !Ref TimelineStoryBuild
           TIMELINE_STORY_BUILD_CLANS: !Ref TimelineStoryBuildClans
+          # Home read directly from the stored stories (2026-11-28).
+          TIMELINE_STORY_HOME: !Ref TimelineStoryHome
           # Web push (2026-11-16): the VAPID PUBLIC key only, which every
           # browser is handed to subscribe; not a secret. The private key
           # stays in the secret and is read by the relay at runtime.

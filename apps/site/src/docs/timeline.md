@@ -114,15 +114,15 @@ Settings › Players & following, or in your circle. Starring one Verified
 player of an account stars all of that account's Verified players you
 follow, because they are one follow.
 
-Elixir builds your week ahead and keeps it, so your Timeline opens at once instead of
-reading seven days of everyone you follow while you wait. A kept week is
-rebuilt every quarter hour while you use your Timeline, so the newest battles can take
-up to about twenty minutes to appear. A post, a cheer and your **New**
-marker are always read live, and following or unfollowing someone, changing a
-nickname or your time zone builds the week again on your next visit. While
-you are away it is still rebuilt every two hours for a week, so a quiet day
-or two never makes you wait; after more than a week away the first visit
-builds it while you wait. Two pages opened at once share one build.
+Elixir keeps the stories of each player and clan you follow, and your
+Timeline puts your week together from them when you open it. So a friend's
+battle shows as soon as Elixir has recorded it, and a clan's newest stories
+can trail by a couple of minutes while they are written again. A post, a
+cheer and your **New** marker are always read live, and following or
+unfollowing someone, changing a nickname or your time zone shows on your
+next visit. The **N new** button counts a copy of your week that is rebuilt
+every quarter hour while you use your Timeline, so it can light up to about
+twenty minutes after an item arrives.
 
 Your clan's card beside the feed is kept the same way: your standing, your
 week and the war line are rebuilt in the background at most fifteen minutes
@@ -133,8 +133,9 @@ exception or leaving the clan builds the card again at once. Otherwise your Time
 kept card first and swaps in a fresh one when it is ready, so an older card
 (up to a week) can show for a moment after a long break.
 
-The feed shows the newest thirty items, and **More** reads the next thirty of
-the same week, so an item never appears twice or goes missing between pages.
+The feed shows the newest thirty items, and **More** reads the next thirty
+after the last one you saw, so an item never appears twice or goes missing
+between pages. Anything newer that arrived meanwhile is at the top next time.
 Each chip counts the week in your chosen mode and filters the items already
 loaded. If no loaded item matches and a later page might, choose **More**
 to keep looking. The **N new** button below counts every mode. If the feed doesn't load (the read took too long or the connection
