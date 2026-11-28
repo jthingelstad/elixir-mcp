@@ -240,6 +240,15 @@ export function makeHandler({
   /** Its clans from their stored rows (stage 6, 2026-11-27): the stack's
    *  TimelineStoryBuildClans; a build on read follows only `on`. */
   storyClans = "off",
+  /** Home read directly from the stored stories (2026-11-28;
+   *  home-feed.mjs readHomeStories): the stack's TimelineStoryHome, `on`
+   *  or `off`, effective only while storyBuild and storyClans are `on`. */
+  storyHome = "off",
+  /** (tag, now) => a player's stories wake, and a clan's (tools
+   *  activity/story-wake.mjs storyWake, storyClanWake): a direct read
+   *  wakes what it served as written. Null = none (the sweep finds it). */
+  storyWake = null,
+  storyClanWake = null,
   /** ({ fromMs, toMs }) => the What's new entries marked for everyone's
    *  Timeline inside a window, as Home's feed items (product-updates.mjs
    *  readProductUpdates, 2026-11-23); null = none. */
@@ -461,6 +470,9 @@ export function makeHandler({
       productUpdates,
       storyBuild,
       storyClans,
+      storyHome,
+      wakeStory: storyWake,
+      wakeClan: storyClanWake,
     }),
     ...playerRoutes({
       resolveAccount,

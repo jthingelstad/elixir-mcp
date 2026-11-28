@@ -558,10 +558,19 @@ export async function readClansStories(
     now = Date.now(),
     statementMs = null,
     probesMs = STORY_PROBES_MS,
+    asWritten = [],
   },
 ) {
   const read = () =>
-    readStories(db, tags, { kind: "clan", fromMs, toMs, basis, now, probesMs });
+    readStories(db, tags, {
+      kind: "clan",
+      fromMs,
+      toMs,
+      basis,
+      now,
+      probesMs,
+      asWritten,
+    });
   return statementMs === null
     ? read()
     : withStatementTimeout(db, statementMs, read);
@@ -587,6 +596,12 @@ export async function readClansStories(
  * statement_timeout (withStatementTimeout). One marker statement and one
  * row select for all the tags; the news probe is one per player, one at
  * a time.
+ *
+ * `asWritten` (Home's direct read, 2026-11-28) names refusals, `budget`
+ * or `news`, whose rows are served as the last write told them instead:
+ * the answer is `{ ok: true, items, written_at, behind: <reason> }`, and
+ * the caller wakes the subject's write. Every other refusal stands, and
+ * `open` is still asked of the rows served behind.
  */
 export async function readPlayersStories(
   db,
@@ -600,6 +615,7 @@ export async function readPlayersStories(
     now = Date.now(),
     statementMs = null,
     probesMs = STORY_PROBES_MS,
+    asWritten = [],
   },
 ) {
   const read = () =>
@@ -611,6 +627,7 @@ export async function readPlayersStories(
       omitSections,
       now,
       probesMs,
+      asWritten,
     });
   return statementMs === null
     ? read()
@@ -693,6 +710,8 @@ async function readStories(
     probesMs = Infinity,
     current = true,
     restore = true,
+    // Refusals served as written (readPlayersStories' asWritten).
+    asWritten = [],
   },
 ) {
   const out = new Map();
@@ -710,6 +729,13 @@ async function readStories(
   const refuse = (tag, reason) => out.set(tag, { ok: false, reason });
   const started = Date.now();
   const serve = [];
+  // Tags served as written, by the refusal they would have had.
+  const behind = new Map();
+  const lenient = (tag, reason) => {
+    if (!asWritten.includes(reason)) return refuse(tag, reason);
+    behind.set(tag, reason);
+    serve.push(tag);
+  };
   for (const tag of wanted) {
     const writtenMs = written.get(tag);
     if (writtenMs === undefined) refuse(tag, "unwritten");
@@ -719,9 +745,10 @@ async function readStories(
     else if (current && !pastOk && now - toMs > STORY_PAST_MS)
       refuse(tag, "past");
     else if (current && clan && basis !== "observed") refuse(tag, "basis");
-    else if (current && Date.now() - started >= probesMs) refuse(tag, "budget");
+    else if (current && Date.now() - started >= probesMs)
+      lenient(tag, "budget");
     else if (current && (await newsOf(kind)(db, tag, writtenMs, now)))
-      refuse(tag, "news");
+      lenient(tag, "news");
     else serve.push(tag);
   }
   if (!serve.length) return out;
@@ -767,6 +794,7 @@ async function readStories(
         ok: true,
         items: restore ? items.map(restoredItem) : items,
         written_at: new Date(written.get(tag)).toISOString(),
+        ...(behind.has(tag) ? { behind: behind.get(tag) } : {}),
       });
   }
   return out;

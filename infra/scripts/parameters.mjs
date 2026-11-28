@@ -115,6 +115,9 @@ export const PRESERVED_PARAMETERS = [
   // Its clans in Home's week (2026-11-27): shadow by default, moved to on
   // or off only by hand.
   "TimelineStoryBuildClans",
+  // Home read directly from the stored stories (2026-11-28): on by
+  // default, switched off only by hand.
+  "TimelineStoryHome",
   // The stored Timeline's clan stories (2026-11-26): shadow by default,
   // switched off only by hand.
   "TimelineStoryClans",

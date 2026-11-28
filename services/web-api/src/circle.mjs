@@ -36,7 +36,7 @@ import { clanmatePlayersSql, visibleFriendSql } from "@elixir-mcp/claims";
 import { notBoatDefense } from "@elixir-mcp/record/boat-defense-sql";
 import { gameWeekStartMs } from "@elixir-mcp/record/form";
 import { shownAt } from "@elixir-mcp/tools/activity/entries";
-import { readHomeWeek } from "@elixir-mcp/tools/activity/home-feed";
+import { readHomeFeed } from "@elixir-mcp/tools/activity/home-feed";
 import { verifiedAvatars } from "./avatars.mjs";
 
 /** A sitting: Home's session card draws these kinds. */
@@ -208,13 +208,7 @@ async function withFaces(db, rows) {
 export async function readCircle(
   db,
   account,
-  {
-    timezone,
-    wake = null,
-    now = Date.now(),
-    storyBuild = "off",
-    storyClans = "off",
-  },
+  { timezone, wake = null, now = Date.now(), story = {} },
 ) {
   const fromMs = gameWeekStartMs(now);
   const from = new Date(fromMs).toISOString();
@@ -232,13 +226,19 @@ export async function readCircle(
       ),
     };
   // Home's stored week, as the feed reads it: built in the background, so
-  // this is one row; a cold account builds it once for both reads.
-  const week = await readHomeWeek(db, account.accountId, {
+  // this is one row; a cold account builds it once for both reads. With
+  // TimelineStoryHome on (2026-11-28), the week ending now, read directly
+  // from the stored stories as the feed reads it.
+  const week = await readHomeFeed(db, account.accountId, {
     timezone,
     now,
     wake,
-    storyBuild,
-    storyClans,
+    storyBuild: story.storyBuild ?? "off",
+    storyClans: story.storyClans ?? "off",
+    storyHome: story.storyHome ?? "off",
+    wakeStory: story.wakeStory ?? null,
+    wakeClan: story.wakeClan ?? null,
+    door: "circle",
   });
   const told = circleItems(
     week?.items ?? [],

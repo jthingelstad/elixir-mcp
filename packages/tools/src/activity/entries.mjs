@@ -5674,12 +5674,17 @@ export async function buildTimeline(
     // Which players were served from rows, and when each was written:
     // the shadow's causes (home-feed.mjs compareWeeks). Never logged.
     finished.stored_written = fromStore.written;
+    // Players served as written (asWritten), whose write the caller
+    // wakes. Never logged.
+    if (fromStore.behind.length) finished.stored_behind = fromStore.behind;
   }
   if (fromClanStore) {
     finished.stored_clans = fromClanStore.counts;
     // Which clans were served from rows, and when each was written: a
     // Map of its own, keyed by clan tag. Never logged.
     finished.stored_clans_written = fromClanStore.written;
+    if (fromClanStore.behind?.length)
+      finished.stored_clans_behind = fromClanStore.behind;
   }
   if (told) finished.clan_told = told;
   return finished;
@@ -5700,7 +5705,15 @@ const STORED_READ_STATEMENT_MS = 500;
 async function storedSubjectStories(
   db,
   tags,
-  { read, now = Date.now(), statementMs = STORED_READ_STATEMENT_MS },
+  {
+    read,
+    now = Date.now(),
+    statementMs = STORED_READ_STATEMENT_MS,
+    // Home's direct read (2026-11-28): its own probe budget, and the
+    // refusals it serves as written (readPlayersStories' asWritten).
+    probesMs = undefined,
+    asWritten = undefined,
+  },
   { fromMs, toMs, basis },
   extra = {},
 ) {
@@ -5708,6 +5721,8 @@ async function storedSubjectStories(
   const out = {
     items: new Map(),
     written: new Map(),
+    // Tags served as written (`asWritten`), whose write the caller wakes.
+    behind: [],
     counts: { stored: 0, computed: {}, ms: 0 },
   };
   const computed = (reason) => {
@@ -5720,6 +5735,8 @@ async function storedSubjectStories(
       toMs,
       basis,
       ...extra,
+      ...(probesMs === undefined ? {} : { probesMs }),
+      ...(asWritten === undefined ? {} : { asWritten }),
       now,
       statementMs,
     });
@@ -5729,11 +5746,17 @@ async function storedSubjectStories(
         out.items.set(tag, a.items);
         out.written.set(tag, Date.parse(a.written_at));
         out.counts.stored += 1;
+        if (a.behind) {
+          out.behind.push(tag);
+          const w = (out.counts.as_written ??= {});
+          w[a.behind] = (w[a.behind] ?? 0) + 1;
+        }
       } else computed(a?.reason ?? "missing");
     }
   } catch (err) {
     out.items.clear();
     out.written.clear();
+    out.behind = [];
     out.counts = { stored: 0, computed: { error: tags.length }, ms: 0 };
     out.counts.error = err?.code ?? err?.name ?? "error";
   }

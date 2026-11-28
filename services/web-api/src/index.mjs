@@ -16,7 +16,12 @@ import {
   homeWeekWake,
   storyBuildOf,
   storyClansBuildOf,
+  storyHomeOf,
 } from "@elixir-mcp/tools/activity/home-feed";
+import {
+  storyClanWake,
+  storyWake,
+} from "@elixir-mcp/tools/activity/story-wake";
 import { makeCardArt, makeSiteShell, shareAssetsIn } from "./routes/battle.mjs";
 import { makeSiteMiss } from "./routes/site-miss.mjs";
 import { makeShareImage } from "./share-image.mjs";
@@ -198,6 +203,12 @@ const handler = makeHandler({
   // Its clans from their stored rows (2026-11-27): the stack's
   // TimelineStoryBuildClans, followed by a build on read only at `on`.
   storyClans: storyClansBuildOf(process.env.TIMELINE_STORY_BUILD_CLANS),
+  // Home read directly from the stored stories (2026-11-28): the stack's
+  // TimelineStoryHome, on unless switched off, and only while both builds
+  // above are on. What it serves as written is woken on the lane.
+  storyHome: storyHomeOf(process.env.TIMELINE_STORY_HOME),
+  storyWake: storyWake(outbox),
+  storyClanWake: storyClanWake(outbox),
   // Product updates in Home's Timeline (2026-11-23): the What's new
   // entries marked for everyone, carried in this bundle from the build.
   productUpdates: readProductUpdates,

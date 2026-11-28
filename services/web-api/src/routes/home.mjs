@@ -19,7 +19,7 @@ import {
   feedNewsAt,
   feedOrder,
   homeAccount,
-  readHomeWeek,
+  readHomeFeed,
 } from "@elixir-mcp/tools/activity/home-feed";
 import { gameWeekStartMs } from "@elixir-mcp/record/form";
 import { lastGameWeek } from "@elixir-mcp/record/game-week";
@@ -694,7 +694,10 @@ function readCursor(raw) {
 /** Home's feed (2026-11-12): the last seven days of everyone you follow,
  *  your clan and you, thirty items a page, newest first (G1). The first page
  *  reads the stored week (home_feed, 0245; #649), or builds it when there is
- *  none to serve; `cursor` reads on in the same week. Each page carries its
+ *  none to serve; `cursor` reads on in the same week. With TimelineStoryHome
+ *  on (2026-11-28) every page reads the week ending now directly from the
+ *  stored stories (home-feed.mjs readHomeStories), and `cursor` reads on
+ *  from its keyed place in that week. Each page carries its
  *  own items' chips, sparklines, battle links and cheers, and the first says
  *  how many items each chip holds across the whole week. */
 async function readFeed(
@@ -707,8 +710,7 @@ async function readFeed(
   mode = null,
   questionsOnly = false,
   productUpdates = null,
-  storyBuild = "off",
-  storyClans = "off",
+  story = {},
 ) {
   const started = Date.now();
   const { timezone, seenTo: seen_to } = await homeAccount(
@@ -721,8 +723,8 @@ async function readFeed(
     window: cursor,
     wake,
     perf,
-    storyBuild,
-    storyClans,
+    story,
+    door: cursor ? "feed_more" : "feed",
   });
   // Posts (2026-11-17): read live over the week by their own audience
   // (posts.mjs); a person's feed only. A post about nothing in the record
@@ -876,6 +878,7 @@ async function readFeed(
       panel: cursor ? "feed_more" : "feed",
       ms: Date.now() - started,
       stored: week.stored,
+      ...(week.direct ? { direct: true } : {}),
       age_ms: week.ageMs ?? null,
       items: all.length,
       parts: perf,
@@ -885,19 +888,25 @@ async function readFeed(
 }
 
 /** The week a feed read serves: the stored one, or, for a page of a week
- *  the store has since replaced (More, evidence), that week built again. */
+ *  the store has since replaced (More, evidence), that week built again.
+ *  Read directly (TimelineStoryHome, 2026-11-28; readHomeFeed), it is the
+ *  week ending now, whatever window a page names. */
 async function feedWeek(
   db,
   account,
-  { timezone, window, wake, perf, storyBuild = "off", storyClans = "off" },
+  { timezone, window, wake, perf, story = {}, door = "feed" },
 ) {
-  const week = await readHomeWeek(db, account.accountId, {
+  const week = await readHomeFeed(db, account.accountId, {
     timezone,
     window: window ? { fromMs: window.fromMs, toMs: window.toMs } : null,
     wake,
     perf,
-    storyBuild,
-    storyClans,
+    storyBuild: story.storyBuild ?? "off",
+    storyClans: story.storyClans ?? "off",
+    storyHome: story.storyHome ?? "off",
+    wakeStory: story.wakeStory ?? null,
+    wakeClan: story.wakeClan ?? null,
+    door,
   });
   if (week) return week;
   const { built, subjects } = await buildFeed(db, account, {
@@ -919,7 +928,7 @@ async function feedWeek(
  *  feed showed it in: Home's week leaves the account's lines out, so the
  *  timeline's own evidence read (with them) can lack an item a busy week
  *  pushed past its cap (Codex on #795). */
-async function readFeedEvidence(db, account, q) {
+async function readFeedEvidence(db, account, q, story = {}) {
   const toMs = Date.parse(q.to ?? "");
   const fromMs = Date.parse(q.from ?? "");
   if (
@@ -936,6 +945,8 @@ async function readFeedEvidence(db, account, q) {
     window: { fromMs, toMs },
     wake: null,
     perf: null,
+    story,
+    door: "evidence",
   });
   const evidence = await readTimelineEvidence(
     db,
@@ -1021,7 +1032,16 @@ export function homeRoutes({
   /** Its clans from their stored rows (stage 6, 2026-11-27): the stack's
    *  TimelineStoryBuildClans; a build on read follows only `on`. */
   storyClans = "off",
+  /** Home read directly from the stored stories (2026-11-28): the
+   *  stack's TimelineStoryHome, effective only while both builds above
+   *  are `on` (home-feed.mjs homeReadsDirect). */
+  storyHome = "off",
+  /** (tag, now) => a player's, and a clan's, stories wake (story-wake.mjs):
+   *  what a direct read served as written is rewritten soon. Null = none. */
+  wakeStory = null,
+  wakeClan = null,
 }) {
+  const story = { storyBuild, storyClans, storyHome, wakeStory, wakeClan };
   return {
     // What the first paint needs, and all it waits for.
     "GET /api/me/home": async (db, event) => {
@@ -1140,7 +1160,7 @@ export function homeRoutes({
       const account = await resolveAccount(db, event);
       if (!account) return json(401, { error: "unauthenticated" });
       const q = event.queryStringParameters ?? {};
-      if (q.evidence_item_id) return readFeedEvidence(db, account, q);
+      if (q.evidence_item_id) return readFeedEvidence(db, account, q, story);
       const cursor = q.cursor ? readCursor(q.cursor) : null;
       if (q.cursor && !cursor) return json(400, { error: "invalid_cursor" });
       // The mode filter (2026-11-17): one of the four, or none for All
@@ -1172,8 +1192,7 @@ export function homeRoutes({
           mode,
           questionsOnly,
           productUpdates,
-          storyBuild,
-          storyClans,
+          story,
         ),
       );
     },
@@ -1191,8 +1210,7 @@ export function homeRoutes({
         readCircle(db, account, {
           timezone: account.timezone ?? timezone ?? "UTC",
           wake,
-          storyBuild,
-          storyClans,
+          story,
         }),
       );
       return json(200, { circle });
