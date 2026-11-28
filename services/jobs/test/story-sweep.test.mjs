@@ -1,6 +1,7 @@
 /**
- * The stored stories' sweep rides Home's five-minute run (stage 2 of the
- * stored Timeline, 2026-11-23): it wakes a recorded player never written,
+ * The stored stories' sweep, the jobs' five-minute run (stage 2 of the
+ * stored Timeline, 2026-11-23; named story_sweep since Home's stored
+ * weeks went, 2026-11-28): it wakes a recorded player never written,
  * answers counts only, and a failure in it never fails the run. Since
  * stage 5 (2026-11-26) it wakes a clan some Timeline reads, never
  * written, too. On a scratch database; the tags are invented
@@ -9,7 +10,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratchDb } from "../../../packages/ingest/test/helpers.mjs";
-import { homeFeeds } from "../src/index.mjs";
+import { storySweep } from "../src/index.mjs";
 
 const P = "#0PQ2VY";
 const C = "#0QRPUY8L";
@@ -47,9 +48,9 @@ after(async () => {
   await ctx?.drop();
 });
 
-test("home_feeds wakes the stories of a recorded player never written", async () => {
+test("the sweep wakes the stories of a recorded player never written", async () => {
   const sent = [];
-  const out = await homeFeeds(ctx.url, {
+  const out = await storySweep(ctx.url, {
     wakeOutbox: async (lane, msg, opts) => sent.push({ lane, msg, opts }),
   });
   assert.equal(out.stories.woken, 1, JSON.stringify(out));
@@ -78,14 +79,14 @@ test("a sweep that fails is counted, and the run still answers", async () => {
   const error = console.error;
   console.error = () => {};
   try {
-    const out = await homeFeeds(ctx.url, {
+    const out = await storySweep(ctx.url, {
       wakeOutbox: async (_lane, msg) => {
         if (msg.story_player)
           throw Object.assign(new Error("x"), { name: "S3" });
       },
     });
     assert.deepEqual(out.stories, { failed: "S3" });
-    assert.equal(typeof out.woken, "number");
+    assert.ok("lifecycle_processed" in out);
   } finally {
     console.error = error;
   }

@@ -26,9 +26,9 @@ export function itemSharingRoutes({
   posts = false,
   comments = false,
   shareImage,
-  // The stored read (routes/player.mjs pageTimeline): a shared sitting is
-  // read as its public session page reads it.
-  storyRead = false,
+  // A test's own stored read (routes/player.mjs storyReadOf): a shared
+  // sitting is read as its public session page reads it.
+  storyRead = null,
 }) {
   const person = async (db, event, write = false) => {
     const account = await resolveAccount(db, event, {

@@ -5,8 +5,8 @@
  * minutes however many arrive at once; no token in the global bucket and a
  * spent daily allowance answer `queued: false` quietly and charge nothing;
  * the allowance is its own bucket, never the MCP live quota's; the
- * follow-up read says when a read landed and wakes Home's
- * stored week once per read. A tap of Check for new battles (2026-11-23)
+ * follow-up read says when a read landed, and wakes the stories of a
+ * player read since they were written. A tap of Check for new battles (2026-11-23)
  * also reads the page player's profile, under the rules readProfile
  * states, and its follow-up read says what the check found. Invented tags
  * only.
@@ -52,7 +52,6 @@ let db;
 const clientsEnded = [];
 let gatewayId;
 let person;
-const wakes = [];
 let routes;
 
 const call = async (
@@ -163,7 +162,6 @@ before(async () => {
     refreshRoutes({
       resolveAccount: async () => account,
       live,
-      wake: async (accountId, now, opts) => wakes.push({ accountId, ...opts }),
     });
 });
 
@@ -181,9 +179,7 @@ beforeEach(async () => {
   await db.query(`delete from job`);
   await db.query(`delete from api_receipt`);
   await db.query(`delete from rate_limit`);
-  await db.query(`delete from home_feed`);
   await db.query(`update budget_state set tokens = 20`);
-  wakes.length = 0;
 });
 
 test("asks for your own verified players' logs only, primary first", async () => {
@@ -330,7 +326,7 @@ test("the route is wired into the web API: signed out is a 401, not a missing ro
   }
 });
 
-test("the follow-up read says when a read landed and wakes the stored week once", async () => {
+test("the follow-up read says when a read landed", async () => {
   await call("POST", person);
   const waiting = await call("GET", person);
   assert.deepEqual(
@@ -340,12 +336,6 @@ test("the follow-up read says when a read landed and wakes the stored week once"
       [ALT, true, null],
     ],
   );
-  // Home's week was built a minute ago; the primary's read lands now.
-  await db.query(
-    `insert into home_feed (account_id, built_at, build_ms, window_from, window_to, timezone, subjects_key, items, more)
-     values ($1, now() - interval '1 minute', 1, now() - interval '7 days', now(), 'UTC', 'k', '[]'::jsonb, 0)`,
-    [person.accountId],
-  );
   await db.query(`update job set status = 'done' where entity_key = $1`, [
     PRIMARY,
   ]);
@@ -353,34 +343,19 @@ test("the follow-up read says when a read landed and wakes the stored week once"
   const landed = await call("GET", person);
   assert.equal(landed.body.players[0].pending, false);
   assert.ok(landed.body.players[0].read_at);
-  assert.equal(landed.body.feed_current, false);
-  assert.equal(wakes.length, 1);
-  assert.equal(wakes[0].accountId, person.accountId);
-  assert.equal(wakes[0].since, landed.body.players[0].read_at);
-  // Built after the read: current, and no wake.
-  await db.query(`update home_feed set built_at = now() + interval '1 second'`);
-  const current = await call("GET", person);
-  assert.equal(current.body.feed_current, true);
-  assert.equal(wakes.length, 1);
+  assert.equal(landed.body.players[1].pending, true);
+  // Nothing written for the read player: the feed's read builds it.
+  assert.equal(landed.body.feed_current, true);
 });
 
-test("with the feed read from stories, it is current and a write behind the read is woken", async () => {
-  // A stored week built before the read would say not current; the
-  // stories' read builds a player with news, so it is.
-  await db.query(
-    `update home_feed set built_at = now() - interval '1 hour'
-      where account_id = $1`,
-    [person.accountId],
-  );
+test("the feed is current and a write behind the read is woken", async () => {
+  // The stories' read builds a player with news, so it is current.
   await readLog(PRIMARY, 0);
   const woke = [];
   const r = refreshRoutes({
     resolveAccount: async () => person,
     live: makeLive({ enqueue: enqueueJob }),
-    wake: async () => {
-      throw new Error("the stored week is not woken");
-    },
-    story: { on: true, wakeStory: async (tag) => woke.push(tag) },
+    story: { wakeStory: async (tag) => woke.push(tag) },
   })["GET /api/me/refresh"];
   const info = console.info;
   const lines = [];

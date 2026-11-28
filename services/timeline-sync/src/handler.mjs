@@ -30,32 +30,23 @@
  * clan an invocation: the model's rounds may take two minutes, and no
  * other wake waits behind them.
  *
- * Home's stored week (home_feed, 0245; #649) is rebuilt by
- * `{ v: 1, home_feed: <account> }`, which a Home read writes when its
- * row is past fresh and the jobs' five-minute run writes for the
- * accounts that read Home lately. A build that fails is logged and
- * dropped, never retried: the next wake builds it, and a read whose row
- * is too old builds it itself. With TIMELINE_STORY_BUILD at `shadow` or
- * `on` (stage 4 of the stored Timeline, 2026-11-25) the build also logs
- * one `home_feed_story_build` line of counts, and, while it is `on`, with
- * TIMELINE_STORY_BUILD_CLANS at `shadow` or `on` (stage 6, 2026-11-27),
- * one `home_feed_story_clans` line.
+ * A `{ v: 1, home_feed: <account> }` wake (Home's stored week, removed
+ * 2026-11-28) is dropped as done, with one `home_feed_retired` line: one
+ * written before the deploy that removed the week can still arrive.
  *
- * A recorded player's stored stories (timeline_story, stage 2 of the
- * stored Timeline, 2026-11-23) are rewritten by `{ v: 1, story_player,
- * since }`, which an admission about the player writes once a minute and
- * the jobs' five-minute run writes for what no admission announces. A
+ * A recorded player's stored stories (timeline_story) are rewritten by
+ * `{ v: 1, story_player, since }`, which an admission about the player
+ * writes once a minute, a reader that served its rows as written writes,
+ * and the jobs' five-minute sweep writes for what no admission announces. A
  * write already begun after `since` serves it without a build. A failed
  * write is logged (its error's class, never the tag) and dropped: the
  * player's record is then newer than its write, and the next sweep wakes
  * it again.
  *
- * A clan's stored stories (stage 5, 2026-11-26) are rewritten by `{ v: 1,
- * story_clan, since }`, which only the jobs' sweep writes. With
- * TIMELINE_STORY_CLANS at `shadow` the write is compared with the clan
- * built live, and one `timeline_story_clan_shadow` line of counts and
- * story ids is logged (no tag). A failed write is logged by its error's
- * class and dropped, as a player's is.
+ * A clan's stored stories are rewritten by `{ v: 1, story_clan, since }`,
+ * which the jobs' sweep and a reader that served its rows as written
+ * write. A failed write is logged by its error's class and dropped, as a
+ * player's is.
  *
  * The relay's receipts for the quality ledger (0222: what Discord
  * answered for each post) arrive on discord-receipt/ and are read into
@@ -88,7 +79,6 @@ const LANES = [
  *   shareClanDiscord?: (db: any, clanTag: string) => Promise<object>,
  *   receipts?: ((db: any, msg: object) => Promise<object | null>) | null,
  *   pushReceipts?: ((db: any, msg: object) => Promise<object | null>) | null,
- *   homeFeed?: ((db: any, accountId: string, opts?: { since?: string }) => Promise<object>) | null,
  *   stories?: ((db: any, playerTag: string, opts: { since: string | null }) => Promise<object>) | null,
  *   clanStories?: ((db: any, clanTag: string, opts: { since: string | null }) => Promise<object>) | null,
  *   readObject: (obj: {bucket: string, key: string}) => Promise<string | null>,
@@ -103,7 +93,6 @@ export function makeHandler({
   shareClanDiscord = null,
   receipts = null,
   pushReceipts = null,
-  homeFeed = null,
   stories = null,
   clanStories = null,
   readObject,
@@ -145,52 +134,9 @@ export function makeHandler({
         if (out === null) console.error("discord_receipt_bad");
         else console.log("discord_receipt", JSON.stringify(out));
       } else if (msg?.v === 1 && typeof msg.home_feed === "string") {
-        if (!UUID.test(msg.home_feed) || !homeFeed) return "bad_message";
-        try {
-          // `since`: a week built after this read (own refresh, 2026-11-14).
-          const since =
-            typeof msg.since === "string" &&
-            Number.isFinite(Date.parse(msg.since))
-              ? msg.since
-              : null;
-          const out = await homeFeed(
-            await db(),
-            msg.home_feed,
-            since ? { since } : {},
-          );
-          // Stage 4's comparison is a line of its own, with no account,
-          // tag, name or content (home-feed.mjs logStoryBuild), and stage
-          // 6's another (logStoryClans).
-          const {
-            story = null,
-            story_clans: storyClans = null,
-            ...built
-          } = out ?? {};
-          console.log("home_feed_built", msg.home_feed, JSON.stringify(built));
-          if (story)
-            console.log(
-              JSON.stringify({
-                at: "home_feed_story_build",
-                door: "home_sync",
-                ...story,
-              }),
-            );
-          if (storyClans)
-            console.log(
-              JSON.stringify({
-                at: "home_feed_story_clans",
-                door: "home_sync",
-                ...storyClans,
-              }),
-            );
-        } catch (err) {
-          console.error(
-            "home_feed_failed",
-            msg.home_feed,
-            err?.code ?? err?.name ?? "error",
-            err?.message,
-          );
-        }
+        // Home's stored week is gone (2026-11-28): a wake written before
+        // the deploy is done, never a dead letter. No account in the line.
+        console.log("home_feed_retired");
       } else if (msg?.v === 1 && typeof msg.story_player === "string") {
         if (!isCanonicalTag(msg.story_player) || !stories) return "bad_message";
         const since =
@@ -217,14 +163,8 @@ export function makeHandler({
             ? msg.since
             : null;
         try {
-          const { shadow = null, ...out } =
-            (await clanStories(await db(), msg.story_clan, { since })) ?? {};
+          const out = await clanStories(await db(), msg.story_clan, { since });
           console.log("timeline_story_clan_written", JSON.stringify(out));
-          // One line a write: counts, story ids and a short hash, no tag.
-          if (shadow)
-            console.log(
-              JSON.stringify({ at: "timeline_story_clan_shadow", ...shadow }),
-            );
         } catch (err) {
           console.error(
             "timeline_story_clan_failed",

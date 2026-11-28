@@ -56,7 +56,7 @@ test("a session sits under each mode it was played in, folded to the four", () =
     modesOf({ kind: "session_standout", facts: { by_mode: { ladder: 1 } } }),
     ["ladder"],
   );
-  // An older stored week without by_mode is about no mode it can name.
+  // An older stored story without by_mode is about no mode it can name.
   assert.deepEqual(modesOf({ kind: "battle_session", facts: {} }), []);
 });
 

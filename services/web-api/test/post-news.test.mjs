@@ -206,26 +206,13 @@ test("Questions polls count only new visible questions before the cap and clear 
     await call("reader", "/api/me/home/feed", { questions: "1" }),
   );
   await people.post({ at: new Date(now - 20_000), question: false });
-  await ctx.db.query(
-    `update home_feed set items=$2::jsonb where account_id=$1`,
-    [
-      people.reader,
-      JSON.stringify([
-        {
-          id: "game-new",
-          kind: "member_joined",
-          at: new Date(now - 20_000).toISOString(),
-        },
-      ]),
-    ],
-  );
   const poll = (since) =>
     call("reader", "/api/me/home/feed/new", { since, questions: "1" });
   assert.equal(
     body(
       await call("reader", "/api/me/home/feed/new", { since: first.watermark }),
     ).new,
-    2,
+    1,
   );
   assert.equal(
     body(await poll(first.watermark)).new,
@@ -312,26 +299,4 @@ test("a Clanmate's question enters the Clan chip and new count, then leaves both
     await ctx.db.query("delete from clan_membership where clan_tag=$1", [clan]);
     await ctx.db.query("delete from clan where clan_tag=$1", [clan]);
   }
-});
-
-test("a cold Timeline whose builder is still busy returns Retry-After", async () => {
-  const account = people.fan;
-  await ctx.db.query("delete from home_feed where account_id=$1", [account]);
-  const key = ["home_feed", account];
-  await ctx.db.query(
-    "select pg_advisory_lock(hashtext($1), hashtext($2))",
-    key,
-  );
-  try {
-    const busy = await call("fan", "/api/me/home/feed");
-    assert.equal(busy.statusCode, 503);
-    assert.equal(busy.headers["retry-after"], "5");
-    assert.equal(JSON.parse(busy.body).error, "unavailable");
-  } finally {
-    await ctx.db.query(
-      "select pg_advisory_unlock(hashtext($1), hashtext($2))",
-      key,
-    );
-  }
-  assert.equal((await call("fan", "/api/me/home/feed")).statusCode, 200);
 });

@@ -3,24 +3,24 @@
  * docs/notes/2026-11-28-timeline-story-readers.md): the bell's week, the
  * activity mail's (and the pushes') read of it, the New pill's probe and
  * count, the RSS feed's validator and week, and the shared seam builder a
- * cheer's check and Clan's Feed use. For each: on tells what the old path
- * tells on the same record, off is the old path, a failure falls back and
- * logs one `*_story_read_failed` line, and the budgets hold. On a scratch
+ * cheer's check and Clan's Feed use. For each: the read tells what a build
+ * from the record tells on the same record, a failure falls back to that
+ * build and logs one `*_story_read_failed` line, and the budgets hold
+ * (docs/notes/2026-11-28-timeline-stored-weeks-removed.md). On a scratch
  * database (golden rule 9). Invented tags throughout
  * (docs/invented-tags.json).
  */
-import { test, before, after, afterEach } from "node:test";
+import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratchDb } from "../../ingest/test/helpers.mjs";
 import {
-  finishedHash,
   storySpan,
   writeSubjectStories,
 } from "../src/activity/story-store.mjs";
 import {
   FEED_PROBE_BUCKET_MS,
   HOME_WEEK_MS,
-  countHomeStoriesNew,
+  countHomeNew,
   feedNewsAt,
   feedProbeTag,
   liveItem,
@@ -29,11 +29,8 @@ import {
   readHomeStories,
 } from "../src/activity/home-feed.mjs";
 import { readAwayActivity } from "../src/activity/bell.mjs";
-import {
-  buildFromStories,
-  setStoryReads,
-  storyReadsOn,
-} from "../src/activity/story-reads.mjs";
+import { buildFromStories } from "../src/activity/story-reads.mjs";
+import { finishedHash } from "./story-compare.mjs";
 import { buildTimeline, subjectsFor } from "../src/activity/entries.mjs";
 
 const K1 = "#0UCRV80"; // a followed clan, written
@@ -48,7 +45,6 @@ const DAY = 24 * H;
 const NOW = Date.now();
 const TZ = "America/Chicago";
 const iso = (ms) => new Date(ms).toISOString();
-const on = { storyHome: "on", storyBuild: "on", storyClans: "on" };
 
 let ctx;
 let db;
@@ -190,22 +186,11 @@ before(async () => {
   await writeSubjectStories(db, "player", P, storySpan(now));
 });
 
-afterEach(() => setStoryReads());
-
 after(async () => {
   await ctx?.drop();
 });
 
 const own = () => [{ tag: P, name: "Ash" }];
-
-test("the Lambda's switch: off unless all three say on", () => {
-  setStoryReads();
-  assert.equal(storyReadsOn(), false);
-  setStoryReads({ ...on, storyClans: "shadow" });
-  assert.equal(storyReadsOn(), false);
-  setStoryReads(on);
-  assert.equal(storyReadsOn(), true);
-});
 
 test("the bell from stories tells the bell's own build", async () => {
   const now = Date.now();
@@ -213,16 +198,17 @@ test("the bell from stories tells the bell's own build", async () => {
   const direct = await readBellWeek(db, owner, {
     own: own(),
     now,
-    story: { on: true, log, wakeStory: null, wakeClan: null },
+    story: { log, wakeStory: null, wakeClan: null },
   });
   assert.equal(direct.direct, true);
-  const { rows } = await db.query(
-    `select 1 from bell_week where account_id = $1`,
-    [owner],
+  // Built from the record at the same instant (the read made to fail).
+  const { out: week } = await captured(() =>
+    readBellWeek(counted(true), owner, {
+      own: own(),
+      now,
+      story: { wakeStory: null },
+    }),
   );
-  assert.equal(rows.length, 0, "a read from stories stores no bell week");
-  // Off at the same instant: no row, so it builds and stores.
-  const week = await readBellWeek(db, owner, { own: own(), now });
   assert.equal(week.direct, undefined);
   assert.ok(direct.items.length > 0);
   assert.deepEqual(told(direct.items), told(week.items));
@@ -234,31 +220,13 @@ test("the bell from stories tells the bell's own build", async () => {
   assert.equal(JSON.stringify(lines).includes(P), false, "no tag logged");
 });
 
-test("the bell off is the stored week, exactly, whatever the Lambda says", async () => {
-  setStoryReads(on);
-  const now = Date.now();
-  const a = await readBellWeek(db, owner, {
-    own: own(),
-    now,
-    story: { on: false },
-  });
-  const b = await readBellWeek(db, owner, {
-    own: own(),
-    now,
-    story: { on: false },
-  });
-  assert.equal(a.direct, undefined);
-  assert.equal(b.stored, true, "the second read serves the stored row");
-  assert.deepEqual(told(a.items), told(b.items));
-});
-
-test("a failed bell read logs one line and serves the stored week", async () => {
+test("a failed bell read logs one line and builds the week from the record", async () => {
   const now = Date.now();
   const { out, seen } = await captured(() =>
     readBellWeek(counted(true), owner, {
       own: own(),
       now,
-      story: { on: true, door: "bell", wakeStory: null },
+      story: { door: "bell", wakeStory: null },
     }),
   );
   assert.equal(out.direct, undefined);
@@ -269,7 +237,7 @@ test("a failed bell read logs one line and serves the stored week", async () => 
   ]);
 });
 
-test("the activity mail's read is the same with the stories on and off", async () => {
+test("the activity mail reads the stories and tells a fresh cheer", async () => {
   const items = await readBellWeek(db, owner, {
     own: own(),
     now: Date.now(),
@@ -281,14 +249,13 @@ test("the activity mail's read is the same with the stories on and off", async (
     [cheerer, id],
   );
   const since = new Date(Date.now() - H);
-  setStoryReads();
-  const off = await readAwayActivity(db, owner, { since, maxAgeMs: 0 });
-  setStoryReads({ ...on, wakeStory: null, wakeClan: null });
   const { out: direct, seen } = await captured(() =>
-    readAwayActivity(db, owner, { since, maxAgeMs: 0 }),
+    readAwayActivity(db, owner, { since }),
   );
-  assert.ok(off.cheers.length > 0);
-  assert.deepEqual(direct, off);
+  assert.deepEqual(
+    direct.cheers.map((c) => [c.item_id, c.fresh]),
+    [[id, 1]],
+  );
   const [line] = seen.info.filter((l) => l.at === "bell_story_read");
   assert.equal(line.door, "away");
 });
@@ -296,7 +263,7 @@ test("the activity mail's read is the same with the stories on and off", async (
 test("the New pill: nothing moved is one marker statement and 0", async () => {
   const log = spy();
   const wrap = counted();
-  const out = await countHomeStoriesNew(wrap, owner, Date.now(), {
+  const out = await countHomeNew(wrap, owner, Date.now(), {
     timezone: TZ,
     log,
   });
@@ -334,7 +301,7 @@ test("the New pill counts what the feed shows newer than the mark", async () => 
       .map((it) => it.id),
   );
   const log = spy();
-  const out = await countHomeStoriesNew(db, owner, since, {
+  const out = await countHomeNew(db, owner, since, {
     timezone: TZ,
     now,
     log,
@@ -352,13 +319,13 @@ test("the New pill counts what the feed shows newer than the mark", async () => 
 
 test("the New pill misses a battle until its write, then counts it", async () => {
   const mark = Date.now();
-  const before = await countHomeStoriesNew(db, owner, mark, {
+  const before = await countHomeNew(db, owner, mark, {
     timezone: TZ,
     log: () => {},
   });
   assert.equal(before.fresh, 0);
   await battle(P, null, mark + 1, mark + 2);
-  const unwritten = await countHomeStoriesNew(db, owner, mark, {
+  const unwritten = await countHomeNew(db, owner, mark, {
     timezone: TZ,
     now: mark + 3,
     log: () => {},
@@ -366,7 +333,7 @@ test("the New pill misses a battle until its write, then counts it", async () =>
   assert.equal(unwritten.fresh, 0, "not counted before its write");
   await new Promise((r) => setTimeout(r, 5));
   await writeSubjectStories(db, "player", P, storySpan(Date.now()));
-  const written = await countHomeStoriesNew(db, owner, mark, {
+  const written = await countHomeNew(db, owner, mark, {
     timezone: TZ,
     log: () => {},
   });
@@ -419,7 +386,7 @@ test("RSS from stories: the feed's own build, and the validator", async () => {
   assert.notEqual(a, await feedProbeTag(db, subjects, { now }));
 });
 
-test("buildFromStories: on tells what off builds; a failure is off", async () => {
+test("buildFromStories tells what a build from the record tells; a failure is that build", async () => {
   const now = Date.now();
   const subjects = (await subjectsFor(db, owner)).filter(
     (s) => s.kind !== "clan" || s.tag === K1,
@@ -442,21 +409,12 @@ test("buildFromStories: on tells what off builds; a failure is off", async () =>
     players: ["budget"],
     clans: ["budget", "news"],
     probesMs: 500,
-    on: true,
     log,
   });
-  const off = await buildFromStories({
-    db,
-    build: buildTimeline,
-    subjects,
-    options,
-    name: "cheer",
-    on: false,
-    log,
-  });
+  const off = await buildTimeline(db, subjects, options);
   assert.deepEqual(told(direct.timeline), told(off.timeline));
   const lines = log.of("cheer_story_read");
-  assert.equal(lines.length, 1, "off logs no story line");
+  assert.equal(lines.length, 1);
   assert.equal(lines[0].clans_stored, 1);
   const { out, seen } = await captured(() =>
     buildFromStories({
@@ -465,7 +423,6 @@ test("buildFromStories: on tells what off builds; a failure is off", async () =>
       subjects,
       options,
       name: "clan_feed",
-      on: true,
       log,
     }),
   );
@@ -485,7 +442,6 @@ test("the probes' budget: a bell read past it serves rows as written", async () 
     own: own(),
     now: Date.now() + 1,
     story: {
-      on: true,
       probesMs: 0,
       storyNow: Date.now() + 1,
       wakeStory: async (tag) => woke.push(tag),
@@ -502,7 +458,6 @@ test("the probes' budget: a bell read past it serves rows as written", async () 
     own: own(),
     now: Date.now() + 1,
     story: {
-      on: true,
       door: "away",
       asWritten: [],
       probesMs: null,
@@ -520,7 +475,6 @@ test("the probes' budget: a bell read past it serves rows as written", async () 
     own: own(),
     now: Date.now() + 1,
     story: {
-      on: true,
       storyNow: Date.now() + 1,
       wakeStory: async (tag) => woke3.push(tag),
       log: log3,
@@ -537,7 +491,7 @@ test("Discord and the digest keep building from the record (no seams)", async ()
   // and stored rows are told over 35 days (a clan's over 8): near a
   // window's start the mix can differ from a build (stage 4's `window`
   // and `said_gate` causes), so their output would move. They take no
-  // seam, so the switch cannot change what they send.
+  // seam, so the stored stories cannot change what they send.
   const { readFile } = await import("node:fs/promises");
   const root = new URL("../../../", import.meta.url);
   for (const file of [

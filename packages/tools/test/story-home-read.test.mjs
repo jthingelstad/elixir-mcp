@@ -1,10 +1,10 @@
 /**
  * Home read directly from the stored stories (2026-11-28;
- * docs/notes/2026-11-28-timeline-story-home-read.md): the switch, the
- * direct read telling what a home_feed row built at that instant would,
- * `off` answering exactly today's stored week, the upkeep it still owes
- * the stored row, the fallback on a failure and on the statement budget,
- * the probes' budget serving rows as written and waking them, and news:
+ * docs/notes/2026-11-28-timeline-story-home-read.md,
+ * docs/notes/2026-11-28-timeline-stored-weeks-removed.md): the read
+ * telling what a build from the record at that instant tells, the build
+ * from the record on a failure and on the statement budget, the probes'
+ * budget serving rows as written and waking them, and news:
  * a player built, a clan served as written and woken. On a scratch
  * database (golden rule 9). Invented tags throughout
  * (docs/invented-tags.json).
@@ -13,18 +13,11 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratchDb } from "../../ingest/test/helpers.mjs";
 import {
-  finishedHash,
   storySpan,
   writeSubjectStories,
 } from "../src/activity/story-store.mjs";
-import {
-  HOME_FRESH_MS,
-  homeReadsDirect,
-  readHomeFeed,
-  readHomeStories,
-  readHomeWeek,
-  storyHomeOf,
-} from "../src/activity/home-feed.mjs";
+import { readHomeFeed, readHomeStories } from "../src/activity/home-feed.mjs";
+import { finishedHash } from "./story-compare.mjs";
 
 const K1 = "#0UCRV20"; // followed at comprehensive scope, written
 const K2 = "#0UCRV22"; // followed at activity scope, written
@@ -83,7 +76,15 @@ async function errors(fn) {
   }
 }
 
-const on = { storyHome: "on", storyBuild: "on", storyClans: "on" };
+/** A connection on which the read's bounded transaction fails, `code`:
+ *  the read itself fails, and the build from the record (no seams, no
+ *  transaction) answers. */
+const noStories = (code = "08006") => ({
+  query: (text, ...args) =>
+    text === "begin"
+      ? Promise.reject(Object.assign(new Error("boom"), { code }))
+      : db.query(text, ...args),
+});
 
 before(async () => {
   ctx = await scratchDb("story_home_read");
@@ -143,47 +144,21 @@ after(async () => {
   await ctx?.drop();
 });
 
-test("the switch: direct only with TimelineStoryHome and both builds on", () => {
-  assert.equal(storyHomeOf("on"), "on");
-  for (const v of [undefined, "", "off", "shadow", "ON"])
-    assert.equal(storyHomeOf(v), "off");
-  assert.equal(homeReadsDirect(on), true);
-  for (const k of ["storyHome", "storyBuild", "storyClans"])
-    for (const v of ["off", "shadow"])
-      assert.equal(homeReadsDirect({ ...on, [k]: v }), false, `${k}=${v}`);
-});
-
-test("a direct read tells the week a build at that instant stores", async () => {
+test("a read from the stories tells the week a build from the record tells", async () => {
   const now = Date.now();
   const log = spy();
-  const woke = [];
   const direct = await readHomeFeed(db, reader, {
-    ...on,
     timezone: TZ,
     now,
-    wake: async (id) => woke.push(id),
     log,
   });
-  assert.equal(direct.direct, true);
-  assert.equal(direct.stored, false);
+  assert.equal(direct.built, undefined);
   assert.equal(direct.toMs, now);
-  // No stored row yet: the upkeep wakes the lane, and builds nothing.
-  assert.deepEqual(woke, [reader]);
-  const { rows } = await db.query(
-    `select 1 from home_feed where account_id = $1`,
-    [reader],
+  // The same instant built from the record (every story read refused).
+  const { out: week } = await errors(() =>
+    readHomeFeed(noStories(), reader, { timezone: TZ, now, log: () => {} }),
   );
-  assert.equal(rows.length, 0, "a direct read stores no week");
-  // Today's path at the same instant: no row, so it builds (players and
-  // clans from rows) and stores.
-  const week = await readHomeWeek(db, reader, {
-    timezone: TZ,
-    now,
-    storyBuild: "on",
-    storyClans: "on",
-    log: () => {},
-  });
-  assert.equal(week.stored, false);
+  assert.equal(week.built, true);
   assert.ok(direct.items.length > 0);
   assert.deepEqual(told(direct.items), told(week.items));
   assert.deepEqual(direct.more, week.more);
@@ -207,101 +182,25 @@ test("a direct read tells the week a build at that instant stores", async () => 
   assert.ok(!Object.values(line).includes(reader));
 });
 
-test("off is today's stored week, exactly, and logs no direct read", async () => {
+test("a read that fails builds the week from the record and logs its class", async () => {
   const now = Date.now();
-  for (const story of [
-    { storyHome: "off", storyBuild: "on", storyClans: "on" },
-    { storyHome: "on", storyBuild: "on", storyClans: "shadow" },
-    { storyHome: "on", storyBuild: "off", storyClans: "off" },
-  ]) {
-    const log = spy();
-    const today = await readHomeWeek(db, reader, {
-      timezone: TZ,
-      now,
-      storyBuild: story.storyBuild,
-      storyClans: story.storyClans,
-      log: () => {},
-    });
-    const got = await readHomeFeed(db, reader, {
-      ...story,
-      timezone: TZ,
-      now,
-      log,
-    });
-    assert.equal(today.stored, true);
-    assert.deepEqual(got, today, JSON.stringify(story));
-    assert.equal(JSON.stringify(got), JSON.stringify(today));
-    assert.equal(log.of("home_story_read").length, 0);
-  }
-});
-
-test("the upkeep keeps the stored row read and woken", async () => {
-  const now = Date.now();
-  await db.query(
-    `update home_feed set read_at = null, built_at = $2
-      where account_id = $1`,
-    [reader, new Date(now - HOME_FRESH_MS - MIN)],
-  );
-  const woke = [];
-  await readHomeFeed(db, reader, {
-    ...on,
+  const log = spy();
+  const direct = await readHomeFeed(db, reader, {
     timezone: TZ,
     now,
-    wake: async (id, at) => woke.push([id, at]),
     log: () => {},
   });
-  assert.deepEqual(woke, [[reader, now]]);
-  const {
-    rows: [row],
-  } = await db.query(`select read_at from home_feed where account_id = $1`, [
-    reader,
-  ]);
-  assert.equal(row.read_at.getTime(), now);
-  // A fresh row is neither woken nor marked again within the hour.
-  await db.query(`update home_feed set built_at = $2 where account_id = $1`, [
-    reader,
-    new Date(now),
-  ]);
-  woke.length = 0;
-  await readHomeFeed(db, reader, {
-    ...on,
-    timezone: TZ,
-    now: now + MIN,
-    wake: async (id, at) => woke.push([id, at]),
-    log: () => {},
-  });
-  assert.deepEqual(woke, []);
-  const {
-    rows: [again],
-  } = await db.query(`select read_at from home_feed where account_id = $1`, [
-    reader,
-  ]);
-  assert.equal(again.read_at.getTime(), now);
-});
-
-test("a direct read that fails serves the stored week and logs its class", async () => {
-  const now = Date.now();
-  const failing = {
-    query: (text, ...args) => {
-      if (/select built_at, read_at from home_feed/.test(text))
-        return Promise.reject(
-          Object.assign(new Error("boom"), { code: "08006" }),
-        );
-      return db.query(text, ...args);
-    },
-  };
-  const log = spy();
   const { out, seen } = await errors(() =>
-    readHomeFeed(failing, reader, {
-      ...on,
+    readHomeFeed(noStories(), reader, {
       timezone: TZ,
       now,
       door: "feed_more",
       log,
     }),
   );
-  assert.equal(out.stored, true);
-  assert.equal(out.direct, undefined);
+  assert.equal(out.built, true);
+  assert.deepEqual(told(out.items), told(direct.items));
+  assert.deepEqual(out.more, direct.more);
   const failed = seen.map((s) => JSON.parse(s));
   assert.deepEqual(failed, [
     { at: "home_story_read_failed", door: "feed_more", error: "08006" },
@@ -309,7 +208,7 @@ test("a direct read that fails serves the stored week and logs its class", async
   assert.equal(log.of("home_story_read").length, 0);
 });
 
-test("every statement of a direct read is bounded; past it, the stored week", async () => {
+test("every statement of a read is bounded; past it, the week is built", async () => {
   // A wrapper that sleeps past the budget once, in the live layer's
   // transaction (the read's second): the statement is cancelled (57014).
   const slow = () => {
@@ -352,14 +251,13 @@ test("every statement of a direct read is bounded; past it, the stored week", as
   assert.equal(t.was, "0");
   const { out, seen } = await errors(() =>
     readHomeFeed(slow(), reader, {
-      ...on,
       timezone: TZ,
       now: Date.now(),
       statementMs: 100,
       log: () => {},
     }),
   );
-  assert.equal(out.stored, true);
+  assert.equal(out.built, true);
   assert.deepEqual(
     seen.map((s) => JSON.parse(s)),
     [{ at: "home_story_read_failed", door: "feed", error: "57014" }],

@@ -105,8 +105,7 @@ export async function readClanFeed(
     perf,
   };
   const subjects = [{ kind: "clan", tag: clanTag, scope: "comprehensive" }];
-  // From the clan's stored rows with TimelineStoryHome on (stage 8,
-  // story-reads.mjs): a member is waiting, so a clan with news or past the
+  // From the clan's stored rows (story-reads.mjs): a member is waiting, so a clan with news or past the
   // probes' budget is served as written and woken, as Home serves it; the
   // way back is the build from the record.
   const built = questionsView

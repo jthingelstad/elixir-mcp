@@ -9,8 +9,7 @@
  *
  * When a read is queued, the page polls the cheap follow-up read at the
  * lane's `retry_after_s`, a few times at most, and never while hidden. Once
- * the reads have landed (and Home's stored week has them, or the attempts
- * run out), your Home, player pages and their games are read again, so the
+ * the reads have landed (or the attempts run out), your Home, player pages and their games are read again, so the
  * new battle shows without a reload. An open Home's feed is the exception
  * when the app asked on its own (opening, coming back to the tab): its
  * "N new" pill offers what landed, so nothing moves under the reader. When
@@ -122,8 +121,9 @@ export function makeOwnRefresh({
       const players = r.data?.players ?? [];
       entry = entryOf(players) ?? entry;
       if (players.some(waiting)) continue;
-      // Landed. The feed's stored week builds again after a read (the
-      // follow-up read woke it); give it one short wait, then refresh.
+      // Landed. A `feed_current: false` asks for one short wait before
+      // the refresh; the server answers true since Home's stored week
+      // went (2026-11-28), since the feed's read builds what its rows lack.
       if (r.data?.feed_current === false && feedTries++ < 1) {
         waitS = MIN_WAIT_S;
         i -= 1;
@@ -150,8 +150,8 @@ export function makeOwnRefresh({
       const players = r.data?.players ?? [];
       entry = entryOf(players) ?? entry;
       if (players.some(waiting)) continue;
-      // Landed. As in poll: the stored week builds again after a read, so
-      // give it one short wait before the pages read it.
+      // Landed. As in poll: one short wait only on `feed_current: false`,
+      // which the server no longer answers (2026-11-28).
       if (r.data?.feed_current === false && feedTries++ < 1) {
         waitMs = MIN_WAIT_S * 1000;
         i -= 1;
@@ -201,10 +201,10 @@ export function makeOwnRefresh({
           outcome = "unavailable";
         }
       } else if (players.some((p) => p.state === "fresh")) {
-        // Read in the last two minutes, maybe after this page last read,
-        // and maybe after Home's stored week was built: the follow-up read
-        // wakes that week's rebuild, so ask it once (and once more after a
-        // short wait while the week catches up) before reading again.
+        // Read in the last two minutes, maybe after this page last read:
+        // the follow-up read wakes the stories of a player read since they
+        // were written, so ask it once (and once more after a short wait
+        // on `feed_current: false`) before reading again.
         const s = await status(since).catch(() => null);
         if (s?.ok && s.data?.feed_current === false && !hidden()) {
           await wait(MIN_WAIT_S * 1000);

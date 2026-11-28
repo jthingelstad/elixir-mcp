@@ -1,11 +1,10 @@
 /**
  * The stored read on the player page (stage 3 of the stored Timeline,
- * 2026-11-24): with TimelineStoryRead on and a fresh write, the page, its
- * games' read and its session read answer exactly what they compute, and
- * each logs one `timeline_story_read` line of counts naming its door;
- * every refusal and any error computes; with the switch off nothing reads
- * the rows; the shadow still compares a computed build and says which was
- * served. On a scratch database (golden rule 9).
+ * 2026-11-24; always on since 2026-11-28): with a fresh write, the page,
+ * its games' read and its session read answer exactly what they compute,
+ * and each logs one `timeline_story_read` line of counts naming its door;
+ * every refusal and any error computes. On a scratch database (golden
+ * rule 9).
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -25,7 +24,7 @@ import {
   seedPlayedDeck,
 } from "../../../packages/tools/test/deck-rows.mjs";
 import { makeHandler } from "../src/handler.mjs";
-import { readSitting, shadowStories } from "../src/routes/player.mjs";
+import { readSitting } from "../src/routes/player.mjs";
 
 // Invented tags (docs/invented-tags.json): this repository is public.
 const P = "#0RQ8L9"; // the player, verified by OWNER, followed by READER
@@ -73,7 +72,14 @@ const handlerFor = (key, options) => {
   return handlers.get(key);
 };
 const on = () => handlerFor("on", { storyRead: { log } });
-const off = () => handlerFor("off", {});
+// Computed: a reader that finds nothing written, quietly.
+const off = () =>
+  handlerFor("off", {
+    storyRead: {
+      log: () => {},
+      read: async () => ({ ok: false, reason: "unwritten" }),
+    },
+  });
 async function get(handler, path, query) {
   const r = await handler({
     path,
@@ -390,48 +396,6 @@ test("an error or a slow read computes, and logs the error's class only", async 
   }
   // The connection is clean after the rollback.
   assert.equal((await page(on())) && reads().at(-1).source, "stored");
-});
-
-test("with the switch off nothing reads the rows", async () => {
-  const from = lines.length;
-  await page(handlerFor("off-explicit", { storyRead: false }));
-  await page(off());
-  const { timeline } = await page(off());
-  const sitting = timeline.find((it) => it.kind === "battle_session");
-  await get(off(), "/api/player/evidence", {
-    tag: P,
-    evidence_item_id: sitting.id,
-  });
-  await get(off(), "/api/player/session", {
-    tag: P,
-    id: sitting.id,
-    at: sitting.facts.started_at,
-  });
-  assert.deepEqual(lines.slice(from), []);
-});
-
-test("the shadow beside a stored page compares a computed build and says which was served", async () => {
-  const shadow = (d, tag, built, window, opts) =>
-    shadowStories(d, tag, built, window, { ...opts, log });
-  const both = handlerFor("both", { storyRead: { log }, storyShadow: shadow });
-  const from = lines.length;
-  await page(both);
-  const got = lines.slice(from);
-  const read = got.find((l) => l.at === "timeline_story_read");
-  const summary = got.find((l) => l.at === "timeline_story_shadow");
-  assert.equal(read.source, "stored");
-  assert.equal(summary.served, "stored", JSON.stringify(summary));
-  assert.ok(summary.computed > 0);
-  for (const k of ["only_computed", "only_stored", "revision", "content"])
-    assert.equal(summary[k], 0, `${k}: ${JSON.stringify(summary)}`);
-  // Computed (the stored read refused), the shadow says so.
-  await setWritten(P, Date.now() - 7 * HOUR);
-  const again = lines.length;
-  await page(both);
-  const computed = lines
-    .slice(again)
-    .find((l) => l.at === "timeline_story_shadow");
-  assert.equal(computed.served, "computed");
 });
 
 test("a verification is read live: no row holds it, and a claim removed leaves a stored page at once", async () => {

@@ -73,6 +73,18 @@ ledger should drain, and both doors should serve.
   log read whose seasonId the calendar does not derive (no alarm since
   2026-11-03): read the season table against the log entry; nothing
   relabels itself.
+- **The stored stories.** The five-minute `story_sweep` run (its log
+  line `{"story_sweep": ...}`, a failure `timeline_story_sweep_failed`) wakes the
+  players and clans whose rows are unwritten or behind, and the
+  timeline-sync lane writes them (`timeline_story_written`,
+  `timeline_story_clan_written`). `{timeline_story_staleness}` counts how
+  far behind they are. Every reader of them falls back to a build from
+  the record on any failure and logs one `<name>_story_read_failed` line
+  (`home`, `bell`, `feed_new`, `own_refresh`, `rss`, `clan_feed`,
+  `cheer`, `cheers_received`); the player page logs its
+  `timeline_story_read` line with the reason it computed. A run of them is the store or its budget failing,
+  never a reader down. There is no stored week per account any more
+  (`home_feed` and `bell_week`, removed 2026-11-28).
 - **The doors.** No alarm watches them since 2026-11-03; read the
   metrics. The doors' HTTP 5xx (`AWS/Lambda/Web`), p95 latency
   (`ElixirMCP/Web` `McpDuration`, `CollectorDuration`) and the failures

@@ -449,7 +449,7 @@ export const useHomeFeed = (mode = null, questionsOnly = false) =>
 export const FEED_NEW_POLL_MS = 60_000;
 export const HOME_FEED_NEW_KEY = ["me", "home", "feed-new"];
 
-/** Home's "N new" pill (2026-11-14): how many items the stored week holds
+/** Home's "N new" pill (2026-11-14): how many items the feed holds
  *  newer than `since`, the newest one the feed shows. One cheap read a
  *  minute while Home is open, and when the tab comes back; TanStack holds
  *  the interval while the tab is hidden (refetchIntervalInBackground is

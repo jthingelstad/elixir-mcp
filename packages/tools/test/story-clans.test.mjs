@@ -3,8 +3,8 @@
  * docs/notes/2026-11-26-timeline-story-clans.md): the write stores the
  * clan's 8-day telling with what each window selects it by, a window cut
  * from the rows tells what a build of that window tells at either reader
- * scope, the sweep wakes a due clan, and `off` does nothing. On a scratch
- * database (golden rule 9). Invented tags throughout.
+ * scope, and the sweep wakes a due clan. On a scratch database (golden
+ * rule 9). Invented tags throughout.
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -18,17 +18,14 @@ import {
 } from "../src/activity/entries.mjs";
 import {
   STORY_CLAN_SPAN_DAYS,
-  readClanRows,
+  readClansStories,
   readSubjectStories,
   storiesToWake,
   storySpan,
   writeSubjectStories,
 } from "../src/activity/story-store.mjs";
-import {
-  compareClanStories,
-  refreshClanStories,
-  storyClansOf,
-} from "../src/activity/story-clans.mjs";
+import { refreshClanStories } from "../src/activity/story-clans.mjs";
+import { finishedHash } from "./story-compare.mjs";
 import { TIMELINE_CLANS_SQL } from "../src/recorded-players.mjs";
 
 const CLAN = "#0QRPUY8L";
@@ -206,23 +203,9 @@ test("the clan set is every clan an account's Timeline reads", async () => {
   );
 });
 
-test("off writes and compares nothing", async () => {
-  assert.equal(storyClansOf(undefined), "off");
-  assert.equal(storyClansOf("on"), "off");
-  assert.equal(storyClansOf("shadow"), "shadow");
-  assert.deepEqual(
-    await refreshClanStories(db, CLAN, { mode: "off", now: NOW }),
-    { skipped: "off" },
-  );
-  assert.equal((await clanRows()).length, 0);
-  const { rows } = await db.query(
-    `select 1 from timeline_story_subject where subject_kind = 'clan'`,
-  );
-  assert.equal(rows.length, 0);
-});
-
 test("a write stores the clan's telling, and the reads stay players only", async () => {
-  const out = await refreshClanStories(db, CLAN, { mode: "shadow", now: NOW });
+  const out = await refreshClanStories(db, CLAN, { now: NOW });
+  assert.equal(typeof out.write_ms, "number");
   assert.ok(out.stories > MOMENT_MEMBERS, JSON.stringify(out));
   assert.equal(out.written, out.stories);
   const rows = await clanRows();
@@ -249,12 +232,9 @@ test("a write stores the clan's telling, and the reads stay players only", async
   const standout = rows.find((r) => r.kind === "session_standout");
   assert.equal(standout.item._superset.crossings.length, 4);
   assert.equal(standout.observed_at.getTime(), NOW - DAY);
-  // The log line's fields: counts, ids and a hash, never the tag.
-  assert.ok(out.shadow, "shadow fields");
-  assert.match(out.shadow.clan, /^[0-9a-f]{10}$/);
-  assert.ok(!JSON.stringify(out.shadow).includes(CLAN));
-  for (const tag of [STREAK, BACK, GONE, ROLE])
-    assert.ok(!JSON.stringify(out.shadow).includes(tag));
+  // What the lane logs: counts and ms, never a tag.
+  for (const tag of [CLAN, STREAK, BACK, GONE, ROLE])
+    assert.ok(!JSON.stringify(out).includes(tag));
   await assert.rejects(
     readSubjectStories(db, "clan", CLAN, {
       fromMs: WEEK_FROM,
@@ -282,18 +262,19 @@ test("a second write stores nothing new", async () => {
   );
 });
 
-test("the comparison is clean at both scopes", async () => {
-  const diff = await compareClanStories(db, CLAN, { now: NOW });
+const told = (week) =>
+  week.timeline.map((it) => [it.id, it.revision, finishedHash(it)]);
+
+test("the week cut from the rows is the built week at both scopes", async () => {
+  const counts = {};
   for (const scope of ["comprehensive", "activity"]) {
-    const d = diff[scope];
-    assert.equal(d.only_computed, 0, JSON.stringify(d));
-    assert.equal(d.only_stored, 0, JSON.stringify(d));
-    assert.equal(d.revision, 0, JSON.stringify(d));
-    assert.equal(d.content, 0, JSON.stringify(d));
-    assert.equal(d.order_same, true);
-    assert.ok(d.computed > 0);
+    const built = await builtWeek(scope);
+    const cut = await cutWeek(scope);
+    assert.ok(built.timeline.length > 0, scope);
+    assert.deepEqual(told(cut), told(built), scope);
+    counts[scope] = built.timeline.length;
   }
-  assert.ok(diff.comprehensive.computed > diff.activity.computed);
+  assert.ok(counts.comprehensive > counts.activity);
 });
 
 test("activity scope drops presence, and the moment cap matches the build's", async () => {
@@ -390,7 +371,7 @@ test("standoutInWindow: the first rung only, the last only, or none", async () =
   }
 });
 
-test("a tampered row is named by the comparison", async () => {
+test("a tampered row is what the cut serves, and only that story differs", async () => {
   const row = (await clanRows()).find((r) => r.kind === "returned");
   const item = { ...row.item, facts: { ...row.item.facts, days_away: 99 } };
   await db.query(
@@ -399,16 +380,19 @@ test("a tampered row is named by the comparison", async () => {
     [CLAN, row.story_id, JSON.stringify(item)],
   );
   try {
-    const diff = await compareClanStories(db, CLAN, { now: NOW });
-    assert.equal(diff.comprehensive.content, 1, JSON.stringify(diff));
-    assert.deepEqual(diff.comprehensive.ids.content, [row.story_id]);
-    assert.ok(
-      diff.comprehensive.groups.some(
-        (g) => g.kind === "returned" && g.bucket === "content",
-      ),
+    const differs = async (scope) => {
+      const built = new Map(told(await builtWeek(scope)).map((t) => [t[0], t]));
+      return told(await cutWeek(scope))
+        .filter((t) => JSON.stringify(t) !== JSON.stringify(built.get(t[0])))
+        .map((t) => t[0]);
+    };
+    assert.deepEqual(await differs("comprehensive"), [row.story_id]);
+    const served = (await cutWeek("comprehensive")).timeline.find(
+      (it) => it.id === row.story_id,
     );
+    assert.equal(served.facts.days_away, 99);
     // An activity reader never sees a return: nothing to differ.
-    assert.equal(diff.activity.content, 0);
+    assert.deepEqual(await differs("activity"), []);
   } finally {
     await db.query(
       `update timeline_story set item = $3
@@ -419,16 +403,20 @@ test("a tampered row is named by the comparison", async () => {
 });
 
 test("a read older than the span is refused", async () => {
-  const written = (await readClanRows(db, CLAN, { fromMs: WEEK_FROM }))
-    .written_at;
-  assert.ok(written >= NOW);
+  const now = Date.now();
+  const read = async (tag, fromMs) =>
+    (await readClansStories(db, [tag], { fromMs, toMs: now, now })).get(tag);
+  const ok = await read(CLAN, now - 7 * DAY);
+  assert.equal(ok.ok, true, JSON.stringify(ok.reason));
+  const written = Date.parse(ok.written_at);
   assert.deepEqual(
-    await readClanRows(db, CLAN, {
-      fromMs: written - STORY_CLAN_SPAN_DAYS * DAY - MIN,
-    }),
-    { ok: false, reason: "span" },
+    await read(CLAN, written - STORY_CLAN_SPAN_DAYS * DAY - MIN),
+    {
+      ok: false,
+      reason: "span",
+    },
   );
-  assert.deepEqual(await readClanRows(db, QUIET_CLAN, { fromMs: WEEK_FROM }), {
+  assert.deepEqual(await read(QUIET_CLAN, now - 7 * DAY), {
     ok: false,
     reason: "unwritten",
   });

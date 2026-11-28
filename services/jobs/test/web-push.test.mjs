@@ -10,7 +10,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { scratchDb } from "../../../packages/ingest/test/helpers.mjs";
-import { buildBellWeek } from "../../../packages/tools/src/activity/home-feed.mjs";
 import {
   applyPushReceipt,
   markOpened,
@@ -140,28 +139,32 @@ test("drain: settled cheers, then followers, counted; caps, switches, owed Actio
               ($3, $4, true, 'primary', 'verified', now())`,
       [owner, OWN, follower, FOLLOWER_PLAYER],
     );
-    await buildBellWeek(db, owner, {
-      own: [{ tag: OWN, name: "Invented Owner" }],
-    });
+    // The owner's player's stories as the lane writes them, with one
+    // sitting the bell reads back.
     const at = new Date(Date.now() - 1_800_000).toISOString();
+    const item = {
+      id: ITEM,
+      kind: "battle_session",
+      section: "battles",
+      subject_tag: OWN,
+      at,
+      sort_at: at,
+      observed_at: at,
+      text: "Invented Owner played 12 battles",
+      facts: { name: "Invented Owner", battles: 12, won: 7, lost: 5 },
+    };
     await db.query(
-      `update bell_week set items = items || $2::jsonb where account_id = $1`,
-      [
-        owner,
-        JSON.stringify([
-          {
-            id: ITEM,
-            kind: "battle_session",
-            section: "battles",
-            subject_tag: OWN,
-            at,
-            sort_at: at,
-            observed_at: at,
-            text: "Invented Owner played 12 battles",
-            facts: {},
-          },
-        ]),
-      ],
+      `insert into timeline_story_subject (subject_kind, subject_tag, written_at, stories, build_ms)
+       values ('player', $1, now(), 1, 1)`,
+      [OWN],
+    );
+    await db.query(
+      `insert into timeline_story
+         (subject_kind, subject_tag, story_id, kind, section, revision, at,
+          sort_at, observed_at, visibility, content_hash, item)
+       values ('player', $1, $2, 'battle_session', 'battles', 1, $3, $3, $3,
+               'public', 'x', $4::jsonb)`,
+      [OWN, ITEM, at, JSON.stringify(item)],
     );
 
     const out = [];
@@ -204,7 +207,8 @@ test("drain: settled cheers, then followers, counted; caps, switches, owed Actio
         notice_id: undefined,
         kind: "cheers",
         title: "1 cheer on your play",
-        body: "Invented Owner played 12 battles",
+        // Told from the stored item's facts, as every reader tells it.
+        body: "Invented Owner played 12 battles in one session (7W-5L).",
         url: "/home/player/0QQG0JVQQ",
       },
     );

@@ -227,29 +227,24 @@ export async function refreshOwn(db, live, account, { now = new Date() } = {}) {
 /**
  * Whether the asked reads have landed, for the page that asked: per own
  * player when its log was last read and whether a read is still on its
- * way, and whether Home's stored week was built after the newest of those
- * reads. When it was not, the week is asked to build again (`wake`, the
- * timeline-sync lane, once per read), so a landed battle reaches the feed
- * without waiting for the quarter-hour rebuild. Reads only, apart from
- * that wake. With `tag` and `since` (your own player page's tapped check),
+ * way, and whether the feed shows them (storiesCurrent). Reads only, apart
+ * from the wakes of players whose stories are behind their reads. With
+ * `tag` and `since` (your own player page's tapped check),
  * that player's entry also says what the check found (checkResult).
  */
 export async function refreshStatus(
   db,
   accountId,
   {
-    wake = null,
     now = new Date(),
     tag: asked = null,
     since = null,
-    // `{ on, wakeStory }` (stage 8): with the feed read from the stored
-    // stories, whether it is current is theirs (storiesCurrent).
+    // `{ wakeStory }`: the players' stories' wake (story-wake.mjs).
     story = null,
   } = {},
 ) {
   const tags = await ownPlayers(db, accountId);
   const players = [];
-  let newest = null;
   for (const tag of tags) {
     const s = await logState(db, tag);
     players.push({
@@ -258,30 +253,28 @@ export async function refreshStatus(
       pending: s.pending,
       ...(since && tag === asked ? await checkResult(db, tag, since) : {}),
     });
-    if (s.readAt && (!newest || s.readAt > newest)) newest = s.readAt;
   }
-  if (story?.on)
-    return {
-      players,
-      feed_current: await readOrFallback({
-        name: "own_refresh",
-        door: "own_refresh",
-        db,
-        on: true,
-        read: () =>
-          storiesCurrent(db, players, { wakeStory: story.wakeStory, now }),
-        fallback: () => weekCurrent(db, accountId, newest, { wake, now }),
-      }),
-    };
   return {
     players,
-    feed_current: await weekCurrent(db, accountId, newest, { wake, now }),
+    // A failed check is still current: the feed's read builds what its
+    // rows lack.
+    feed_current: await readOrFallback({
+      name: "own_refresh",
+      door: "own_refresh",
+      db,
+      read: () =>
+        storiesCurrent(db, players, {
+          wakeStory: story?.wakeStory ?? null,
+          now,
+        }),
+      fallback: () => true,
+    }),
   };
 }
 
 /**
- * Whether the feed read from the stored stories shows the landed reads
- * (stage 8, 2026-11-28): always, since the feed's read builds any player
+ * Whether the feed read from the stored stories shows the landed reads:
+ * always, since the feed's read builds any player
  * whose rows lack news the record has (readHomeStories), and your own
  * players come first in its probes. A player whose stories were written
  * before its log read is woken (story-wake.mjs storyWake), so its rows,
@@ -319,32 +312,6 @@ async function storiesCurrent(db, players, { wakeStory = null, now }) {
     total_ms: Date.now() - started,
   });
   return true;
-}
-
-/** Whether Home's stored week was built after the newest landed read; when
- *  not, the week is asked to build again (`wake`). */
-async function weekCurrent(db, accountId, newest, { wake, now }) {
-  const {
-    rows: [row],
-  } = await db.query(
-    `select built_at from home_feed where account_id = $1::uuid`,
-    [accountId],
-  );
-  // No stored week: the next feed read builds one, with the read in it.
-  const feedCurrent =
-    !row || !newest || new Date(row.built_at).getTime() >= newest.getTime();
-  if (!feedCurrent && wake)
-    await wake(accountId, now.getTime(), {
-      since: newest.toISOString(),
-    }).catch((err) =>
-      console.error(
-        JSON.stringify({
-          at: "own_refresh_wake_failed",
-          code: err?.code ?? err?.name ?? null,
-        }),
-      ),
-    );
-  return feedCurrent;
 }
 
 /* ------------------------------------------------------------------------

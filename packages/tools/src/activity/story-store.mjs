@@ -16,18 +16,16 @@
  * (2026-11-26) stores each clan a Timeline reads (TIMELINE_CLANS_SQL)
  * once, at comprehensive over STORY_CLAN_SPAN_DAYS, with what a window
  * selects each item by kept server-only, and cuts a reader's window from
- * the rows (entries.mjs clanWindowItems). The lane compares at write time
- * (story-clans.mjs; docs/notes/2026-11-26-timeline-story-clans.md). Stage
- * 6 (2026-11-27) reads many clans at once (readClansStories) for Home's
- * week alone, through buildTimeline's `storedClans` seam, compared in
- * shadow first (docs/notes/2026-11-27-timeline-story-home-clans.md).
+ * the rows (entries.mjs clanWindowItems; story-clans.mjs writes them,
+ * docs/notes/2026-11-26-timeline-story-clans.md). Many clans are read at
+ * once (readClansStories) through buildTimeline's `storedClans` seam
+ * (docs/notes/2026-11-27-timeline-story-home-clans.md).
  * readSubjectStories and readPlayersStories stay players-only.
  *
- * Stage 1 writes from {timeline_story_backfill} and compares on the
- * player page (compareStories). Stage 2 (2026-11-23) keeps the rows
- * fresh: an admission that wrote facts about a recorded player wakes the
- * timeline-sync lane (story-wake.mjs), whose run calls
- * refreshSubjectStories; the jobs' five-minute home_feeds run wakes what
+ * Stage 1 writes from {timeline_story_backfill}. Stage 2 (2026-11-23)
+ * keeps the rows fresh: an admission that wrote facts about a recorded
+ * player wakes the timeline-sync lane (story-wake.mjs), whose run calls
+ * refreshSubjectStories; the jobs' five-minute story sweep wakes what
  * no admission announces (storiesToWake). Each write stamps
  * timeline_story_subject (0315) with when its build began
  * (docs/notes/2026-11-23-timeline-story-fresh.md). Stage 3 (2026-11-24)
@@ -37,7 +35,9 @@
  * (docs/notes/2026-11-24-timeline-story-read.md). Stage 4 (2026-11-25)
  * reads many players at once (readPlayersStories) for Home's week, through
  * buildTimeline's `storedPlayers` seam
- * (docs/notes/2026-11-25-timeline-story-build.md).
+ * (docs/notes/2026-11-25-timeline-story-build.md). Every Timeline reader
+ * reads them (docs/notes/2026-11-28-timeline-story-readers.md,
+ * docs/notes/2026-11-28-timeline-stored-weeks-removed.md).
  */
 import { createHash } from "node:crypto";
 import {
@@ -47,7 +47,6 @@ import {
   buildTimeline,
   itemVisibility,
   restoredItem,
-  saidStories,
   storedItem,
   timelineNews,
 } from "./entries.mjs";
@@ -120,18 +119,6 @@ export function storyForm(it) {
     content_hash: createHash("sha256").update(canonical(stored)).digest("hex"),
   };
 }
-
-/** A finished item's whole content as one hash, reader's fields included
- *  (its text, its zone, `late`): what two builds of one reader's week
- *  compare (home-feed.mjs compareWeeks). Key order never counts. */
-export const finishedHash = (it) =>
-  createHash("sha256")
-    .update(canonical(plainItem(it)))
-    .digest("hex");
-
-/** An item as plain JSON, its server-only fields as keys: what
- *  changedFields reads when two finished items differ. */
-export const plainItem = (it) => JSON.parse(JSON.stringify(storedItem(it)));
 
 /** The kinds a stored row can be: what timelineNews is asked about when
  *  the sweep and the staleness op look for news since a write. */
@@ -345,32 +332,6 @@ export async function writtenAt(db, kind, tag) {
 }
 
 /**
- * A clan's stored rows for an observed window from `fromMs` (stage 5,
- * 2026-11-26), for the write-time shadow (story-clans.mjs), which reads
- * them right after its own write. Rows by their observed_at column, a
- * superset that clanWindowItems cuts (clanObservedAt). Answers `{ ok:
- * true, items, written_at }`, each item as stored (restoredItem it before
- * a cut, which finishes it in place) and `written_at` in epoch ms, or `{
- * ok: false, reason }`: `unwritten`, or `span` when `fromMs` is older
- * than the STORY_CLAN_SPAN_DAYS the write covered. The same code as
- * readClansStories (readStories), with none of its currency checks: the
- * shadow compares what was just written.
- */
-export async function readClanRows(db, tag, { fromMs }) {
-  const answer = (
-    await readStories(db, [tag], {
-      kind: "clan",
-      fromMs,
-      current: false,
-      restore: false,
-    })
-  ).get(tag);
-  return answer.ok
-    ? { ...answer, written_at: Date.parse(answer.written_at) }
-    : answer;
-}
-
-/**
  * A wake's write (the timeline-sync lane, stage 2): `since` is when the
  * wake was written (ISO), after whatever it announces was committed. A
  * write whose build began at or after it already holds that, so the wake
@@ -449,10 +410,9 @@ export const STORY_FLOOR_MS = 6 * 3_600_000;
 export const SWEEP_WAKES = 25;
 const SWEEP_BUDGET_MS = 20_000;
 /** Clans one sweep wakes at most (stage 5). A clan's wake is its 8-day
- *  build and the shadow's two week builds, on the timeline-sync lane
- *  (180 s a run, ten messages a batch, two runs at once) beside the
- *  players' and Home's wakes; the heaviest clan's three builds are
- *  seconds each, so three a five-minute sweep leaves a batch room and
+ *  build on the timeline-sync lane (180 s a run, ten messages a batch,
+ *  two runs at once) beside the players' wakes; the heaviest clan's build
+ *  is seconds, so three a five-minute sweep leaves a batch room and
  *  rewrites every clan at least each STORY_FLOOR_MS at a few hundred. */
 export const SWEEP_CLANS = 3;
 /** A player written this recently is not probed for news. */
@@ -536,8 +496,8 @@ const STORY_PROBES_MS = 1_500;
  *  - `span`: `fromMs` is older than the STORY_CLAN_SPAN_DAYS the write
  *    covered.
  *  - `past`: `toMs` is more than STORY_PAST_MS before `now`.
- *  - `basis`: anything but `observed`. Only observed weeks were compared
- *    in shadow (stage 5).
+ *  - `basis`: anything but `observed`, the one basis a clan's rows are
+ *    cut by.
  *  - `budget`: the news probes ran out of `probesMs` before this clan.
  *  - `news`: clanNews since the write.
  *  - `open`: a stored standout in the rows says `open` and its sitting's
@@ -688,9 +648,7 @@ const newsOf = (kind) => (kind === "clan" ? clanNews : subjectNews);
 
 /**
  * The one implementation of every stored read: players' (readSubjectStories,
- * readPlayersStories) and clans' (readClansStories, readClanRows).
- * `current: false` (readClanRows, the write-time shadow) asks only
- * `unwritten` and `span`; `restore: false` hands the rows back as stored.
+ * readPlayersStories) and clans' (readClansStories).
  * A player's rows are taken by the basis' column in (fromMs, toMs], of
  * `visibilities` and outside `omitSections`; a clan's are every row whose
  * observed_at column is after `fromMs` (a superset the caller cuts).
@@ -708,8 +666,6 @@ async function readStories(
     now,
     pastOk = false,
     probesMs = Infinity,
-    current = true,
-    restore = true,
     // Refusals served as written (readPlayersStories' asWritten).
     asWritten = [],
   },
@@ -739,16 +695,12 @@ async function readStories(
   for (const tag of wanted) {
     const writtenMs = written.get(tag);
     if (writtenMs === undefined) refuse(tag, "unwritten");
-    else if (current && now - writtenMs > STORY_READ_STALE_MS)
-      refuse(tag, "stale");
+    else if (now - writtenMs > STORY_READ_STALE_MS) refuse(tag, "stale");
     else if (fromMs < writtenMs - spanDays(kind) * DAY_MS) refuse(tag, "span");
-    else if (current && !pastOk && now - toMs > STORY_PAST_MS)
-      refuse(tag, "past");
-    else if (current && clan && basis !== "observed") refuse(tag, "basis");
-    else if (current && Date.now() - started >= probesMs)
-      lenient(tag, "budget");
-    else if (current && (await newsOf(kind)(db, tag, writtenMs, now)))
-      lenient(tag, "news");
+    else if (!pastOk && now - toMs > STORY_PAST_MS) refuse(tag, "past");
+    else if (clan && basis !== "observed") refuse(tag, "basis");
+    else if (Date.now() - started >= probesMs) lenient(tag, "budget");
+    else if (await newsOf(kind)(db, tag, writtenMs, now)) lenient(tag, "news");
     else serve.push(tag);
   }
   if (!serve.length) return out;
@@ -779,20 +731,17 @@ async function readStories(
   const byTag = new Map(serve.map((tag) => [tag, []]));
   for (const r of rows) byTag.get(r.subject_tag)?.push(r.item);
   for (const [tag, items] of byTag) {
-    const open =
-      current &&
-      items.some(
-        (item) =>
-          item.kind === OPEN_SITTING[kind] &&
-          item.facts?.open === true &&
-          now - Date.parse(item.facts.ended_at ?? item.sort_at) >=
-            SESSION_GAP_MS,
-      );
+    const open = items.some(
+      (item) =>
+        item.kind === OPEN_SITTING[kind] &&
+        item.facts?.open === true &&
+        now - Date.parse(item.facts.ended_at ?? item.sort_at) >= SESSION_GAP_MS,
+    );
     if (open) refuse(tag, "open");
     else
       out.set(tag, {
         ok: true,
-        items: restore ? items.map(restoredItem) : items,
+        items: items.map(restoredItem),
         written_at: new Date(written.get(tag)).toISOString(),
         ...(behind.has(tag) ? { behind: behind.get(tag) } : {}),
       });
@@ -1069,218 +1018,5 @@ async function clanStaleness(db, started, now, budgetMs) {
     out.probed += 1;
     if (await clanNews(db, c.tag, c.writtenMs, now)) out.stale += 1;
   }
-  return out;
-}
-
-const SAMPLE = 5;
-/** Content differences whose stored item is read to name the fields. */
-const FIELD_SAMPLE = 10;
-/** Groups one comparison reports at most. */
-const GROUPS = 25;
-/** A story this close to the window's start can differ by the window
- *  alone (a sitting begun before it is cut by the wider fetch, repeats
- *  collapse and first ids are found inside the window, an occurred
- *  ledger row must be observed after `from`, a return at the window's
- *  first battle whose earlier battles a wider window holds). Since stage
- *  3 a return is told at every battle after a gap (presenceOf), so it is
- *  `window` only here, like any other kind. */
-const WINDOW_EDGE_MS = 2 * DAY_MS;
-/** Objects whose own keys are fixed field names, so a difference is
- *  named one level down; every other key is named at the top. */
-const NAMED_DEEP = new Set(["facts", "evidence"]);
-const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
-/** The fields in which a computed and a stored item differ: top-level
- *  keys, and `facts.<k>` or `evidence.<k>` inside those two. Names only,
- *  never a value. */
-export function changedFields(computed, stored) {
-  const out = new Set();
-  const a = computed ?? {};
-  const b = stored ?? {};
-  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    if (canonical(a[k]) === canonical(b[k])) continue;
-    const x = a[k];
-    const y = b[k];
-    const deep =
-      NAMED_DEEP.has(k) &&
-      [x, y].every((v) => v && typeof v === "object" && !Array.isArray(v));
-    if (!deep) {
-      out.add(FIELD_NAME.test(k) ? k : "*");
-      continue;
-    }
-    for (const j of new Set([...Object.keys(x), ...Object.keys(y)]))
-      if (canonical(x[j]) !== canonical(y[j]))
-        out.add(`${k}.${FIELD_NAME.test(j) ? j : "*"}`);
-  }
-  return [...out].sort();
-}
-
-const ms = (v) => (v ? new Date(v).getTime() : null);
-
-/**
- * The stored rows for one subject and window beside a computed timeline,
- * as counts and at most SAMPLE story ids of each kind of difference;
- * never an item's contents. `items` are the computed items (finished or
- * cut by the cap), already filtered as the reader's door filters;
- * `visibilities` the same filter for the rows. A stored row is in the
- * window when its sort_at is, as an occurred read selects.
- *
- * Stage 2 adds what decides stage 3: `written_at` (the subject's last
- * write, 0315), `newest_learned_at` (the newest computed story's
- * observed_at: the newest thing the record knows for the window), `stale`
- * (the record knows something the last write did not), `lag_s` (seconds
- * since the write), and `groups`: each difference counted by story kind,
- * bucket (only_computed, only_stored, revision, content), cause and, for
- * content, the field that differs. The cause is `unwritten` (no write
- * yet, or the story was learned after it), `window` (a story within
- * WINDOW_EDGE_MS of the window's start) or `settled`
- * (neither: what stage 3 must explain). Field names are read from at most
- * FIELD_SAMPLE stored items; past that the field is `unread`.
- */
-export async function compareStories(
-  db,
-  kind,
-  tag,
-  items,
-  { fromMs, toMs, visibilities, now = Date.now() },
-) {
-  // The window's rows as a read serves them: no people item (`unstored`),
-  // and no quiet crossing the window's build would drop (saidStories).
-  const { rows: held } = await db.query(
-    `select story_id, kind, section, revision, content_hash, at, sort_at,
-            observed_at, max(built_at) over () as newest_built_at
-       from timeline_story
-      where subject_kind = $1 and subject_tag = $2
-        and sort_at > $3 and sort_at <= $4
-        and visibility = any($5::text[])
-        and section <> 'people'`,
-    [
-      kind,
-      tag,
-      new Date(fromMs).toISOString(),
-      new Date(toMs).toISOString(),
-      visibilities,
-    ],
-  );
-  const rows = saidStories(held);
-  const writtenMs = await writtenAt(db, kind, tag);
-  const stored = new Map(rows.map((r) => [r.story_id, r]));
-  const out = {
-    computed: 0,
-    stored: rows.length,
-    only_computed: 0,
-    only_stored: 0,
-    revision: 0,
-    content: 0,
-    ids: { only_computed: [], only_stored: [], revision: [], content: [] },
-    newest_built_at: held[0]?.newest_built_at
-      ? new Date(held[0].newest_built_at).toISOString()
-      : null,
-    written_at: writtenMs === null ? null : new Date(writtenMs).toISOString(),
-    lag_s: writtenMs === null ? null : Math.round((now - writtenMs) / 1000),
-    newest_learned_at: null,
-    stale: false,
-    groups: [],
-  };
-  const counted = new Map();
-  const count = (storyKind, bucket, cause, field = null) => {
-    const key = `${storyKind}\u0000${bucket}\u0000${cause}\u0000${field}`;
-    const g = counted.get(key) ?? {
-      kind: storyKind,
-      bucket,
-      cause,
-      field,
-      n: 0,
-    };
-    g.n += 1;
-    counted.set(key, g);
-  };
-  const near = (atMs, sortMs) =>
-    Math.min(atMs ?? Infinity, sortMs ?? Infinity) <= fromMs + WINDOW_EDGE_MS;
-  const causeOf = (learnedMs, atMs, sortMs) => {
-    if (writtenMs === null || (learnedMs ?? 0) > writtenMs) return "unwritten";
-    if (near(atMs, sortMs)) return "window";
-    return "settled";
-  };
-  const note = (bucket, id) => {
-    out[bucket] += 1;
-    if (out.ids[bucket].length < SAMPLE) out.ids[bucket].push(id);
-  };
-  let newestLearned = null;
-  const contentDiffs = [];
-  const seen = new Set();
-  for (const it of items) {
-    if (unstored(it) || seen.has(it.id)) continue;
-    seen.add(it.id);
-    out.computed += 1;
-    const learnedMs = ms(it.observed_at ?? it.at);
-    if (
-      learnedMs !== null &&
-      (newestLearned === null || learnedMs > newestLearned)
-    )
-      newestLearned = learnedMs;
-    const cause = causeOf(learnedMs, ms(it.at), ms(it.sort_at ?? it.at));
-    const row = stored.get(it.id);
-    if (!row) {
-      note("only_computed", it.id);
-      count(it.kind, "only_computed", cause);
-    } else if (row.revision !== (it.revision ?? 1)) {
-      note("revision", it.id);
-      count(it.kind, "revision", cause);
-    } else {
-      const form = storyForm(it);
-      if (row.content_hash !== form.content_hash) {
-        note("content", it.id);
-        contentDiffs.push({ id: it.id, kind: it.kind, cause, item: form.item });
-      }
-    }
-  }
-  out.newest_learned_at =
-    newestLearned === null ? null : new Date(newestLearned).toISOString();
-  out.stale =
-    newestLearned !== null && (writtenMs === null || newestLearned > writtenMs);
-  for (const [id, row] of stored) {
-    if (seen.has(id)) continue;
-    note("only_stored", id);
-    // A row the build no longer tells: the window's, or one a write
-    // since the record moved would take back.
-    const cause =
-      writtenMs === null
-        ? "unwritten"
-        : near(ms(row.at), ms(row.sort_at))
-          ? "window"
-          : out.stale
-            ? "unwritten"
-            : "settled";
-    count(row.kind, "only_stored", cause);
-  }
-  if (contentDiffs.length) {
-    const read = contentDiffs.slice(0, FIELD_SAMPLE);
-    const { rows: items } = await db.query(
-      `select story_id, item from timeline_story
-        where subject_kind = $1 and subject_tag = $2
-          and story_id = any($3::text[])`,
-      [kind, tag, read.map((d) => d.id)],
-    );
-    const byId = new Map(items.map((r) => [r.story_id, r.item]));
-    for (const [i, d] of contentDiffs.entries()) {
-      const fields =
-        i < FIELD_SAMPLE && byId.has(d.id)
-          ? changedFields(d.item, byId.get(d.id))
-          : ["unread"];
-      for (const f of fields.length ? fields : ["unread"])
-        count(d.kind, "content", d.cause, f);
-    }
-  }
-  out.groups = [...counted.values()]
-    .sort(
-      (x, y) =>
-        y.n - x.n ||
-        `${x.kind}${x.bucket}${x.cause}${x.field}`.localeCompare(
-          `${y.kind}${y.bucket}${y.cause}${y.field}`,
-        ),
-    )
-    .slice(0, GROUPS);
-  out.groups_cut = Math.max(0, counted.size - GROUPS);
   return out;
 }

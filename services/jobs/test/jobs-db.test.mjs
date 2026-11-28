@@ -159,7 +159,7 @@ test(
     const asked = signal();
     const run = watch(
       runJob(
-        "home_feeds",
+        "story_sweep",
         null,
         async () => {
           const db = await openJobsClient(p.url);
@@ -185,7 +185,7 @@ test(
     );
     assert.ok(error, "the run must fail");
     assert.equal(error.code, "jobs_db_aborted");
-    assert.match(error.message, /home_feeds: no answer from the database/);
+    assert.match(error.message, /story_sweep: no answer from the database/);
     assert.equal(error.cause?.message, "Query read timeout");
   },
 );
@@ -330,7 +330,7 @@ test("a healthy run keeps its op's statement limit and closes cleanly", async ()
   });
   // The nightly analytics keep the 300 s the function always gave them.
   assert.equal(out, "5min");
-  const tick = await runJob("home_feeds", null, async () => {
+  const tick = await runJob("story_sweep", null, async () => {
     const db = await openJobsClient(ctx.url);
     try {
       return (await db.query("show statement_timeout")).rows[0]

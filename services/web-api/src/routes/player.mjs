@@ -32,10 +32,7 @@ import {
   shownAt,
   storedTimeline,
 } from "@elixir-mcp/tools/activity/entries";
-import {
-  compareStories,
-  readSubjectStories,
-} from "@elixir-mcp/tools/activity/story-store";
+import { readSubjectStories } from "@elixir-mcp/tools/activity/story-store";
 import { TIMELINE_LOOKBACK_DAYS } from "@elixir-mcp/tools/activity/lookback";
 
 import { PAIR_DAYS, playerPairCount } from "@elixir-mcp/record/player-pair";
@@ -207,19 +204,17 @@ const pageItem = (it, fallbackDeck = null) => {
  *  ask for it live. */
 const PAGE_PEOPLE = { accounts: [], players: true };
 
-/** The stored read's statement budget (stage 3 of the stored Timeline,
- *  2026-11-24): the marker, one news probe and one select. Past it, or on
- *  any error, the page computes. */
+/** The stored read's statement budget: the marker, one news probe and
+ *  one select. Past it, or on any error, the page computes. */
 const STORY_READ_MS = 500;
 
-/** The stored read's settings from a door's switch: off (false or null),
- *  on (true), or on with a test's own reader and log. */
+/** The stored read's settings: the store's reader and console.info, or a
+ *  test's own `read` and `log` in their place. */
 export function storyReadOf(storyRead) {
-  if (!storyRead) return null;
   return {
     read: readSubjectStories,
     log: console.info,
-    ...(typeof storyRead === "object" ? storyRead : {}),
+    ...(storyRead && typeof storyRead === "object" ? storyRead : {}),
   };
 }
 
@@ -274,11 +269,11 @@ async function storedPageTimeline(
 /** The page's timeline as the record has it now: the player's public items
  *  in the page's window. The page, its games' read and its session read
  *  (signed in or out) all build it here, so an item's id and evidence
- *  version agree between them. With the stored read on (`storyRead`, the
- *  stack's TimelineStoryRead), each first tries the player's stored
+ *  version agree between them. Each first tries the player's stored
  *  stories and computes only when the store cannot prove them current;
  *  every attempt logs one `timeline_story_read` line of counts, naming
- *  its `door`. The answer says which it served (`served`). */
+ *  its `door`. The answer says which it served (`served`). `storyRead`
+ *  is a test's own reader and log (storyReadOf). */
 const pageTimeline = async (
   db,
   tag,
@@ -301,31 +296,29 @@ const pageTimeline = async (
     (pageGameReader && it.kind === "drop_game") ||
     visibilities.includes(itemVisibility(it));
   const read = storyReadOf(storyRead);
-  if (read) {
-    const started = performance.now();
-    const stored = await storedPageTimeline(db, tag, {
-      fromMs,
-      toMs,
-      now,
-      visibilities,
-      timezone,
-      pageGameReader,
-      filter,
-      read: read.read,
-    });
-    read.log(
-      JSON.stringify({
-        at: "timeline_story_read",
-        door,
-        source: stored.built ? "stored" : "computed",
-        reason: stored.reason ?? null,
-        ...(stored.error ? { error: stored.error } : {}),
-        stories: stored.stories ?? 0,
-        ms: Math.round(performance.now() - started),
-      }),
-    );
-    if (stored.built) return { ...stored.built, served: "stored" };
-  }
+  const started = performance.now();
+  const stored = await storedPageTimeline(db, tag, {
+    fromMs,
+    toMs,
+    now,
+    visibilities,
+    timezone,
+    pageGameReader,
+    filter,
+    read: read.read,
+  });
+  read.log(
+    JSON.stringify({
+      at: "timeline_story_read",
+      door,
+      source: stored.built ? "stored" : "computed",
+      reason: stored.reason ?? null,
+      ...(stored.error ? { error: stored.error } : {}),
+      stories: stored.stories ?? 0,
+      ms: Math.round(performance.now() - started),
+    }),
+  );
+  if (stored.built) return { ...stored.built, served: "stored" };
   const built = await buildTimeline(
     db,
     // The reader's own nickname for this player never reaches the page, and
@@ -558,87 +551,13 @@ export async function readSessionPage(
   };
 }
 
-/** The stored-story shadow's statement budget (stage 1 of the stored
- *  Timeline, 2026-11-23): one select, and the page never waits longer. */
-const SHADOW_MS = 300;
-
-/**
- * The page's computed timeline beside the player's stored stories
- * (timeline_story, 0314), logged as one line of differences: counts of
- * stories only computed, only stored, at another revision or with other
- * content, up to five ids of each, and the newest stored row's built_at,
- * so a difference in a story newer than every write is one no write has
- * seen. Stage 2 (2026-11-23) adds the subject's last write (written_at,
- * lag_s), the newest thing the record knows for the window
- * (newest_learned_at, stale), and one `timeline_story_shadow_diff` line
- * per group of differences (kind, bucket, cause, field, n) before the
- * summary. Never an item's contents or a value, never the tag. The page is already
- * built and is served whatever happens here: the select runs in its own
- * transaction under a SHADOW_MS statement timeout, and any error is a
- * `timeline_story_shadow_failed` line. Nothing is served from the rows.
- */
-export async function shadowStories(
-  db,
-  tag,
-  built,
-  window,
-  { compare = compareStories, log = console.info, served = null } = {},
-) {
-  const started = performance.now();
-  const ms = () => Math.round(performance.now() - started);
-  try {
-    await db.query("begin");
-    try {
-      await db.query("select set_config('statement_timeout', $1, true)", [
-        String(SHADOW_MS),
-      ]);
-      const diff = await compare(
-        db,
-        "player",
-        tag,
-        [...(built.timeline ?? []), ...(built.timeline_dropped ?? [])],
-        { ...window, visibilities: ["public", "member"] },
-      );
-      await db.query("commit");
-      // One line per group, so Logs Insights can sum `n` by kind,
-      // bucket, cause and field; then the page's summary, last.
-      const { groups = [], ...summary } = diff;
-      for (const g of groups)
-        log(JSON.stringify({ at: "timeline_story_shadow_diff", ...g }));
-      log(
-        JSON.stringify({
-          at: "timeline_story_shadow",
-          ...summary,
-          ...(served ? { served } : {}),
-          groups: groups.length,
-          ms: ms(),
-        }),
-      );
-      return diff;
-    } catch (err) {
-      await db.query("rollback").catch(() => {});
-      throw err;
-    }
-  } catch (err) {
-    // The error's class only: its message can carry a value.
-    log(
-      JSON.stringify({
-        at: "timeline_story_shadow_failed",
-        error: err?.code ?? err?.name ?? "error",
-        ms: ms(),
-      }),
-    );
-    return null;
-  }
-}
-
 /** The whole page, for one signed-in reader. */
 async function readPlayerPage(
   db,
   account,
   tag,
   now = Date.now(),
-  { comments = false, storyShadow = null, storyRead = null } = {},
+  { comments = false, storyRead = null } = {},
 ) {
   const { rows } = await db.query(
     `select p.player_tag, p.name, cm.clan_tag, cm.clan_name,
@@ -665,23 +584,6 @@ async function readPlayerPage(
     pageGameReader: account.accountId,
     storyRead,
   });
-  // The stored stories beside it, logged (stage 1): the stack's
-  // TimelineStoryShadow switch; bounded, and never fails the page. When
-  // the page was served from the stored stories (stage 3), the shadow
-  // still compares them with a computed build, made here for it alone,
-  // and says which the page served.
-  if (storyShadow)
-    await storyShadow(
-      db,
-      tag,
-      built.served === "stored"
-        ? await pageTimeline(db, tag, timezone, now, null, {
-            pageGameReader: account.accountId,
-          })
-        : built,
-      { fromMs: now - PAGE_DAYS * 86_400_000, toMs: now },
-      { served: built.served },
-    );
   // A post about a battle (what was a highlight, 0292) is the page's
   // Posts list's, read as the post it is (GET /api/me/posts?player=), so
   // the record's own line for it is left out here: one item, not two.
@@ -981,21 +883,10 @@ export function playerRoutes({
   resolveAccount,
   live = null,
   comments = false,
-  // The stored-story shadow on the page (stage 1, 2026-11-23): true runs
-  // shadowStories, a function runs that instead (tests); false, none.
-  storyShadow = false,
-  // The stored read (stage 3, 2026-11-24, the stack's TimelineStoryRead):
-  // true reads the player's stored stories first on the page, its games'
-  // read and its session read; an object is that with a test's own
-  // `read` or `log`; false never reads them.
-  storyRead = false,
+  // A test's own `read` or `log` for the stored read of the player's
+  // stories (storyReadOf); null = the store's.
+  storyRead = null,
 }) {
-  const shadow =
-    typeof storyShadow === "function"
-      ? storyShadow
-      : storyShadow
-        ? shadowStories
-        : null;
   const liveRead = live ?? makeLive({ enqueue: enqueueJob });
   const rate = webRate;
   return {
@@ -1010,7 +901,6 @@ export function playerRoutes({
         return json(429, { error: "rate_limited" });
       const page = await readPlayerPage(db, account, tag, Date.now(), {
         comments,
-        storyShadow: shadow,
         storyRead,
       });
       if (!page)

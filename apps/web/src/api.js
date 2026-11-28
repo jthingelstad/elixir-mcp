@@ -248,8 +248,9 @@ export const api = {
     }).toString();
     return request("GET", q ? `/api/me/home/feed?${q}` : "/api/me/home/feed");
   },
-  // Home's "N new" pill: how many items the stored week holds newer than
-  // `since`, the newest the feed shows. One cheap statement (2026-11-14).
+  // Home's "N new" pill: how many items the feed holds newer than `since`,
+  // the newest the feed shows: the stories that moved since and the live
+  // posts, never a build (2026-11-28).
   homeFeedNew: (since, questionsOnly = false) =>
     request(
       "GET",

@@ -5,16 +5,14 @@
  * refuses what readPlayersStories refuses, plus `basis` and `open`; the
  * sweep and the staleness op count a clan stored open; buildTimeline's
  * `storedClans` cuts each served clan's window for its subject's scope and
- * the finished week is the built one, item for item; buildHomeWeek's
- * `storyClans` applies only while `storyBuild` is on, and its shadow never
- * fails the stored week. On a scratch database (golden rule 9). Invented
+ * the finished week is the built one, item for item. On a scratch
+ * database (golden rule 9). Invented
  * tags throughout (docs/invented-tags.json).
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratchDb } from "../../ingest/test/helpers.mjs";
 import {
-  finishedHash,
   readClansStories,
   storiesToWake,
   storySpan,
@@ -26,12 +24,8 @@ import {
   followedAccountIds,
   subjectsFor,
 } from "../src/activity/entries.mjs";
-import {
-  HOME_WEEK_MS,
-  buildHomeWeek,
-  readHomeWeek,
-  storyClansBuildOf,
-} from "../src/activity/home-feed.mjs";
+import { HOME_WEEK_MS } from "../src/activity/home-feed.mjs";
+import { finishedHash } from "./story-compare.mjs";
 
 const K1 = "#0UCRL20"; // followed at comprehensive scope
 const K2 = "#0UCRL22"; // followed at activity scope
@@ -99,7 +93,7 @@ const writeClans = async (now = Date.now()) => {
 const writePlayer = () =>
   writeSubjectStories(db, "player", P, storySpan(Date.now()));
 
-/** Home's own options (home-feed.mjs buildHomeWeek). */
+/** Home's own options (home-feed.mjs readHomeFeed). */
 const homeOptions = (toMs = Date.now()) => ({
   fromMs: toMs - HOME_WEEK_MS,
   toMs,
@@ -232,8 +226,6 @@ test("the week from clan rows is the built week, item for item", async () => {
   assert.ok(entryTags.includes(K3));
   // Per clan, the ids its subject told, in a Map of clan tags alone.
   assert.deepEqual([...mix.clan_told.keys()].sort(), [K1, K2, K3].sort());
-  assert.ok(mix.stored_clans_written.has(K1));
-  assert.ok(!mix.stored_clans_written.has(P));
 });
 
 test("each clan refusal, from the players' code", async () => {
@@ -324,157 +316,6 @@ test("a member's own view never reads clan rows", async () => {
     ms: 0,
   });
   assert.equal(week.entries.length, 1);
-});
-
-const storedItems = async () =>
-  (
-    await db.query(
-      `select items::text as t from home_feed where account_id = $1`,
-      [reader],
-    )
-  ).rows[0]?.t;
-const homeWeek = (spy, storyBuild, storyClans, now = Date.now()) =>
-  buildHomeWeek(spy, reader, {
-    subjects,
-    accounts,
-    timezone: "America/Chicago",
-    now,
-    storyBuild,
-    storyClans,
-  });
-
-test("storyClans is read only while storyBuild is on", async () => {
-  for (const storyBuild of ["off", "shadow"])
-    for (const storyClans of ["shadow", "on"]) {
-      const week = await homeWeek(db, storyBuild, storyClans);
-      assert.equal(week.storyClans, undefined, `${storyBuild}/${storyClans}`);
-    }
-  const off = await homeWeek(db, "on", "off");
-  assert.equal(off.storyClans, undefined);
-  assert.equal(off.story.mode, "on");
-});
-
-test("shadow stores the base week and finds no difference; on stores the same", async () => {
-  const now = Date.now();
-  await homeWeek(db, "on", "off", now);
-  const base = await storedItems();
-  await db.query(`delete from home_feed where account_id = $1`, [reader]);
-  const shadow = await homeWeek(db, "on", "shadow", now + 1);
-  assert.equal(await storedItems(), base);
-  const s = shadow.storyClans;
-  assert.equal(s.mode, "shadow");
-  assert.equal(s.clans_stored, 2, JSON.stringify(s));
-  assert.deepEqual(s.clans_computed, { unwritten: 1 });
-  for (const k of ["only_computed", "only_mixed", "revision", "content"])
-    assert.equal(s.diff[k], 0, `${k}: ${JSON.stringify(s.diff)}`);
-  assert.equal(s.diff.order_same, true);
-  for (const k of ["read_ms", "base_ms", "mixed_ms"])
-    assert.equal(typeof s[k], "number", k);
-  // Stage 4's line is unchanged beside it.
-  assert.equal(shadow.story.mode, "on");
-  assert.equal(shadow.story.players_stored, 1);
-  // The log's object carries no tag and no name.
-  const line = JSON.stringify(s);
-  for (const tag of [K1, K2, K3, STREAK, GONE, ROLE, RUN, BACK, P])
-    assert.ok(!line.includes(tag), tag);
-  for (const name of ["Grove", "Thicket", "Ash", "streak"])
-    assert.ok(!line.includes(name), name);
-  // on: the week from clan rows is stored, and it is the same week.
-  const on = await homeWeek(db, "on", "on", now + 2);
-  assert.equal(on.storyClans.mode, "on");
-  assert.equal(on.storyClans.clans_stored, 2);
-  assert.equal(typeof on.storyClans.build_ms, "number");
-  assert.equal(on.storyClans.diff, undefined);
-  assert.equal(await storedItems(), base);
-});
-
-test("a planted difference in a clan row is the clan's, settled", async () => {
-  const {
-    rows: [row],
-  } = await db.query(
-    `select story_id from timeline_story
-      where subject_kind = 'clan' and subject_tag = $1
-        and kind = 'member_role_changed'`,
-    [K1],
-  );
-  assert.ok(row);
-  await db.query(
-    `update timeline_story set item = jsonb_set(item, '{facts,tamper}', '99')
-      where subject_kind = 'clan' and subject_tag = $1 and story_id = $2`,
-    [K1, row.story_id],
-  );
-  try {
-    const week = await homeWeek(db, "on", "shadow");
-    const diff = week.storyClans.diff;
-    assert.equal(diff.content, 1, JSON.stringify(diff));
-    assert.deepEqual(diff.ids.content, [row.story_id]);
-    assert.ok(
-      diff.groups.some(
-        (g) =>
-          g.kind === "member_role_changed" &&
-          g.bucket === "content" &&
-          g.cause === "settled" &&
-          g.field === "facts.tamper",
-      ),
-      JSON.stringify(diff.groups),
-    );
-  } finally {
-    await writeClans();
-    await db.query(
-      `update timeline_story set item = item #- '{facts,tamper}'
-        where subject_kind = 'clan' and subject_tag = $1 and story_id = $2`,
-      [K1, row.story_id],
-    );
-  }
-});
-
-test("a shadow that fails never fails the stored week", async () => {
-  // Every statement after the week is stored fails: only the shadow's.
-  let stored = false;
-  const spy = {
-    query: (...args) => {
-      if (stored)
-        return Promise.reject(Object.assign(new Error("x"), { code: "XX001" }));
-      if (String(args[0]).includes("insert into home_feed")) stored = true;
-      return db.query(...args);
-    },
-  };
-  const week = await homeWeek(spy, "on", "shadow");
-  assert.ok(stored);
-  assert.ok(week.items.length > 0);
-  assert.equal(week.storyClans.mode, "shadow");
-  assert.equal(week.storyClans.failed, "XX001");
-  assert.equal(week.story.mode, "on");
-});
-
-test("a read's own build follows on and never shadows", async () => {
-  const read = async (storyClans) => {
-    await db.query(`delete from home_feed where account_id = $1`, [reader]);
-    const lines = [];
-    const week = await readHomeWeek(db, reader, {
-      timezone: "America/Chicago",
-      storyBuild: "on",
-      storyClans,
-      log: (line) => lines.push(JSON.parse(line)),
-    });
-    assert.equal(week.stored, false);
-    return lines.filter((l) => l.at === "home_feed_story_clans");
-  };
-  assert.deepEqual(await read("shadow"), []);
-  assert.deepEqual(await read("off"), []);
-  const [line, ...rest] = await read("on");
-  assert.equal(rest.length, 0);
-  assert.equal(line.door, "home_read");
-  assert.equal(line.mode, "on");
-  assert.equal(line.clans_stored, 2);
-  assert.deepEqual(line.clans_computed, { unwritten: 1 });
-});
-
-test("the parser: off unless shadow or on", () => {
-  assert.equal(storyClansBuildOf(undefined), "off");
-  assert.equal(storyClansBuildOf("nonsense"), "off");
-  assert.equal(storyClansBuildOf("shadow"), "shadow");
-  assert.equal(storyClansBuildOf("on"), "on");
 });
 
 test("a standout stored open and since gone quiet: refused open, woken and counted", async () => {

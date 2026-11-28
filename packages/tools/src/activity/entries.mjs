@@ -634,9 +634,9 @@ const deckOf = (s) => (s.deckRow ? { [DECK]: s.deckRow } : {});
  *  crossing with when it was played and learned; a return's learned
  *  instant. Server-only, never served: clanWindowItems strips it. */
 const SUPERSET = Symbol("clan story superset");
-/** A finished item as Home's stored week keeps it (home_feed, 0245): its
+/** A finished item as a stored story keeps it (story-store.mjs): its
  *  server-only fields as plain keys, so they survive JSON. Never served:
- *  `restoredItem` puts them back under their symbols. A week stored
+ *  `restoredItem` puts them back under their symbols. A row stored
  *  before a field existed simply lacks it. */
 export function storedItem(it) {
   const out = { ...it };
@@ -4913,9 +4913,10 @@ function collapseRepeats(items) {
 
 /**
  * The highlights a window of the subjects' timeline holds, finished as
- * buildTimeline finishes them (observed basis), for Home's stored week
- * (0245): the read serves these live in place of the stored ones, so a
- * highlight posted, edited or removed shows at once.
+ * buildTimeline finishes them (observed basis), for Home's and the
+ * bell's reads (home-feed.mjs liveOver, bellOver): the read serves these
+ * live in place of any it was handed, so a highlight posted, edited or
+ * removed shows at once.
  */
 export async function windowHighlights(
   db,
@@ -4933,13 +4934,13 @@ export async function windowHighlights(
 /**
  * The attested facts a window of the subjects' timeline holds for this
  * reader, finished as buildTimeline finishes them (observed basis, the
- * same fact twice served once), for Home's stored week (0245): who may
+ * same fact twice served once), for Home's and the bell's reads: who may
  * see a clan or leaders' fact is decided when it is read (factItems), so
  * the read serves these live in place of the stored ones, and a reader
  * who left a clan or lost a role stops seeing them at once (Codex on
  * #818).
  */
-/** Human Timeline overlay. Stored weeks, anonymous links and external feeds keep
+/** Human Timeline overlay. Stored stories, anonymous links and external feeds keep
  * game words. Only a current verified clan seat can fetch these paragraphs. */
 export async function clanStoriesFor(
   db,
@@ -5478,7 +5479,6 @@ export async function buildTimeline(
         })
       : {
           items: new Map(),
-          written: new Map(),
           counts: {
             stored: 0,
             computed: clanTags.length ? { member: clanTags.length } : {},
@@ -5671,18 +5671,12 @@ export async function buildTimeline(
   });
   if (fromStore) {
     finished.stored_players = fromStore.counts;
-    // Which players were served from rows, and when each was written:
-    // the shadow's causes (home-feed.mjs compareWeeks). Never logged.
-    finished.stored_written = fromStore.written;
     // Players served as written (asWritten), whose write the caller
     // wakes. Never logged.
     if (fromStore.behind.length) finished.stored_behind = fromStore.behind;
   }
   if (fromClanStore) {
     finished.stored_clans = fromClanStore.counts;
-    // Which clans were served from rows, and when each was written: a
-    // Map of its own, keyed by clan tag. Never logged.
-    finished.stored_clans_written = fromClanStore.written;
     if (fromClanStore.behind?.length)
       finished.stored_clans_behind = fromClanStore.behind;
   }
@@ -5697,7 +5691,7 @@ const STORED_READ_STATEMENT_MS = 500;
  * The stored rows of `tags` for one window, through `read`
  * (readPlayersStories, or readClansStories for clans) under a statement
  * budget, with `extra` options for the read. Answers
- * `{ items: Map(tag -> items), written: Map(tag -> ms), counts }`, the
+ * `{ items: Map(tag -> items), behind, counts }`, the
  * counts `{ stored, computed: { <reason>: n }, ms }` and, when the read
  * failed, `error` (its class, never its message). A failed read serves
  * nothing: every subject is built, under reason `error`.
@@ -5709,8 +5703,8 @@ async function storedSubjectStories(
     read,
     now = Date.now(),
     statementMs = STORED_READ_STATEMENT_MS,
-    // Home's direct read (2026-11-28): its own probe budget, and the
-    // refusals it serves as written (readPlayersStories' asWritten).
+    // A reader's own probe budget, and the refusals it serves as written
+    // (readPlayersStories' asWritten).
     probesMs = undefined,
     asWritten = undefined,
   },
@@ -5720,7 +5714,6 @@ async function storedSubjectStories(
   const started = Date.now();
   const out = {
     items: new Map(),
-    written: new Map(),
     // Tags served as written (`asWritten`), whose write the caller wakes.
     behind: [],
     counts: { stored: 0, computed: {}, ms: 0 },
@@ -5744,7 +5737,6 @@ async function storedSubjectStories(
       const a = answers.get(tag);
       if (a?.ok) {
         out.items.set(tag, a.items);
-        out.written.set(tag, Date.parse(a.written_at));
         out.counts.stored += 1;
         if (a.behind) {
           out.behind.push(tag);
@@ -5755,7 +5747,6 @@ async function storedSubjectStories(
     }
   } catch (err) {
     out.items.clear();
-    out.written.clear();
     out.behind = [];
     out.counts = { stored: 0, computed: { error: tags.length }, ms: 0 };
     out.counts.error = err?.code ?? err?.name ?? "error";

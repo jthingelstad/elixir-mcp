@@ -67,28 +67,19 @@ export async function markBellSeen(db, accountId) {
  *  days (the cheer window), grouped by item, leaving out anyone in a
  *  block with you either way (2026-11-16). `seen` is the instant after
  *  which a cheer is new (null: all of them); `fresh` on an item counts its
- *  new cheers. `maxAgeMs` (the jobs' reads) serves the stored week only
- *  while it is younger than that, so an item made since is in it. */
+ *  new cheers. `story` is how the read from the stored stories goes
+ *  (home-feed.mjs readBellStories). `perf.direct` says whether the
+ *  stories answered (false: the way back built it). */
 export async function readReactions(
   db,
   accountId,
   own,
   seen,
-  { wake = null, perf = null, maxAgeMs = null, story = null } = {},
+  { perf = null, story = null } = {},
 ) {
   if (own.length === 0) return { items: [], new: 0, fresh: 0 };
-  // `story`: how a read from the stored stories goes (readBellStories),
-  // when TimelineStoryHome is on.
-  const week = await readBellWeek(db, accountId, {
-    own,
-    wake,
-    maxAgeMs,
-    story,
-  });
-  if (perf) {
-    perf.stored = week.stored;
-    perf.age_ms = week.ageMs;
-  }
+  const week = await readBellWeek(db, accountId, { own, story });
+  if (perf) perf.direct = week.direct === true;
   const byId = new Map(week.items.map((it) => [it.id, it]));
   if (byId.size === 0) return { items: [], new: 0, fresh: 0 };
   const { rows } = await db.query(
@@ -274,7 +265,7 @@ export function clipText(text, max) {
 export async function readAwayActivity(
   db,
   accountId,
-  { since, followersSince = since, maxAgeMs = 15 * 60_000 } = {},
+  { since, followersSince = since } = {},
 ) {
   if (!since || !followersSince)
     throw new Error("readAwayActivity: since is required");
@@ -283,7 +274,6 @@ export async function readAwayActivity(
   // Nobody waits on the mail or a push: from the stored stories, every
   // refused player is built, so an item made since is in it.
   const reactions = await readReactions(db, accountId, own, since, {
-    maxAgeMs,
     story: { door: "away", asWritten: [], probesMs: null },
   });
   const followers = await readFollowers(db, accountId, own, followersSince);

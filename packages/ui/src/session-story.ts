@@ -15,7 +15,7 @@
 import { noun } from "./noun.ts";
 
 // The facts a sitting carries, as far as these functions read them. Loose
-// on purpose: an older stored week lacks most of them.
+// on purpose: an older stored story lacks most of them.
 type Facts = {
   battles?: number;
   won?: number;

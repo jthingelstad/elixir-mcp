@@ -1,22 +1,19 @@
 /**
- * The RSS feed reads Home's stored week (readFeedWeek, 2026-11-22), and
- * what it may carry is decided at the read, never by what was stored:
- * Home's week is built interactively and with people lines, the feed's is
- * neither. Pinned here with a leader: a people line is in Home and never
- * in the feed, and facts are read live, never from the row, whatever it
- * holds. No fact type is leaders-only since 2026-11-24 (an away became
- * the clan's), so both carry the clan's facts, an away included. A poll is a select of the
- * row, wakes a build past FRESH, builds once past SERVE, and is not a
- * read of Home (read_at stays).
+ * What the RSS feed may carry is decided by its own build (rssOptions in
+ * home-feed.mjs), from the stored stories (readFeedStories) or from the
+ * record (readFeedBuilt, its way back): Home's week is built
+ * interactively and with people lines, the feed's is neither. Pinned here
+ * with a leader. No fact type is leaders-only since 2026-11-24 (an away
+ * became the clan's), so Home and both feed reads carry the clan's facts,
+ * an away included, and the feed carries no people line.
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratchDb } from "../../ingest/test/helpers.mjs";
 import {
-  HOME_FRESH_MS,
-  HOME_SERVE_MS,
-  readFeedWeek,
-  readHomeWeek,
+  readFeedBuilt,
+  readFeedStories,
+  readHomeFeed,
 } from "../src/activity/home-feed.mjs";
 
 const CLAN = "#0CPP";
@@ -24,13 +21,6 @@ const MEMBER = "#08U2";
 const LEADER = "#02YQ";
 let ctx, leader;
 
-const row = async () =>
-  (
-    await ctx.db.query(
-      `select built_at, read_at, items from home_feed where account_id = $1`,
-      [leader],
-    )
-  ).rows[0];
 const kinds = (week) => week.items.map((it) => it.kind);
 
 before(async () => {
@@ -98,143 +88,25 @@ before(async () => {
 after(async () => ctx?.drop());
 
 test("the feed's week carries the clan's facts, an away included", async () => {
-  const feed = await readFeedWeek(ctx.db, leader, { timezone: "UTC" });
-  assert.equal(feed.stored, false, "no row yet: the poll builds it");
-  assert.ok(kinds(feed).includes("award_standing"), "the clan's fact");
-  assert.ok(kinds(feed).includes("member_away"), "an away is the clan's");
-
-  // The poll stored Home's week and is not a read of Home.
-  const stored = await row();
-  assert.ok(stored, "the build is stored");
-  assert.equal(stored.read_at, null);
-
-  // Home serves the same facts.
-  const home = await readHomeWeek(ctx.db, leader, { timezone: "UTC" });
-  assert.equal(home.stored, true, "Home serves the row the poll stored");
-  assert.ok(kinds(home).includes("member_away"));
-});
-
-test("a poll serves the stored row, and the row cannot widen the feed", async () => {
-  // Whatever the row holds: a stored story is served, a people line and a
-  // stored fact are not (facts are read live).
-  const at = new Date(Date.now() - 60_000).toISOString();
-  const item = (id, extra) => ({
-    id,
-    revision: 1,
-    at,
-    observed_at: at,
-    sort_at: at,
-    subject_tag: LEADER,
-    subjects: [{ kind: "player", tag: LEADER, name: "Invented Leader" }],
-    text: id,
-    ...extra,
-  });
-  await ctx.db.query(
-    `update home_feed set items = items || $2::jsonb where account_id = $1`,
-    [
-      leader,
-      JSON.stringify([
-        item("st_stored_story", { kind: "arena_changed", section: "moments" }),
-        item("st_people_line", { kind: "account_place", section: "people" }),
-        item("st_stale_fact", {
-          kind: "member_away",
-          section: "attested",
-        }),
-      ]),
-    ],
-  );
-  const before = await row();
-  const feed = await readFeedWeek(ctx.db, leader, { timezone: "UTC" });
-  assert.equal(feed.stored, true);
-  const ids = feed.items.map((it) => it.id);
-  assert.ok(ids.includes("st_stored_story"));
-  assert.equal(ids.includes("st_people_line"), false);
-  assert.equal(ids.includes("st_stale_fact"), false);
-  assert.ok(kinds(feed).includes("member_away"), "the live away");
-  assert.ok(kinds(feed).includes("award_standing"), "facts are read live");
-  assert.deepEqual((await row()).built_at, before.built_at, "no rebuild");
-});
-
-test("past FRESH the poll serves the row and wakes a build; past SERVE it builds", async () => {
-  const age = (ms) =>
-    ctx.db.query(
-      `update home_feed set built_at = now() - ($2 || ' milliseconds')::interval
-        where account_id = $1`,
-      [leader, String(ms)],
+  const now = Date.now();
+  const quiet = { wakeStory: null, wakeClan: null, log: () => {} };
+  for (const feed of [
+    await readFeedStories(ctx.db, leader, { timezone: "UTC", now, ...quiet }),
+    await readFeedBuilt(ctx.db, leader, { timezone: "UTC", now }),
+  ]) {
+    assert.ok(kinds(feed).includes("award_standing"), "the clan's fact");
+    assert.ok(kinds(feed).includes("member_away"), "an away is the clan's");
+    assert.equal(
+      feed.items.some((it) => it.section === "people"),
+      false,
+      "no people line in the feed",
     );
-  const woken = [];
-  const wake = async (accountId) => woken.push(accountId);
-
-  await age(HOME_FRESH_MS - 60_000);
-  await readFeedWeek(ctx.db, leader, { timezone: "UTC", wake });
-  assert.deepEqual(woken, [], "a fresh row needs no build");
-
-  await age(HOME_FRESH_MS + 60_000);
-  const stale = await readFeedWeek(ctx.db, leader, { timezone: "UTC", wake });
-  assert.equal(stale.stored, true, "served while the build is asked for");
-  assert.deepEqual(woken, [leader]);
-
-  await age(HOME_SERVE_MS + 60_000);
-  const old = await readFeedWeek(ctx.db, leader, { timezone: "UTC", wake });
-  assert.equal(old.stored, false, "too old to serve: built now");
-  assert.equal(
-    old.items.some((it) => it.id === "st_stored_story"),
-    false,
-    "the rebuilt row is the record's",
-  );
-  assert.ok(Date.now() - (await row()).built_at.getTime() < 60_000);
-
-  // Another time zone is another week: never the row built for this one.
-  const other = await readFeedWeek(ctx.db, leader, {
-    timezone: "America/Chicago",
-  });
-  assert.equal(other.stored, false);
-});
-
-test("a week cut at Home's cap with too few stories left: the feed builds its own", async () => {
-  // Home's cap counts people lines the feed drops
-  // (Codex on #1188). A row that says it was cut and holds one story
-  // cannot say which stories the cap took.
-  await readFeedWeek(ctx.db, leader, { timezone: "UTC" });
-  const at = new Date(Date.now() - 60_000).toISOString();
-  await ctx.db.query(
-    `update home_feed
-        set more = 7,
-            items = items || $2::jsonb
-      where account_id = $1`,
-    [
-      leader,
-      JSON.stringify([
-        {
-          id: "st_only_in_the_row",
-          revision: 1,
-          at,
-          observed_at: at,
-          sort_at: at,
-          kind: "arena_changed",
-          section: "moments",
-          subject_tag: LEADER,
-          subjects: [{ kind: "player", tag: LEADER, name: "Invented Leader" }],
-          text: "st_only_in_the_row",
-        },
-      ]),
-    ],
-  );
-  const before = await row();
-  const ids = (week) => week.items.map((it) => it.id);
-
-  const own = await readFeedWeek(ctx.db, leader, { timezone: "UTC" });
-  assert.equal(own.stored, false, "built from the record, not the row");
-  assert.equal(ids(own).includes("st_only_in_the_row"), false);
-  assert.ok(kinds(own).includes("award_standing"), "the record's items");
-  assert.deepEqual((await row()).built_at, before.built_at, "Home's row stays");
-
-  // With as many stories as the feed serves, the cut ones are older than
-  // any it would carry: the row answers.
-  const enough = await readFeedWeek(ctx.db, leader, {
+  }
+  // Home serves the same facts.
+  const home = await readHomeFeed(ctx.db, leader, {
     timezone: "UTC",
-    need: 1,
+    now,
+    ...quiet,
   });
-  assert.equal(enough.stored, true);
-  assert.ok(ids(enough).includes("st_only_in_the_row"));
+  assert.ok(kinds(home).includes("member_away"));
 });

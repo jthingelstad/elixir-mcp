@@ -1615,77 +1615,18 @@ test("the private sealing secret is limited to the web API, the morning run, the
   );
 });
 
-test("TimelineStoryBuild: Home's two builders read it, shadow by default, and a deploy keeps it", async () => {
+test("the stored Timeline has no switch left, and its sweep has a rule of its own", async () => {
   const template = await readFile(templateUrl, "utf8");
-  const functions = [
-    ...template.matchAll(/^  (\w+(?:Function|Revision)):\n/gm),
-  ];
-  const holding = (re) =>
-    functions
-      .filter((entry, index) =>
-        re.test(template.slice(entry.index, functions[index + 1]?.index)),
-      )
-      .map((entry) => entry[1]);
-  // The web API builds a week on read; the timeline-sync lane on a wake;
-  // the jobs Lambda's readers follow the stories switch (stage 8).
-  assert.deepEqual(
-    holding(/TIMELINE_STORY_BUILD: !Ref TimelineStoryBuild/).sort(),
-    ["JobsFunction", "TimelineSyncFunction", "WebApiWebRevision"],
-  );
+  // Every reader reads the stored stories and every clan is written
+  // (2026-11-28): no TimelineStory parameter, variable or classing.
+  assert.doesNotMatch(template, /TimelineStory|TIMELINE_STORY/);
+  assert.ok(!PRESERVED_PARAMETERS.some((p) => p.startsWith("TimelineStory")));
+  // The jobs' five-minute story sweep, by its own name.
   assert.match(
     template,
-    /^  TimelineStoryBuild:\n {4}Type: String\n {4}Default: shadow\n {4}AllowedValues: \["off", "shadow", "on"\]$/m,
+    /^  StorySweepRule:\n(?: {4}.*\n)*? {10}Input: '\{"story_sweep": true\}'$/m,
   );
-  assert.ok(PRESERVED_PARAMETERS.includes("TimelineStoryBuild"));
-});
-
-test("TimelineStoryBuildClans: Home's two builders read it beside TimelineStoryBuild, shadow by default, and a deploy keeps it", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const functions = [
-    ...template.matchAll(/^  (\w+(?:Function|Revision)):\n/gm),
-  ];
-  const holding = (re) =>
-    functions
-      .filter((entry, index) =>
-        re.test(template.slice(entry.index, functions[index + 1]?.index)),
-      )
-      .map((entry) => entry[1]);
-  // The clans' mode is read only where the build's mode is.
-  assert.deepEqual(
-    holding(/TIMELINE_STORY_BUILD_CLANS: !Ref TimelineStoryBuildClans/).sort(),
-    holding(/TIMELINE_STORY_BUILD: !Ref TimelineStoryBuild\n/).sort(),
-  );
-  assert.deepEqual(
-    holding(/TIMELINE_STORY_BUILD_CLANS: !Ref TimelineStoryBuildClans/).sort(),
-    ["JobsFunction", "TimelineSyncFunction", "WebApiWebRevision"],
-  );
-  assert.match(
-    template,
-    /^  TimelineStoryBuildClans:\n {4}Type: String\n {4}Default: shadow\n {4}AllowedValues: \["off", "shadow", "on"\]$/m,
-  );
-  assert.ok(PRESERVED_PARAMETERS.includes("TimelineStoryBuildClans"));
-});
-
-test("TimelineStoryClans: only the timeline-sync lane reads it, shadow by default, and a deploy keeps it", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const functions = [
-    ...template.matchAll(/^  (\w+(?:Function|Revision)):\n/gm),
-  ];
-  const holding = (re) =>
-    functions
-      .filter((entry, index) =>
-        re.test(template.slice(entry.index, functions[index + 1]?.index)),
-      )
-      .map((entry) => entry[1]);
-  // Clans are written and compared on the lane alone; no door reads them.
-  assert.deepEqual(holding(/TIMELINE_STORY_CLANS: !Ref TimelineStoryClans/), [
-    "TimelineSyncFunction",
-  ]);
-  assert.match(
-    template,
-    /^  TimelineStoryClans:\n {4}Type: String\n {4}Default: shadow\n {4}AllowedValues: \["off", "shadow"\]$/m,
-  );
-  assert.ok(PRESERVED_PARAMETERS.includes("TimelineStoryClans"));
+  assert.doesNotMatch(template, /home_feeds|HomeFeeds/);
 });
 
 test("Turnstile: only the relay holds the secret, only once the app secret carries it; the doors and relay share one mode", async () => {

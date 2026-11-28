@@ -209,12 +209,10 @@ test("every signed-in person's feed holds the update, by its time, under Everyon
   assert.ok(!ladder.timeline.some(isProductUpdate));
   assert.equal(ladder.week_total, 3);
 
-  // Never stored in the account's week.
+  // Never stored among the stories.
   const { rows } = await db.query(
-    `select count(*)::int as n from home_feed f,
-            jsonb_array_elements(f.items) it
-      where f.account_id = $1 and it->>'kind' = 'product_update'`,
-    [id],
+    `select count(*)::int as n from timeline_story
+      where kind = 'product_update'`,
   );
   assert.equal(rows[0].n, 0);
 

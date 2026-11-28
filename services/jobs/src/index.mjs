@@ -24,19 +24,12 @@ import { loadVocabulary, stampDecks } from "@elixir-mcp/ingest/card-roles";
 import { makeOutbox } from "@elixir-mcp/outbox";
 import { runWebPush } from "./push/drain.mjs";
 import { wakeClosingSittings } from "@elixir-mcp/syndication";
-import {
-  homeWeeksToWake,
-  homeWeekWake,
-} from "@elixir-mcp/tools/activity/home-feed";
 import { storiesToWake } from "@elixir-mcp/tools/activity/story-store";
 import {
   storyClanWake,
   storyWake,
 } from "@elixir-mcp/tools/activity/story-wake";
-import {
-  setStoryReads,
-  storyReadsOfEnv,
-} from "@elixir-mcp/tools/activity/story-reads";
+import { setStoryWakes } from "@elixir-mcp/tools/activity/story-reads";
 import { runFeedbackAnswers } from "./email/feedback-answers.mjs";
 import { runWeekForm } from "./week-form.mjs";
 import { runActivityMail } from "./email/activity-today.mjs";
@@ -168,13 +161,12 @@ async function closingSittings(databaseUrl, { wakeOutbox = outbox } = {}) {
   }
 }
 
-/** The stored stories' sweep (stage 2 of the stored Timeline,
- *  2026-11-23), riding Home's five-minute run: wakes the recorded players
- *  whose rows no admission will refresh (a sitting gone quiet, news no
- *  admission announced, never written, the six-hour floor), then the
- *  clans a Timeline reads (stage 5, 2026-11-26: a few a sweep). Counts
- *  only; never fails the run it rides. */
-async function storySweep(db, wake, wakeClan, now) {
+/** The stored stories' sweep: wakes the recorded players whose rows no
+ *  admission will refresh (a sitting gone quiet, news no admission
+ *  announced, never written, the six-hour floor), then the clans a
+ *  Timeline reads (a few a sweep). Counts only; never fails the run it
+ *  rides. */
+async function wakeStories(db, wake, wakeClan, now) {
   try {
     const { tags, counts, clans } = await storiesToWake(db, { now });
     for (const tag of tags) await wake(tag, now);
@@ -193,24 +185,22 @@ async function storySweep(db, wake, wakeClan, now) {
   }
 }
 
-/** Wake the timeline-sync lane for each account that read Home lately and
- *  whose stored week is past fresh (home_feed, 0245; #649). */
-export async function homeFeeds(databaseUrl, { wakeOutbox = outbox } = {}) {
-  const wake = homeWeekWake(wakeOutbox);
-  if (!wake) return { skipped: "no_outbox" };
-  const db = await openJobsClient(databaseUrl, { op: "home_feeds" });
+/** The five-minute story sweep: drains the clan lifecycle, then wakes the
+ *  timeline-sync writes of the stored stories no admission will refresh
+ *  (wakeStories). */
+export async function storySweep(databaseUrl, { wakeOutbox = outbox } = {}) {
+  if (!wakeOutbox) return { skipped: "no_outbox" };
+  const db = await openJobsClient(databaseUrl, { op: "story_sweep" });
   try {
     const now = Date.now();
-    const accounts = await homeWeeksToWake(db, { now });
-    for (const accountId of accounts) await wake(accountId, now);
     const processed = await clanLifecycle(db).drain();
-    const stories = await storySweep(
+    const stories = await wakeStories(
       db,
       storyWake(wakeOutbox),
       storyClanWake(wakeOutbox),
       now,
     );
-    return { woken: accounts.length, lifecycle_processed: processed, stories };
+    return { lifecycle_processed: processed, stories };
   } finally {
     await db.end();
   }
@@ -353,12 +343,9 @@ export async function runRetentionTrim(databaseUrl, { remainingMs } = {}) {
 // Mail leaves through the outbox for the relay (packages/outbox/src/outbox.mjs).
 // Its writes stop once the run is aborted (db.mjs guardS3).
 const outbox = makeOutbox(process.env.OUTBOX_BUCKET, guardS3(new S3Client({})));
-// The readers that moved to the stored stories (stage 8, 2026-11-28: the
-// activity mail's and the pushes' bell week) by the stack's
-// TimelineStoryHome, with both stored builds on; what they serve as
-// written is woken on the lane.
-setStoryReads({
-  ...storyReadsOfEnv(),
+// The readers of the stored stories here (the activity mail's and the
+// pushes' bell week) wake what they serve as written on the lane.
+setStoryWakes({
   wakeStory: storyWake(outbox),
   wakeClan: storyClanWake(outbox),
 });
@@ -421,7 +408,9 @@ export function eventOps(event) {
   const ops = [];
   if (event?.clan_evaluate) ops.push("clan_evaluate");
   if (event?.discord_sittings) ops.push("discord_sittings");
-  if (event?.home_feeds) ops.push("home_feeds");
+  // `home_feeds` is the sweep's name before 2026-11-28, still sent by a
+  // rule a deploy is replacing.
+  if (event?.story_sweep || event?.home_feeds) ops.push("story_sweep");
   if (event?.collector_upgrades) ops.push("collector_upgrades");
   if (event?.feedback_answers) ops.push("feedback_answers");
   if (event?.activity_mail) ops.push("activity_mail");
@@ -473,11 +462,11 @@ async function dispatch(event) {
     console.log(JSON.stringify({ discord_sittings: result }));
     return result;
   }
-  // Home's stored weeks: its own five-minute rule wakes the builds of the
-  // accounts that read Home lately (0245, #649).
-  if (event?.home_feeds) {
-    const result = await homeFeeds(process.env.DATABASE_URL);
-    console.log(JSON.stringify({ home_feeds: result }));
+  // The stored stories' sweep, and the clan lifecycle's drain: its own
+  // five-minute rule.
+  if (event?.story_sweep || event?.home_feeds) {
+    const result = await storySweep(process.env.DATABASE_URL);
+    console.log(JSON.stringify({ story_sweep: result }));
     return result;
   }
   if (event?.collector_upgrades) {

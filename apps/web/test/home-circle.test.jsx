@@ -99,7 +99,7 @@ test("a friend's week is facts: battles and days, or none, never a nudge", () =>
   expect(circleLine(FRIENDS[1])).toBe("1 battle · 1 day");
   expect(circleLine(FRIENDS[2])).toBe("No battles this week");
   expect(circleDetail(FRIENDS[0])).toBe("12 battles · 3 days · 2 sessions");
-  // Sittings the stored week did not tell are left unsaid, not zero.
+  // Sittings the stored stories did not tell are left unsaid, not zero.
   expect(circleDetail(FRIENDS[1])).toBe("1 battle · 1 day");
   expect(circleWhy({ follows_you: true, clanmate: true })).toBe(
     "Follows you · Clanmate",

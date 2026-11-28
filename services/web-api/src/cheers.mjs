@@ -92,8 +92,8 @@ export async function feedItemsFor(db, { accountId, tags, subjects }) {
   const mine = subjects.filter((s) => asked.has(s.tag));
   if (mine.length === 0) return { items: [], tags: [] };
   const toMs = Date.now();
-  // With TimelineStoryHome on, from the same stored rows Home's feed
-  // served (stage 8), so the item a person cheers is the one they saw.
+  // From the same stored rows Home's feed served, so the item a person
+  // cheers is the one they saw.
   const built = await buildFromStories({
     db,
     build: buildTimeline,
@@ -347,8 +347,8 @@ export async function cheersOnPage(db, { accountId, player, battle }) {
  *  never who. The items are rebuilt for the one player (the bell's way), so
  *  the count is of this week's items as anyone's feed shows them. */
 export async function cheersReceived(db, accountId, tag, fromMs, toMs) {
-  // From the player's stored rows with TimelineStoryHome on (stage 8):
-  // the items cheered are the ones the feeds served from them.
+  // From the player's stored rows: the items cheered are the ones the
+  // feeds served from them.
   const built = await buildFromStories({
     db,
     build: buildTimeline,

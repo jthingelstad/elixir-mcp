@@ -68,7 +68,6 @@ import { accountsRoutes } from "./routes/accounts.mjs";
 import { ensurePassport } from "@elixir-mcp/stamps";
 import { clanRoutes } from "./routes/clan.mjs";
 import { refreshRoutes } from "./routes/refresh.mjs";
-import { homeReadsDirect } from "@elixir-mcp/tools/activity/story-reads";
 import { createPostgresLedger } from "@elixir-mcp/clan-state/postgres";
 import {
   CONTRACT_HEADER,
@@ -211,10 +210,6 @@ export function makeHandler({
   /** The live lane for first reads (tools live.mjs makeLive); null = the
    *  ledger's, charged to nobody, as Tracking's add uses. */
   live = null,
-  /** (accountId, now) => a wake for the account's stored Home week
-   *  (tools activity/home-feed.mjs homeWeekWake); null = a stale week is
-   *  served until it is past serving, then the read builds it. */
-  homeWake = null,
   /** Comments (2026-11-16): `{ enabled, capUsd, moderate }`, `moderate`
    *  the model bridge's check (comment-check.mjs); null = comments off
    *  everywhere. */
@@ -225,31 +220,15 @@ export function makeHandler({
   /** Web push's VAPID public key (routes/push.mjs, 2026-11-16); null =
    *  notifications are not offered. Public: every browser is handed it. */
   vapidPublicKey = null,
-  /** The stored-story shadow on the player page (stage 1 of the stored
-   *  Timeline, 2026-11-23; routes/player.mjs shadowStories): the stack's
-   *  TimelineStoryShadow. False = no shadow read. */
-  storyShadow = false,
-  /** The stored read (stage 3 of the stored Timeline, 2026-11-24;
-   *  routes/player.mjs pageTimeline): the stack's TimelineStoryRead. The
-   *  player page, its games' read and its session reads, signed in or out,
-   *  try the player's stored stories first. False = always computed. */
-  storyRead = false,
-  /** The stored week's build on read (stage 4 of the stored Timeline,
-   *  2026-11-25; home-feed.mjs buildHomeWeek): the stack's
-   *  TimelineStoryBuild, `off`, `shadow` or `on`. */
-  storyBuild = "off",
-  /** Its clans from their stored rows (stage 6, 2026-11-27): the stack's
-   *  TimelineStoryBuildClans; a build on read follows only `on`. */
-  storyClans = "off",
-  /** Home read directly from the stored stories (2026-11-28;
-   *  home-feed.mjs readHomeStories): the stack's TimelineStoryHome, `on`
-   *  or `off`, effective only while storyBuild and storyClans are `on`. */
-  storyHome = "off",
   /** (tag, now) => a player's stories wake, and a clan's (tools
-   *  activity/story-wake.mjs storyWake, storyClanWake): a direct read
-   *  wakes what it served as written. Null = none (the sweep finds it). */
+   *  activity/story-wake.mjs storyWake, storyClanWake): a read wakes what
+   *  it served as written. Null = none (the sweep finds it). */
   storyWake = null,
   storyClanWake = null,
+  /** A test's own `read` or `log` for the player page's and a shared
+   *  item's stored read (routes/player.mjs storyReadOf); null = the
+   *  store's. */
+  storyRead = null,
   /** ({ fromMs, toMs }) => the What's new entries marked for everyone's
    *  Timeline inside a window, as Home's feed items (product-updates.mjs
    *  readProductUpdates, 2026-11-23); null = none. */
@@ -434,13 +413,9 @@ export function makeHandler({
 
   // Posts ride comments' check, cap and log: on only while both are.
   const postsOn = comments?.enabled === true && posts === true;
-  // Stage 8 (2026-11-28): every other reader of the stored weeks moves to
-  // the stored stories by the same switch as Home (story-reads.mjs).
-  const storyReads = {
-    on: homeReadsDirect({ storyHome, storyBuild, storyClans }),
-    wakeStory: storyWake,
-    wakeClan: storyClanWake,
-  };
+  // Every reader of the stored stories wakes what it served as written
+  // (story-reads.mjs).
+  const storyReads = { wakeStory: storyWake, wakeClan: storyClanWake };
   const routes = {
     ...authRoutes({
       resolveAccount,
@@ -471,14 +446,9 @@ export function makeHandler({
       resolveAccount,
       toolRegistry,
       clan,
-      // A stored week past fresh asks the timeline-sync lane for a new one.
-      wake: homeWake,
       comments: comments?.enabled === true,
       posts: postsOn,
       productUpdates,
-      storyBuild,
-      storyClans,
-      storyHome,
       wakeStory: storyWake,
       wakeClan: storyClanWake,
     }),
@@ -486,15 +456,13 @@ export function makeHandler({
       resolveAccount,
       live: liveRead,
       comments: comments?.enabled === true,
-      storyShadow,
       storyRead,
     }),
     // Your own battles read now (2026-11-14): the same live lane, and the
-    // stored week's wake once a read lands.
+    // player stories' wake once a read lands.
     ...refreshRoutes({
       resolveAccount,
       live: liveRead,
-      wake: homeWake,
       story: storyReads,
     }),
     ...feedbackRoutes({ resolveAccount, notifyOwner }),
@@ -517,8 +485,6 @@ export function makeHandler({
     ...cheersRoutes({
       resolveAccount,
       posts: postsOn,
-      wake: homeWake,
-      // RSS from the stored stories with TimelineStoryHome on (stage 8).
       story: storyReads,
     }),
     // Comments, blocks and reports (2026-11-16), off unless the stack's
@@ -573,12 +539,10 @@ export function makeHandler({
       comments: comments?.enabled === true,
     }),
     ...pushRoutes({ resolveAccount, publicKey: vapidPublicKey }),
-    // The bell's stored week rides the same wake (bell_week, 0247).
+    // The bell's week from the stored stories (home-feed.mjs
+    // readBellStories).
     ...bellRoutes({
       resolveAccount,
-      wake: homeWake,
-      // The bell's week from the stored stories with TimelineStoryHome on
-      // (stage 8, home-feed.mjs readBellStories).
       story: storyReads,
       comments: comments?.enabled === true,
       posts: postsOn,

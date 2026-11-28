@@ -350,25 +350,21 @@ test("the relay's receipts are read into the quality ledger and their object del
   }
 });
 
-test("a Home week's wake builds it and deletes its object; a failed build is logged and dropped, never retried", async () => {
-  const built = [];
-  const good = `timeline-sync/home.${ACCOUNT}.1.json`;
-  const failing = `timeline-sync/home.${ACCOUNT}.2.json`;
-  const bad = "timeline-sync/home.bad.json";
+test("a Home week's wake (retired 2026-11-28) is done: one line, no account, its object deleted, nothing built", async () => {
+  const key = `timeline-sync/home.${ACCOUNT}.1.json`;
   const objects = new Map([
-    [good, JSON.stringify({ v: 1, home_feed: ACCOUNT })],
-    [failing, JSON.stringify({ v: 1, home_feed: ACCOUNT })],
-    [bad, JSON.stringify({ v: 1, home_feed: "x" })],
+    [key, JSON.stringify({ v: 1, home_feed: ACCOUNT, since: "soon" })],
   ]);
+  let connects = 0;
   const deleted = [];
   const handler = makeHandler({
-    connect: async () => ({ end: async () => {} }),
-    sync: async () => assert.fail("not an account sync"),
-    homeFeed: async (_db, id) => {
-      built.push(id);
-      if (built.length === 2) throw new Error("statement timeout");
-      return { items: 3 };
+    connect: async () => {
+      connects += 1;
+      return { end: async () => {} };
     },
+    sync: async () => assert.fail("not an account sync"),
+    stories: async () => assert.fail("not a player's write"),
+    clanStories: async () => assert.fail("not a clan's write"),
     readObject: async (obj) => objects.get(obj.key) ?? null,
     deleteObject: async (obj) => {
       deleted.push(obj.key);
@@ -377,153 +373,17 @@ test("a Home week's wake builds it and deletes its object; a failed build is log
   });
   const lines = [];
   const [log, error] = [console.log, console.error];
-  console.log = (...a) => lines.push(a[0]);
-  console.error = (...a) => lines.push(a[0]);
+  console.log = (...a) => lines.push(a);
+  console.error = (...a) => lines.push(a);
   try {
-    const out = await handler({
-      Records: [record("a", good), record("b", failing), record("c", bad)],
-    });
-    assert.deepEqual(out, { batchItemFailures: [{ itemIdentifier: "c" }] });
+    const out = await handler({ Records: [record("a", key)] });
+    assert.deepEqual(out, { batchItemFailures: [] });
   } finally {
     [console.log, console.error] = [log, error];
   }
-  assert.deepEqual(built, [ACCOUNT, ACCOUNT]);
-  assert.deepEqual(deleted, [good, failing]);
-  assert.ok(lines.includes("home_feed_built"));
-  assert.ok(lines.includes("home_feed_failed"));
-});
-
-test("a Home week built with stored stories logs its comparison as a line of its own, with no account, tag or content", async () => {
-  const key = `timeline-sync/home.${ACCOUNT}.story.json`;
-  const objects = new Map([
-    [key, JSON.stringify({ v: 1, home_feed: ACCOUNT })],
-  ]);
-  const story = {
-    mode: "shadow",
-    players_stored: 3,
-    players_computed: { unwritten: 1 },
-    read_ms: 4,
-    computed_ms: 40,
-    mixed_ms: 12,
-    diff: {
-      only_computed: 1,
-      ids: { only_computed: ["tl_00000000000000000001"] },
-      groups: [
-        {
-          kind: "battle_session",
-          bucket: "only_computed",
-          cause: "settled",
-          n: 1,
-        },
-      ],
-    },
-  };
-  const handler = makeHandler({
-    connect: async () => ({ end: async () => {} }),
-    sync: async () => assert.fail("not an account sync"),
-    homeFeed: async () => ({ items: 3, build_ms: 40, story }),
-    readObject: async (obj) => objects.get(obj.key) ?? null,
-    deleteObject: async (obj) => objects.delete(obj.key),
-  });
-  const lines = [];
-  const log = console.log;
-  console.log = (...a) => lines.push(a);
-  try {
-    await handler({ Records: [record("a", key)] });
-  } finally {
-    console.log = log;
-  }
-  const built = lines.find((l) => l[0] === "home_feed_built");
-  assert.deepEqual(JSON.parse(built[2]), { items: 3, build_ms: 40 });
-  const own = lines
-    .filter((l) => l.length === 1)
-    .map((l) => JSON.parse(l[0]))
-    .find((l) => l.at === "home_feed_story_build");
-  assert.deepEqual(own, {
-    at: "home_feed_story_build",
-    door: "home_sync",
-    ...story,
-  });
-  const text = JSON.stringify(own);
-  assert.ok(!text.includes(ACCOUNT));
-  assert.ok(!/#[0289PYLQGRJCUV]{3,}/.test(text));
-});
-
-test("a Home week built with stored clans logs a home_feed_story_clans line of its own, beside stage 4's", async () => {
-  const key = `timeline-sync/home.${ACCOUNT}.clans.json`;
-  const objects = new Map([
-    [key, JSON.stringify({ v: 1, home_feed: ACCOUNT })],
-  ]);
-  const story = { mode: "on", players_stored: 2, build_ms: 30 };
-  const storyClans = {
-    mode: "shadow",
-    clans_stored: 2,
-    clans_computed: { news: 1 },
-    read_ms: 3,
-    base_ms: 30,
-    mixed_ms: 9,
-    diff: { only_computed: 0, ids: {}, groups: [] },
-  };
-  const handler = makeHandler({
-    connect: async () => ({ end: async () => {} }),
-    sync: async () => assert.fail("not an account sync"),
-    homeFeed: async () => ({
-      items: 3,
-      build_ms: 30,
-      story,
-      story_clans: storyClans,
-    }),
-    readObject: async (obj) => objects.get(obj.key) ?? null,
-    deleteObject: async (obj) => objects.delete(obj.key),
-  });
-  const lines = [];
-  const log = console.log;
-  console.log = (...a) => lines.push(a);
-  try {
-    await handler({ Records: [record("a", key)] });
-  } finally {
-    console.log = log;
-  }
-  const built = lines.find((l) => l[0] === "home_feed_built");
-  assert.deepEqual(JSON.parse(built[2]), { items: 3, build_ms: 30 });
-  const own = lines.filter((l) => l.length === 1).map((l) => JSON.parse(l[0]));
-  assert.deepEqual(
-    own.find((l) => l.at === "home_feed_story_build"),
-    { at: "home_feed_story_build", door: "home_sync", ...story },
-  );
-  assert.deepEqual(
-    own.find((l) => l.at === "home_feed_story_clans"),
-    { at: "home_feed_story_clans", door: "home_sync", ...storyClans },
-  );
-});
-
-test("a Home week's wake passes on a landed read's time, and drops one that is not a time", async () => {
-  const seen = [];
-  const SINCE = "2026-11-14T12:00:00.000Z";
-  const withSince = `timeline-sync/home.${ACCOUNT}.since.1.json`;
-  const junk = `timeline-sync/home.${ACCOUNT}.since.2.json`;
-  const objects = new Map([
-    [withSince, JSON.stringify({ v: 1, home_feed: ACCOUNT, since: SINCE })],
-    [junk, JSON.stringify({ v: 1, home_feed: ACCOUNT, since: "soon" })],
-  ]);
-  const handler = makeHandler({
-    connect: async () => ({ end: async () => {} }),
-    sync: async () => assert.fail("not an account sync"),
-    homeFeed: async (_db, id, opts) => {
-      seen.push(opts);
-      return { items: 1 };
-    },
-    readObject: async (obj) => objects.get(obj.key) ?? null,
-    deleteObject: async (obj) => objects.delete(obj.key),
-  });
-  const log = console.log;
-  console.log = () => {};
-  try {
-    await handler({ Records: [record("a", withSince), record("b", junk)] });
-  } finally {
-    console.log = log;
-  }
-  assert.deepEqual(seen, [{ since: SINCE }, {}]);
+  assert.deepEqual(deleted, [key]);
+  assert.deepEqual(lines, [["home_feed_retired"]]);
+  assert.equal(connects, 0);
 });
 
 test("web push receipts (2026-11-16) are read by their own reader and their object deleted", async () => {
@@ -632,7 +492,7 @@ test("a player's stored stories (stage 2) are written by their wake; a failure i
   });
 });
 
-test("a clan's stored stories (stage 5) are written by their wake with one shadow line; a failure is logged without the tag and dropped", async () => {
+test("a clan's stored stories (stage 5) are written by their wake; a failure is logged without the tag and dropped", async () => {
   // An invented tag (docs/invented-tags.json): this repository is public.
   const C = "#0QRPUY8L";
   const SINCE = "2026-11-26T12:35:00.000Z";
@@ -646,15 +506,6 @@ test("a clan's stored stories (stage 5) are written by their wake with one shado
     [failing, JSON.stringify({ v: 1, story_clan: C })],
     [bad, JSON.stringify({ v: 1, story_clan: "not a tag" })],
   ]);
-  const shadow = {
-    clan: "0123456789",
-    stories: 9,
-    written: 2,
-    deleted: 0,
-    write_ms: 40,
-    comprehensive: { computed: 7, stored: 7 },
-    activity: { computed: 5, stored: 5 },
-  };
   const seen = [];
   const deleted = [];
   const handler = makeHandler({
@@ -664,8 +515,8 @@ test("a clan's stored stories (stage 5) are written by their wake with one shado
     clanStories: async (_db, tag, opts) => {
       seen.push([tag, opts]);
       if (seen.length === 1)
-        return { stories: 9, written: 2, deleted: 0, write_ms: 40, shadow };
-      if (seen.length === 2) return { skipped: "off" };
+        return { stories: 9, written: 2, deleted: 0, write_ms: 40 };
+      if (seen.length === 2) return { skipped: "fresh" };
       throw Object.assign(new Error(`timeout for ${C}`), { code: "57014" });
     },
     readObject: async (obj) => objects.get(obj.key) ?? null,
@@ -702,8 +553,7 @@ test("a clan's stored stories (stage 5) are written by their wake with one shado
       "timeline_story_clan_written",
       JSON.stringify({ stories: 9, written: 2, deleted: 0, write_ms: 40 }),
     ],
-    [JSON.stringify({ at: "timeline_story_clan_shadow", ...shadow })],
-    ["timeline_story_clan_written", JSON.stringify({ skipped: "off" })],
+    ["timeline_story_clan_written", JSON.stringify({ skipped: "fresh" })],
     ["timeline_story_clan_failed", "57014"],
   ]);
   assert.ok(!JSON.stringify(lines).includes(C));

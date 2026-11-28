@@ -43,7 +43,7 @@ test("private RSS carries posts and question attachments, escaped, at member des
   assert.equal(response.statusCode, 200);
   assert.equal(
     response.headers["cache-control"],
-    "public, max-age=300, s-maxage=3600",
+    "public, max-age=300, s-maxage=300",
   );
   assert.equal(response.headers["x-robots-tag"], "noindex");
   const xml = response.body;

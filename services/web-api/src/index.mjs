@@ -13,19 +13,10 @@ import { MODERATION_WAIT_MS } from "./comment-check.mjs";
 import { makeCaptureStore } from "@elixir-mcp/tools/capture";
 import { makeOutbox, countStuck } from "@elixir-mcp/outbox";
 import {
-  homeWeekWake,
-  storyBuildOf,
-  storyClansBuildOf,
-  storyHomeOf,
-} from "@elixir-mcp/tools/activity/home-feed";
-import {
   storyClanWake,
   storyWake,
 } from "@elixir-mcp/tools/activity/story-wake";
-import {
-  setStoryReads,
-  storyReadsOfEnv,
-} from "@elixir-mcp/tools/activity/story-reads";
+import { setStoryWakes } from "@elixir-mcp/tools/activity/story-reads";
 import { makeCardArt, makeSiteShell, shareAssetsIn } from "./routes/battle.mjs";
 import { makeSiteMiss } from "./routes/site-miss.mjs";
 import { makeShareImage } from "./share-image.mjs";
@@ -44,10 +35,8 @@ import {
 
 const outbox = makeOutbox(process.env.OUTBOX_BUCKET);
 // Readers with no route options of their own (Clan's Feed, a cheer's
-// check) take the stored stories' switch from here (stage 8,
-// story-reads.mjs): the same three values the handler gets below.
-setStoryReads({
-  ...storyReadsOfEnv(),
+// check) take the stored stories' wakes from here (story-reads.mjs).
+setStoryWakes({
   wakeStory: storyWake(outbox),
   wakeClan: storyClanWake(outbox),
 });
@@ -145,8 +134,6 @@ const handler = makeHandler({
     enqueueEmail({ kind: NEWSLETTER_REMOVE, to: email }),
   deadLetters,
   notifyOwner,
-  // Home's stored week, rebuilt by the timeline-sync lane (0245, #649).
-  homeWake: homeWeekWake(outbox),
   // The timeline's Discord cross-post: the webhook sealed as it is saved
   // (under the sealing secret Clan's webhooks use, for this use only),
   // the hello line a save sends, and the relay's last word on it.
@@ -202,23 +189,6 @@ const handler = makeHandler({
   // comments are on (the handler checks): they share comments' check,
   // cap and log.
   posts: process.env.POSTS_ENABLED === "true",
-  // The stored-story shadow on the player page (2026-11-23): the stack's
-  // TimelineStoryShadow, on unless switched off.
-  storyShadow: process.env.TIMELINE_STORY_SHADOW === "on",
-  // The stored read (2026-11-24): the stack's TimelineStoryRead, on
-  // unless switched off; the player page and its session reads try the
-  // stored stories first.
-  storyRead: process.env.TIMELINE_STORY_READ === "on",
-  // The stored week's build on read (2026-11-25): the stack's
-  // TimelineStoryBuild; anything but shadow or on is off.
-  storyBuild: storyBuildOf(process.env.TIMELINE_STORY_BUILD),
-  // Its clans from their stored rows (2026-11-27): the stack's
-  // TimelineStoryBuildClans, followed by a build on read only at `on`.
-  storyClans: storyClansBuildOf(process.env.TIMELINE_STORY_BUILD_CLANS),
-  // Home read directly from the stored stories (2026-11-28): the stack's
-  // TimelineStoryHome, on unless switched off, and only while both builds
-  // above are on. What it serves as written is woken on the lane.
-  storyHome: storyHomeOf(process.env.TIMELINE_STORY_HOME),
   storyWake: storyWake(outbox),
   storyClanWake: storyClanWake(outbox),
   // Product updates in Home's Timeline (2026-11-23): the What's new
