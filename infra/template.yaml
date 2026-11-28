@@ -3559,9 +3559,9 @@ Resources:
               ArnLike:
                 aws:SourceArn: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/elixir-mcp
 
-  # The stack keeps two alarms since 2026-11-03 (ledger dead jobs,
-  # scheduler missing): the account keeps alarms only where someone acts
-  # on them. Database free storage is watched hourly by otto-ops'
+  # The stack keeps three alarms: ledger dead jobs and scheduler missing
+  # since 2026-11-03, Turnstile's dropped sign-in mail since 2026-11-28.
+  # The account keeps alarms only where someone acts on them. Database free storage is watched hourly by otto-ops'
   # check-cloud-metrics instead. The metric filters below stay for
   # Grafana's Elixir dashboards (otto-ops), with no alarm on them.
   LedgerDeadJobsAlarm:
@@ -3628,6 +3628,42 @@ Resources:
       Threshold: 1
       ComparisonOperator: LessThanThreshold
       TreatMissingData: breaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  # A sign-in mail Turnstile dropped at the relay (2026-11-28): under
+  # enforce the relay refuses a failed token (and a missing one that got
+  # past the door) by not sending, while the page has already said "check
+  # your email". The relay's turnstile_checked line says so with
+  # allowed false, which only enforce writes. Jamie: "Approved: Elixir
+  # enforce goes ahead with the relay-side fail left silent, plus a fail
+  # alarm; no door verification for now".
+  TurnstileMailDroppedFilter:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref EmailRelayLogGroup
+      FilterPattern: '{ $.auth = "turnstile_checked" && $.mode = "enforce" && $.allowed IS FALSE }'
+      MetricTransformations:
+        - MetricNamespace: ElixirMCP/Turnstile
+          MetricName: MailDropped
+          MetricValue: "1"
+          # No DefaultValue, as EmailComposeFailedFilter: the metric
+          # exists only in a period a mail is dropped.
+
+  TurnstileMailDroppedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: elixir-mcp-turnstile-mail-dropped
+      AlarmDescription: Turnstile refused a sign-in mail at the relay after the page said check your email; read the turnstile_checked lines with allowed false
+      Namespace: ElixirMCP/Turnstile
+      MetricName: MailDropped
+      Statistic: Sum
+      # Five minutes: one person's resends land in one notice; a quiet
+      # period returns it to OK, so the next case is a new one.
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
       AlarmActions: [!Ref AlarmTopic]
 
   McpDurationFilter:
