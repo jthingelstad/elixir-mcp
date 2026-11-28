@@ -18,8 +18,8 @@ import { checkRateLimit } from "@elixir-mcp/auth";
 import { normalizeTag } from "@elixir-mcp/contracts";
 import {
   feedProbeTag,
+  readFeedBuilt,
   readFeedStories,
-  readFeedWeek,
 } from "@elixir-mcp/tools/activity/home-feed";
 import { subjectsFor } from "@elixir-mcp/tools/activity/entries";
 import { readOrFallback } from "@elixir-mcp/tools/activity/story-reads";
@@ -38,7 +38,6 @@ import {
 } from "../cheers.mjs";
 import { factAfter } from "../passport-hooks.mjs";
 import {
-  FEED_ITEMS,
   FEED_READS_PER_HOUR,
   FEED_RESETS_PER_HOUR,
   accountForToken,
@@ -90,24 +89,13 @@ async function cheerFact(db, accountId, item) {
   });
 }
 
-/** The stored week's headers. CloudFront keeps the feed for up to an hour
- *  under the link's path (RssFeedCachePolicy, 2026-11-23): the path is the
- *  token, so one copy serves one link. A reset, a turned-off link, a
- *  closed account, a removed post or a block reaches the reader within
- *  that hour, and the 404 and 429 stay no-store. The reader's own copy is
- *  good for five minutes. */
-const storedHeaders = (etag) => ({
-  "cache-control": "public, max-age=300, s-maxage=3600",
-  etag,
-  "x-robots-tag": "noindex",
-});
-
-/** From the stored stories (stage 8): the edge keeps a copy five minutes,
- *  then asks again with the probe's validator, which costs one statement
- *  when no followed subject's stories were written since (a 304). The
- *  validator carries the hour, so what the markers do not show (posts,
- *  highlights, a removed post, a block) still reaches the reader within
- *  the hour, as before. */
+/** The feed's headers. CloudFront keeps a copy under the link's path
+ *  (RssFeedCachePolicy): the path is the token, so one copy serves one
+ *  link. The edge keeps it five minutes, then asks again with the probe's
+ *  validator, which costs one statement when no followed subject's stories
+ *  were written since (a 304). The validator carries the hour, so what the
+ *  markers do not show (posts, highlights, a removed post, a block) still
+ *  reaches the reader within the hour. The 404 and 429 stay no-store. */
 const feedHeaders = (etag) => ({
   "cache-control": "public, max-age=300, s-maxage=300",
   etag,
@@ -117,9 +105,8 @@ const feedHeaders = (etag) => ({
 export function cheersRoutes({
   resolveAccount,
   posts = false,
-  wake = null,
-  // `{ on, wakeStory, wakeClan }`: the feed from the stored stories when
-  // `on` (stage 8, home-feed.mjs readFeedStories). Null = today's.
+  // `{ wakeStory, wakeClan }`: the wakes for the feed's read from the
+  // stored stories (home-feed.mjs readFeedStories); null = the Lambda's.
   story = null,
 }) {
   const person = async (db, event, write) => {
@@ -255,27 +242,18 @@ export function cheersRoutes({
         });
       const toMs = Date.now();
       const timezone = owner.timezone ?? "UTC";
-      // Home's stored week, read as the feed may carry it: never the
-      // account's administration, a leaders-only fact or a people line
-      // (readFeedWeek). A poll is a select, not a build.
-      const storedRead = () =>
-        readFeedWeek(db, owner.account_id, {
-          timezone,
-          now: toMs,
-          wake,
-          need: FEED_ITEMS,
-        });
-      // From the stored stories (stage 8): a probe of the followed
-      // subjects' write markers first (feedProbeTag), so a poll that
-      // holds the probe's validator is a 304 with no read; else the feed's
-      // own build with both seams (readFeedStories). Any failure is the
-      // stored week's read, with its body's validator.
+      // The week as the feed may carry it: never the account's
+      // administration, a leaders-only fact or a people line. A probe of
+      // the followed subjects' write markers first (feedProbeTag), so a
+      // poll that holds the probe's validator is a 304 with no read; else
+      // the feed's own build from the stored stories (readFeedStories).
+      // Any failure is the same week built from the record (readFeedBuilt),
+      // with its body's validator.
       let probe = null;
       const week = await readOrFallback({
         name: "rss",
         door: "rss",
         db,
-        on: story?.on === true,
         read: async () => {
           const subjects = await subjectsFor(db, owner.account_id);
           probe = await feedProbeTag(db, subjects, { now: toMs, posts });
@@ -285,13 +263,13 @@ export function cheersRoutes({
             timezone,
             now: toMs,
             subjects,
-            wakeStory: story.wakeStory ?? null,
-            wakeClan: story.wakeClan ?? null,
+            wakeStory: story?.wakeStory ?? undefined,
+            wakeClan: story?.wakeClan ?? undefined,
           });
         },
         fallback: () => {
           probe = null;
-          return storedRead();
+          return readFeedBuilt(db, owner.account_id, { timezone, now: toMs });
         },
       });
       if (week.unchanged)
@@ -314,7 +292,7 @@ export function cheersRoutes({
       );
       const body = renderRss(items);
       const etag = week.direct ? probe : feedEtag(body);
-      const headers = week.direct ? feedHeaders(etag) : storedHeaders(etag);
+      const headers = feedHeaders(etag);
       // A reader that holds these items already is told so, with no body
       // (checked after the token and the hour's cap, so a 304 says nothing
       // a 200 would not).

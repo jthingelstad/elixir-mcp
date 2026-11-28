@@ -26,6 +26,10 @@ import {
 } from "../../../packages/tools/src/activity/entries.mjs";
 import { readPostTimeline } from "../../../packages/tools/src/activity/posts.mjs";
 import {
+  storySpan,
+  writeSubjectStories,
+} from "../../../packages/tools/src/activity/story-store.mjs";
+import {
   createScratch,
   dropScratch,
 } from "../../../packages/ingest/test/helpers.mjs";
@@ -368,11 +372,10 @@ test("the RSS link: shown once, kept as a hash, reset and turned off", async () 
   const feed = await request("GET", `/api/rss/${token}`);
   assert.equal(feed.statusCode, 200);
   assert.match(feed.headers["content-type"], /^application\/rss\+xml/);
-  // CloudFront keeps it for the hour under its path; the reader, five
-  // minutes.
+  // CloudFront and the reader keep it five minutes.
   assert.equal(
     feed.headers["cache-control"],
-    "public, max-age=300, s-maxage=3600",
+    "public, max-age=300, s-maxage=300",
   );
   const xml = feed.body;
   assert.match(
@@ -392,7 +395,7 @@ test("the RSS link: shown once, kept as a hash, reset and turned off", async () 
   assert.match(xml, /not endorsed by Supercell/);
 
   // Reset: Elixir refuses the old link at once (the edge's copy lasts
-  // at most its hour), the new one opens. The refusal is never kept.
+  // at most its five minutes), the new one opens. The refusal is never kept.
   const reset = await call("POST", "/api/me/rss", { who: "friend" });
   const fresh = reset.body.url.split("/").at(-1);
   assert.notEqual(fresh, token);
@@ -408,7 +411,7 @@ test("the RSS link: shown once, kept as a hash, reset and turned off", async () 
   assert.equal((await request("GET", "/api/rss/short")).statusCode, 404);
 });
 
-test("the RSS feed reads Home's stored week: its own build's items, and a 304 for a reader that holds them", async () => {
+test("the RSS feed reads the stored stories: its own build's items, and a 304 for a reader that holds them", async () => {
   const made = await call("POST", "/api/me/rss", { who: "owner" });
   const token = made.body.url.split("/").at(-1);
   const {
@@ -427,23 +430,11 @@ test("the RSS feed reads Home's stored week: its own build's items, and a 304 fo
     [...xml.matchAll(/<guid isPermaLink="false">([^<]*)<\/guid>/g)]
       .map((m) => m[1])
       .sort();
-  const stored = async () =>
-    (
-      await db.query(
-        `select built_at, read_at from home_feed where account_id = $1`,
-        [ownerId],
-      )
-    ).rows[0];
 
-  // With no stored week the poll builds Home's and stores it; a poll is
-  // not a read of Home.
-  await db.query(`delete from home_feed where account_id = $1`, [ownerId]);
+  // The validator is the probe's (home-feed.mjs feedProbeTag).
   const first = await poll();
   assert.equal(first.statusCode, 200);
-  assert.match(first.headers.etag, /^W\/"[A-Za-z0-9_-]{27}"$/);
-  const row = await stored();
-  assert.ok(row, "the poll stored the week");
-  assert.equal(row.read_at, null);
+  assert.match(first.headers.etag, /^"s1-[A-Za-z0-9_-]{27}"$/);
 
   // The items are the ones the feed's own build served before: seven
   // days, not interactive, no account lines, with the posts beside them.
@@ -468,45 +459,35 @@ test("the RSS feed reads Home's stored week: its own build's items, and a 304 fo
   assert.ok(wanted.length > 0, "the fixture has a week to serve");
   assert.deepEqual(guids(first.body), wanted);
 
-  // The next poll reads the row: no build, the same items, the same tag.
+  // Nothing written since: the same items, the same tag.
   const second = await poll();
   assert.equal(second.statusCode, 200);
-  assert.deepEqual((await stored()).built_at, row.built_at);
   assert.deepEqual(guids(second.body), wanted);
   assert.equal(second.headers.etag, first.headers.etag);
 
   // A reader that holds these items is told so, with no body; the tag it
   // sends may be one of several, and weak or strong.
-  const strong = first.headers.etag.replace(/^W\//, "");
-  for (const sent of [first.headers.etag, strong, `"other", ${strong}`]) {
+  const weak = `W/${first.headers.etag}`;
+  for (const sent of [first.headers.etag, weak, `"other", ${weak}`]) {
     const held = await poll({ "if-none-match": sent });
     assert.equal(held.statusCode, 304, sent);
     assert.equal(held.body, "");
     assert.equal(held.headers.etag, first.headers.etag);
     assert.equal(
       held.headers["cache-control"],
-      "public, max-age=300, s-maxage=3600",
+      "public, max-age=300, s-maxage=300",
     );
   }
   // Another tag, or none, is the whole feed.
   assert.equal((await poll({ "if-none-match": '"other"' })).statusCode, 200);
 
-  // A new item is a new tag: the old one no longer matches.
-  await db.query(
-    `update home_feed
-        set items = items || jsonb_build_array(jsonb_build_object(
-              'id', 'st_added_for_the_tag', 'revision', 1, 'kind', 'arena_changed',
-              'section', 'moments', 'at', now(), 'observed_at', now(),
-              'subject_tag', $2::text, 'text', 'A stored line',
-              'subjects', jsonb_build_array(jsonb_build_object(
-                'kind', 'player', 'tag', $2::text, 'name', 'Fixture'))))
-      where account_id = $1`,
-    [ownerId, PLAYER],
-  );
+  // A write of a followed player's stories is a new tag: the old one no
+  // longer matches.
+  await new Promise((r) => setTimeout(r, 5));
+  await writeSubjectStories(db, "player", PLAYER, storySpan(Date.now()));
   const changed = await poll({ "if-none-match": first.headers.etag });
   assert.equal(changed.statusCode, 200);
   assert.notEqual(changed.headers.etag, first.headers.etag);
-  assert.ok(changed.body.includes("A stored line"));
 
   // A 304 is behind the token like the feed itself.
   await call("DELETE", "/api/me/rss", { who: "owner" });
@@ -514,63 +495,6 @@ test("the RSS feed reads Home's stored week: its own build's items, and a 304 fo
   assert.equal(gone.statusCode, 404);
   assert.equal("etag" in gone.headers, false);
   // The hour's reads here are not the next test's.
-  await db.query(`delete from rate_limit where bucket = $1`, [
-    `rss#${ownerId}`,
-  ]);
-});
-
-test("the RSS feed's tag is the same after Home's week is rebuilt with nothing new", async (t) => {
-  // A reader polls about every fifteen minutes and each poll past the
-  // row's fresh window wakes a rebuild, so the poll after it reads a new
-  // build at a later instant. Nothing in an item may follow the build's
-  // clock, or no poll would ever be answered with a 304.
-  const made = await call("POST", "/api/me/rss", { who: "owner" });
-  const token = made.body.url.split("/").at(-1);
-  const {
-    rows: [{ account_id: ownerId }],
-  } = await db.query(
-    `select account_id from timeline_feed_link where token_hash = $1`,
-    [hashToken(token)],
-  );
-  const poll = (headers = {}) =>
-    handler({
-      path: `/api/rss/${token}`,
-      method: "GET",
-      headers: { "cloudfront-viewer-address": "8.8.4.4:443", ...headers },
-    });
-  const builtAt = async () =>
-    (
-      await db.query(`select built_at from home_feed where account_id = $1`, [
-        ownerId,
-      ])
-    ).rows[0]?.built_at;
-  const withoutBuildDate = (xml) =>
-    xml.replace(/<lastBuildDate>[^<]*<\/lastBuildDate>/, "");
-
-  await db.query(`delete from home_feed where account_id = $1`, [ownerId]);
-  const first = await poll();
-  assert.equal(first.statusCode, 200);
-  const firstBuilt = await builtAt();
-
-  // Twenty minutes on, with the row gone: this poll builds the week again.
-  await db.query(`delete from home_feed where account_id = $1`, [ownerId]);
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 20 * 60_000 });
-  try {
-    const second = await poll();
-    assert.equal(second.statusCode, 200);
-    assert.notDeepEqual(await builtAt(), firstBuilt);
-    assert.notEqual(second.body, first.body, "the build date moved");
-    assert.equal(withoutBuildDate(second.body), withoutBuildDate(first.body));
-    assert.equal(second.headers.etag, first.headers.etag);
-    const held = await poll({ "if-none-match": first.headers.etag });
-    assert.equal(held.statusCode, 304);
-  } finally {
-    t.mock.timers.reset();
-  }
-
-  // The row built on the later clock is not the next test's.
-  await db.query(`delete from home_feed where account_id = $1`, [ownerId]);
-  await call("DELETE", "/api/me/rss", { who: "owner" });
   await db.query(`delete from rate_limit where bucket = $1`, [
     `rss#${ownerId}`,
   ]);

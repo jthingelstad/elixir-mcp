@@ -1,10 +1,9 @@
 /**
  * The web doors of the readers that moved off the stored weeks (stage 8,
- * 2026-11-28; docs/notes/2026-11-28-timeline-story-readers.md), on and off
- * by TimelineStoryHome: the RSS feed's probe validator, its 304 with no
- * read and its five-minute edge copy; the New pill's probe; the bell's
- * week; your own refresh's `feed_current`. Off answers as before. On a
- * scratch database (golden rule 9); invented tags.
+ * 2026-11-28; docs/notes/2026-11-28-timeline-story-readers.md): the RSS
+ * feed's probe validator, its 304 with no read and its five-minute edge
+ * copy; the New pill's probe; the bell's week. On a scratch database
+ * (golden rule 9); invented tags.
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -13,7 +12,6 @@ import {
   storySpan,
   writeSubjectStories,
 } from "@elixir-mcp/tools/activity/story-store";
-import { countHomeNew } from "@elixir-mcp/tools/activity/home-feed";
 import { createSession } from "@elixir-mcp/auth";
 import { makeHandler } from "../src/handler.mjs";
 
@@ -22,7 +20,7 @@ const MIN = 60_000;
 const DAY = 86_400_000;
 const iso = (ms) => new Date(ms).toISOString();
 
-let scratch, direct, stored, me;
+let scratch, direct, me;
 
 before(async () => {
   scratch = await scratchDb("story_readers_web");
@@ -30,11 +28,8 @@ before(async () => {
     databaseUrl: scratch.url,
     secret: "test",
     clan: async () => ({ statusCode: 404, body: "{}" }),
-    storyBuild: "on",
-    storyClans: "on",
   };
-  direct = makeHandler({ ...base, storyHome: "on" });
-  stored = makeHandler({ ...base, storyHome: "off" });
+  direct = makeHandler(base);
   const db = scratch.db;
   const hash = "story-readers-web";
   const id = (
@@ -154,14 +149,6 @@ test("RSS: the probe's validator, a 304 with no read, a five-minute edge copy", 
   assert.equal(moved.statusCode, 200);
   assert.notEqual(moved.headers.etag, first.out.headers.etag);
 
-  // Off: the stored week's body validator and the edge's hour, as before.
-  const off = await rss(stored);
-  assert.equal(off.statusCode, 200);
-  assert.doesNotMatch(off.headers.etag, /s1-/);
-  assert.equal(
-    off.headers["cache-control"],
-    "public, max-age=300, s-maxage=3600",
-  );
   await scratch.db.query(`delete from rate_limit where bucket like 'rss#%'`);
 });
 
@@ -184,33 +171,13 @@ test("the New pill: a probe of the markers, a count only when one moved", async 
   assert.ok(body.new > 0);
   assert.equal(typeof body.built_at, "string");
   assert.equal(moved.of("feed_new_story_read")[0].moved, 1);
-  // Off: the stored week's count (the row the RSS read off built), as
-  // before.
-  const off = await lines(() =>
-    call(stored, "/api/me/home/feed/new", { query: { since } }),
-  );
-  const row = await countHomeNew(scratch.db, me.id, Date.parse(since));
-  assert.deepEqual(JSON.parse(off.out.body), {
-    new: row.fresh,
-    built_at: row.builtAt.toISOString(),
-  });
-  assert.equal(off.of("feed_new_story_read").length, 0);
 });
 
-test("the bell reads its week from stories on, and stores one off", async () => {
+test("the bell reads its week from the stories", async () => {
   const on = await lines(() => call(direct, "/api/me/bell"));
   assert.equal(on.out.statusCode, 200, on.out.body);
   assert.equal(on.of("bell_story_read")[0].door, "bell");
-  const { rows } = await scratch.db.query(
-    `select 1 from bell_week where account_id = $1`,
-    [me.id],
-  );
-  assert.equal(rows.length, 0);
-  const off = await lines(() => call(stored, "/api/me/bell"));
-  assert.equal(off.out.statusCode, 200);
-  assert.equal(off.of("bell_story_read").length, 0);
-  assert.deepEqual(
-    JSON.parse(off.out.body).reactions,
-    JSON.parse(on.out.body).reactions,
-  );
+  const [panel] = on.of("home_panel");
+  assert.equal(panel.panel, "bell");
+  assert.equal(panel.direct, true);
 });

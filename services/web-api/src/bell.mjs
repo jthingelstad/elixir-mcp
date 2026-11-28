@@ -40,9 +40,9 @@
  * @elixir-mcp/tools/activity/bell, which the activity mail and push read too
  * (2026-11-16, docs/notes/2026-11-16-reach-you.md); nothing here goes to
  * Discord, MCP or `/api/v1`, and an agent has no bell. Reads are bounded:
- * your own players' last seven days (the window a cheer can be given in) come from their stored week (bell_week, 0247;
- * readBellWeek), built on the read only when there is none, your players
- * changed or it is past three hours, and four small queries. Battle posts,
+ * your own players' last seven days (the window a cheer can be given in)
+ * come from their stored stories at the read (readBellWeek; a player whose
+ * rows cannot answer is built), and four small queries. Battle posts,
  * attested facts and cheers are read live. Clan's waiting Actions are not
  * here: Home's needs read asks Clan on every request.
  */
@@ -467,11 +467,11 @@ export async function readBell(
   db,
   accountId,
   {
-    wake = null,
     perf = null,
     comments: commentsOn = false,
     posts: postsOn = false,
-    // The stored stories' switch and wakes (routes/bell.mjs).
+    // The stored stories' wakes (routes/bell.mjs; undefined = the
+    // Lambda's).
     story = null,
   } = {},
 ) {
@@ -479,9 +479,8 @@ export async function readBell(
   const own = await ownVerifiedPlayers(db, accountId);
   // The bell's own shape: the channels' extra counts stay out of it.
   const read = await readReactions(db, accountId, own, seen, {
-    wake,
     perf,
-    story: { on: false, ...(story ?? {}), door: "bell" },
+    story: { ...(story ?? {}), door: "bell" },
   });
   let reactions = {
     items: read.items.map(({ fresh: _f, subject_tag: _s, ...it }) => it),

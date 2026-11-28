@@ -4,8 +4,7 @@
  * already served is skipped, an older build never overwrites a newer one,
  * the jobs' sweep wakes each recorded player for the right reason, the
  * staleness answer counts without a tag, the admission's wake is one
- * outbox object per player per minute, and the shadow's comparison names
- * each difference's kind, cause and field. On a scratch database (golden
+ * outbox object per player per minute. On a scratch database (golden
  * rule 9).
  */
 import { test, before, after } from "node:test";
@@ -13,8 +12,6 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { scratchDb } from "../../ingest/test/helpers.mjs";
 import {
-  changedFields,
-  compareStories,
   refreshSubjectStories,
   storiesToWake,
   storySpan,
@@ -23,7 +20,6 @@ import {
   writtenAt,
 } from "../src/activity/story-store.mjs";
 import { storyWakeId, wakeStories } from "../src/activity/story-wake.mjs";
-import { buildTimeline } from "../src/activity/entries.mjs";
 
 // Invented tags (docs/invented-tags.json): this repository is public.
 const UNWRITTEN = "#0PYLQ2";
@@ -241,79 +237,4 @@ test("an admission's wake is one outbox object per recorded player per minute", 
     `story.${createHash("md5").update(NEWS).digest("hex")}.${minute}`,
   );
   assert.ok(!sent[0].opts.id.includes(NEWS.slice(1)));
-});
-
-test("field names: one level under facts and evidence, never a value", () => {
-  assert.deepEqual(
-    changedFields(
-      { kind: "x", facts: { name: "A", n: 1 }, evidence: { a: 1 }, at: "1" },
-      { kind: "x", facts: { name: "B", n: 1 }, evidence: { a: 2 }, at: "2" },
-    ),
-    ["at", "evidence.a", "facts.name"],
-  );
-  assert.deepEqual(changedFields({ "a b": 1 }, { "a b": 2 }), ["*"]);
-  assert.deepEqual(changedFields({ facts: 1 }, { facts: { x: 1 } }), ["facts"]);
-});
-
-test("the comparison's groups give kind, bucket, cause and field", async () => {
-  const page = async (tag, now = Date.now()) => {
-    const window = { fromMs: now - 30 * DAY, toMs: now };
-    const built = await buildTimeline(
-      db,
-      [{ kind: "player", tag, relationship: null, nickname: null }],
-      {
-        ...window,
-        timezone: "UTC",
-        accountId: null,
-        basis: "occurred",
-        people: { accounts: [], players: true },
-      },
-    );
-    return compareStories(
-      db,
-      "player",
-      tag,
-      [...built.timeline, ...built.timeline_dropped],
-      { ...window, visibilities: ["public", "member"], now },
-    );
-  };
-  // Right after a write: nothing differs and the record is not newer.
-  const clean = await page(QUIET);
-  assert.deepEqual(clean.groups, []);
-  assert.equal(clean.stale, false);
-  assert.ok(clean.written_at);
-  assert.equal(typeof clean.lag_s, "number");
-  // A settled story whose content moved (a rename), named by field.
-  await db.query(
-    `update player set name = 'Birch Bark' where player_tag = $1`,
-    [QUIET],
-  );
-  const renamed = await page(QUIET);
-  assert.equal(renamed.content, 1, JSON.stringify(renamed));
-  assert.ok(renamed.groups.length >= 1);
-  for (const g of renamed.groups) {
-    assert.equal(g.kind, "battle_session");
-    assert.equal(g.bucket, "content");
-    assert.equal(g.cause, "settled");
-    assert.notEqual(g.field, "unread");
-  }
-  // A story the record learned after the write: unwritten, and stale.
-  const t = Date.now();
-  await battle(QUIET, "fresh-late-a", t - 30 * MIN, t);
-  await battle(QUIET, "fresh-late-b", t - 25 * MIN, t);
-  const late = await page(QUIET, t + 1000);
-  assert.equal(late.stale, true);
-  assert.ok(Date.parse(late.newest_learned_at) > Date.parse(late.written_at));
-  assert.ok(
-    late.groups.some(
-      (g) =>
-        g.bucket === "only_computed" &&
-        g.cause === "unwritten" &&
-        g.n === 1 &&
-        g.field === null,
-    ),
-    JSON.stringify(late.groups),
-  );
-  for (const tag of ALL) assert.ok(!JSON.stringify(late).includes(tag));
-  assert.ok(!JSON.stringify(late).includes("Birch"));
 });

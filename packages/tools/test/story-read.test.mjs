@@ -15,7 +15,6 @@ import { scratchDb } from "../../ingest/test/helpers.mjs";
 import {
   STORY_FLOOR_MS,
   STORY_READ_MARGIN_MS,
-  compareStories,
   readSubjectStories,
   storiesToWake,
   storySpan,
@@ -24,6 +23,7 @@ import {
   writtenAt,
 } from "../src/activity/story-store.mjs";
 import { wakeStories } from "../src/activity/story-wake.mjs";
+import { compareStories } from "./story-compare.mjs";
 import {
   buildTimeline,
   sessionSpark,

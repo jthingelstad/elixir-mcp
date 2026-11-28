@@ -57,7 +57,7 @@ export const JOB_LIMITS = Object.freeze({
   feedback_answers: TICK,
   web_push: TICK,
   discord_sittings: TICK,
-  home_feeds: TICK,
+  story_sweep: TICK,
   // Hourly and by hand: indexed deletes and small reads. The record
   // reader in the Clan run budgets its own reads at 15 s.
   sweep_operational: LIGHT,

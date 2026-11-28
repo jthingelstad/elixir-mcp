@@ -6,7 +6,7 @@
  *  sees.
  *
  *  `GET /api/me/refresh` is the page's cheap follow-up: whether the reads
- *  it asked for have landed, and whether Home's stored week has them.
+ *  it asked for have landed, and whether the feed shows them.
  *
  *  With `player_tag` (the body's on POST, the query's on GET), both ask
  *  about that one player instead: the player page's button, which reaches
@@ -36,9 +36,7 @@ const unauthenticated = () => json(401, { error: "unauthenticated" });
 export function refreshRoutes({
   resolveAccount,
   live,
-  wake = null,
-  // `{ on, wakeStory }`: whether the feed is read from the stored stories
-  // (stage 8), and the player stories' wake (own-refresh.mjs).
+  // `{ wakeStory }`: the player stories' wake (own-refresh.mjs).
   story = null,
 }) {
   const person = async (db, event, write) => {
@@ -96,19 +94,15 @@ export function refreshRoutes({
       )
         return json(429, { error: "rate_limited" }, { "retry-after": "600" });
       if (!tag)
-        return json(
-          200,
-          await refreshStatus(db, account.accountId, { wake, story }),
-        );
+        return json(200, await refreshStatus(db, account.accountId, { story }));
       const since = decodeSince(event.queryStringParameters?.since);
       // Your own player's check is your own refresh's: the same players,
-      // and the same wake of Home's stored week.
+      // and the same wake of their stories.
       const own = (await ownPlayers(db, account.accountId)).includes(tag);
       return json(
         200,
         own
           ? await refreshStatus(db, account.accountId, {
-              wake,
               story,
               tag,
               since,

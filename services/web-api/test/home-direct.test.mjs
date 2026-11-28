@@ -1,6 +1,7 @@
 /**
- * Home's feed read directly from the stored stories (TimelineStoryHome,
- * 2026-11-28; docs/notes/2026-11-28-timeline-story-home-read.md), through
+ * Home's feed read from the stored stories (2026-11-28;
+ * docs/notes/2026-11-28-timeline-story-home-read.md,
+ * docs/notes/2026-11-28-timeline-stored-weeks-removed.md), through
  * the web door: every page reads the week ending now, More reads on from
  * its keyed place, so an item that arrives between pages neither repeats
  * one nor skips one, and an evidence read finds its item by id. On a
@@ -13,25 +14,15 @@ import { shownAt } from "@elixir-mcp/tools/activity/entries";
 import { createSession } from "@elixir-mcp/auth";
 import { makeHandler } from "../src/handler.mjs";
 
-let scratch, direct, stored;
+let scratch, direct;
 const data = (r) => JSON.parse(r.body);
 
 before(async () => {
   scratch = await scratchDb("home_direct");
-  const story = { storyBuild: "on", storyClans: "on" };
   direct = makeHandler({
     databaseUrl: scratch.url,
     secret: "test",
     clan: async () => ({ statusCode: 404, body: "{}" }),
-    ...story,
-    storyHome: "on",
-  });
-  stored = makeHandler({
-    databaseUrl: scratch.url,
-    secret: "test",
-    clan: async () => ({ statusCode: 404, body: "{}" }),
-    ...story,
-    storyHome: "off",
   });
 });
 after(async () => scratch.drop());
@@ -62,7 +53,7 @@ async function fact(tag, ref, atMs) {
   );
 }
 
-test("direct Home pages by keyed place in the week ending now", async () => {
+test("Home pages by keyed place in the week ending now", async () => {
   const { id, token } = await person("home-direct-pages");
   const now = Date.now();
   const tags = Array.from(
@@ -135,18 +126,5 @@ test("direct Home pages by keyed place in the week ending now", async () => {
     lines.some(
       (s) => s.includes('"home_panel"') && s.includes('"direct":true'),
     ),
-  );
-
-  // Off: the stored week, one window for every page, as before.
-  const s1 = data(await feed(stored, {}));
-  const s2 = data(await feed(stored, { cursor: s1.next }));
-  assert.deepEqual(s2.window, s1.window);
-  // Both read the same week's items.
-  const d1 = data(await feed(direct, {}));
-  assert.equal(s1.total, d1.total);
-  assert.equal(s1.timeline.length + s2.timeline.length, s1.total);
-  assert.deepEqual(
-    s1.timeline.map((it) => it.id),
-    d1.timeline.map((it) => it.id),
   );
 });

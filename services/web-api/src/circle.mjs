@@ -12,16 +12,16 @@
  * and never as a nudge. No rate, no wins against losses, no comparison:
  * modes are different games, and a count of battles pools no rate.
  *
- * Two statements and the stored week, whatever the circle's size, and
+ * Two statements and Home's week, whatever the circle's size, and
  * every marked friend in the answer: follows can pass the player slots
  * (a player already recorded, staff), so no cap would be safe to drop at.
  *
  * - the marks and each friend's battles (`friendsWeek`): one statement, a
  *   range of each friend's own (player_tag, battle_time) cover, boat
  *   defenses out (they are not the member's battle);
- * - the sittings and moments come from Home's stored week (home_feed),
- *   the same read the feed serves, never the record again, and never a
- *   read per friend. A friend whose sittings the stored week does not hold
+ * - the sittings and moments come from Home's week (readHomeFeed, from
+ *   the stored stories), the same read the feed serves, never a read per
+ *   friend. A friend whose sittings the week does not hold
  *   (notify off, or past a busy week's cap) still has their battles; the
  *   row then names no sitting rather than guess.
  *
@@ -100,7 +100,7 @@ const isMoment = (it) =>
   (it.subjects ?? []).some((s) => s.kind === "player");
 
 /**
- * Each friend's sittings and moments this week, from the stored week's
+ * Each friend's sittings and moments this week, from Home's week's
  * items. Pure: the items and the week's start in, a map by tag out, each
  * `{ sittings, session, moments }`, `session` the newest sitting that has
  * a page (`{ id, started_at }`).
@@ -208,7 +208,7 @@ async function withFaces(db, rows) {
 export async function readCircle(
   db,
   account,
-  { timezone, wake = null, now = Date.now(), story = {} },
+  { timezone, now = Date.now(), story = {} },
 ) {
   const fromMs = gameWeekStartMs(now);
   const from = new Date(fromMs).toISOString();
@@ -225,19 +225,12 @@ export async function readCircle(
         await suggestions(db, account.accountId),
       ),
     };
-  // Home's stored week, as the feed reads it: built in the background, so
-  // this is one row; a cold account builds it once for both reads. With
-  // TimelineStoryHome on (2026-11-28), the week ending now, read directly
-  // from the stored stories as the feed reads it.
+  // Home's week ending now, from the stored stories as the feed reads it.
   const week = await readHomeFeed(db, account.accountId, {
     timezone,
     now,
-    wake,
-    storyBuild: story.storyBuild ?? "off",
-    storyClans: story.storyClans ?? "off",
-    storyHome: story.storyHome ?? "off",
-    wakeStory: story.wakeStory ?? null,
-    wakeClan: story.wakeClan ?? null,
+    wakeStory: story.wakeStory ?? undefined,
+    wakeClan: story.wakeClan ?? undefined,
     door: "circle",
   });
   const told = circleItems(
@@ -254,7 +247,7 @@ export async function readCircle(
       battles: r.battles,
       days: r.days,
       last_battle_at: r.last_at ? new Date(r.last_at).toISOString() : null,
-      // Sittings only when the stored week told them: a count it cannot
+      // Sittings only when the week told them: a count it cannot
       // see is unknown, never zero.
       sittings: played && t.sittings > 0 ? t.sittings : null,
       session: played ? t.session : null,

@@ -5,10 +5,9 @@
  * is a story from Elixir in every signed-in person's feed, placed by the
  * entry's own UTC time, for the feed's own week.
  *
- * Its own source, beside the stored week and the live posts, merged into
- * Home's read at one seam (routes/home.mjs readFeed). Never stored: not in
- * home_feed, not in timeline_story and not in its shadow, so the stored
- * Timeline's later stages can move it without untangling it. No table: the
+ * Its own source, beside the stored stories and the live posts, merged
+ * into Home's read at one seam (routes/home.mjs readFeed). Never stored:
+ * not in timeline_story. No table: the
  * entries come from the repository at build time (packages/docs
  * dist/timeline-updates.json), so the Markdown file is the one source.
  *

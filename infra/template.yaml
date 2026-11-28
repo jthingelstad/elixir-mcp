@@ -127,65 +127,6 @@ Parameters:
       the jobs drain writes notices and the relay sends them with the VAPID
       pair in the elixir-mcp/web-push secret, read at runtime. off - no
       offer, no drain, nothing sent; a deploy never resets it.
-  TimelineStoryShadow:
-    Type: String
-    Default: "on"
-    AllowedValues: ["on", "off"]
-    Description: >-
-      The stored Timeline's shadow (2026-11-23, stage 1). on - the player
-      page also reads the player's stored stories and logs one line of
-      differences from what it computed; the page is served either way.
-      off - no shadow read. A deploy never resets it.
-  TimelineStoryRead:
-    Type: String
-    Default: "on"
-    AllowedValues: ["on", "off"]
-    Description: >-
-      The stored Timeline's read (2026-11-24, stage 3). on - the player
-      page, its games' read and its session reads serve the player's stored
-      stories when they are proved current, and compute otherwise. off -
-      always computed. A deploy never resets it.
-  TimelineStoryBuild:
-    Type: String
-    Default: shadow
-    AllowedValues: ["off", "shadow", "on"]
-    Description: >-
-      The stored Timeline's build of Home's week (2026-11-25, stage 4).
-      off - every followed player is built. shadow - the week is built as
-      off and stored, then built again with followed players from their
-      stored stories, and one line of differences is logged. on - that
-      second build is stored. A deploy never resets it.
-  TimelineStoryBuildClans:
-    Type: String
-    Default: shadow
-    AllowedValues: ["off", "shadow", "on"]
-    Description: >-
-      The stored Timeline's clans in Home's week (2026-11-27, stage 6).
-      Read only while TimelineStoryBuild is on. off - every clan is
-      built. shadow - the week is stored with its clans built, then built
-      again with clans from their stored stories, and one line of
-      differences is logged. on - clans come from their stored stories
-      when proved current. A deploy never resets it.
-  TimelineStoryHome:
-    Type: String
-    Default: "on"
-    AllowedValues: ["on", "off"]
-    Description: >-
-      Home read directly from the stored Timeline (2026-11-28). on - Home's
-      feed, its pages and the circle assemble the week at each read from
-      the stored stories, when TimelineStoryBuild and TimelineStoryBuildClans
-      are both on. off - Home serves its stored week as before. The stored
-      week is still built either way. A deploy never resets it.
-  TimelineStoryClans:
-    Type: String
-    Default: shadow
-    AllowedValues: ["off", "shadow"]
-    Description: >-
-      The stored Timeline's clan stories (2026-11-26, stage 5). shadow -
-      the timeline-sync lane writes each due clan's stories and compares
-      a build of its week with the week cut from its rows, logging one
-      line of differences. off - no clan is written or compared. Nothing
-      is served from clan rows. A deploy never resets it.
   DiscordClientId:
     Type: String
     Default: ""
@@ -1624,14 +1565,6 @@ Resources:
           COMMENTS_CAP_USD: !Ref CommentsMonthlyCapUsd
           # Posts (2026-11-17): on only with PostsEnabled and comments on.
           POSTS_ENABLED: !If [HasPosts, "true", !Ref AWS::NoValue]
-          # The stored Timeline's shadow on the player page (2026-11-23).
-          TIMELINE_STORY_SHADOW: !Ref TimelineStoryShadow
-          TIMELINE_STORY_READ: !Ref TimelineStoryRead
-          # Home's week from stored stories, on a build on read (2026-11-25).
-          TIMELINE_STORY_BUILD: !Ref TimelineStoryBuild
-          TIMELINE_STORY_BUILD_CLANS: !Ref TimelineStoryBuildClans
-          # Home read directly from the stored stories (2026-11-28).
-          TIMELINE_STORY_HOME: !Ref TimelineStoryHome
           # Web push (2026-11-16): the VAPID PUBLIC key only, which every
           # browser is handed to subscribe; not a secret. The private key
           # stays in the secret and is read by the relay at runtime.
@@ -2023,11 +1956,6 @@ Resources:
           DROP_GAMES_QUEUE_ARN: !GetAtt DropGamesQueue.Arn
           PGAPPNAME: elixir-mcp-timeline-sync
           PGOPTIONS: "-c statement_timeout=50s -c idle_in_transaction_session_timeout=60s"
-          # Home's week from stored stories, on the lane's build (2026-11-25).
-          TIMELINE_STORY_BUILD: !Ref TimelineStoryBuild
-          TIMELINE_STORY_BUILD_CLANS: !Ref TimelineStoryBuildClans
-          # Clan stories written and compared on the lane (2026-11-26).
-          TIMELINE_STORY_CLANS: !Ref TimelineStoryClans
           OUTBOX_BUCKET: !Ref OutboxBucket
           ARCHIVE_BUCKET: !Ref ArchiveBucket
           # Seals a clan's rewrite request and opens its reply; the
@@ -2144,12 +2072,6 @@ Resources:
           PGAPPNAME: elixir-mcp-jobs
           # Plain posts enter only the existing digest, under the app's gate.
           POSTS_ENABLED: !If [HasPosts, "true", !Ref AWS::NoValue]
-          # The activity mail's and the pushes' bell week from the stored
-          # stories (stage 8, 2026-11-28): TimelineStoryHome, with both
-          # stored builds on.
-          TIMELINE_STORY_BUILD: !Ref TimelineStoryBuild
-          TIMELINE_STORY_BUILD_CLANS: !Ref TimelineStoryBuildClans
-          TIMELINE_STORY_HOME: !Ref TimelineStoryHome
           # statement_timeout: a per-statement bound, not the 900 s run.
           # The longest statement the jobs log shows over 29 days is the
           # nightly rollup's cards aggregate, 108 s on 2026-09-22 (the
@@ -2339,27 +2261,26 @@ Resources:
       Action: lambda:InvokeFunction
       Principal: events.amazonaws.com
       SourceArn: !GetAtt DiscordSittingsRule.Arn
-  # Home's stored weeks (home_feed, 0245; #649): every five minutes the
-  # jobs function wakes the timeline-sync build of each account that read
-  # Home in the last three days and whose week is past fifteen minutes,
-  # and of each recorded player whose stored stories no admission will
-  # refresh (stage 2 of the stored Timeline, 2026-11-23).
-  HomeFeedsRule:
+  # The stored stories' sweep: every five minutes the jobs function
+  # drains the clan lifecycle and wakes the timeline-sync write of each
+  # recorded player, and each clan a Timeline reads, whose stored stories
+  # no admission will refresh.
+  StorySweepRule:
     Type: AWS::Events::Rule
     Properties:
-      Name: elixir-mcp-home-feeds
+      Name: elixir-mcp-story-sweep
       ScheduleExpression: rate(5 minutes)
       Targets:
         - Arn: !GetAtt JobsFunction.Arn
-          Id: home-feeds
-          Input: '{"home_feeds": true}'
-  HomeFeedsPermission:
+          Id: story-sweep
+          Input: '{"story_sweep": true}'
+  StorySweepPermission:
     Type: AWS::Lambda::Permission
     Properties:
       FunctionName: !Ref JobsFunction
       Action: lambda:InvokeFunction
       Principal: events.amazonaws.com
-      SourceArn: !GetAtt HomeFeedsRule.Arn
+      SourceArn: !GetAtt StorySweepRule.Arn
 
   # Hourly Postgres payload sweep: superseded
   # payload rows leave Postgres once their S3 twin is HEAD-verified, and

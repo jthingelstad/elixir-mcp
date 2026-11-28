@@ -364,9 +364,9 @@ conventions"; `choosing-a-tool.md`); this list is what a new tool must do.
   Each mint takes a global token and then one from `refreshday#<account>`
   (its own day bucket, sized like the live quota), refunded if the mint
   joined an open job. `GET /api/me/refresh` is the page's poll; once a read
-  has landed after Home's stored week was built it wakes one rebuild with
-  `since` (outbox id `home.<account>.since.<ms>`), so the week is never
-  kept as fresh past a battle it lacks. With `player_tag` (a player page's
+  has landed after a player's stories were written it wakes that player's
+  write (`story_player` with `since`), so the rows catch up; the feed's
+  read builds what they lack meanwhile. With `player_tag` (a player page's
   button) it is one recording read of that player, never a recording:
   a two-minute slot row per account and player in `rate_limit` inserted
   once, then the global token, `refreshother#<account>` (10 an hour) and

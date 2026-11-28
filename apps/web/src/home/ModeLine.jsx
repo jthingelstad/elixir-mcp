@@ -7,7 +7,7 @@ import { modeChips } from "@elixir-mcp/ui/session-story";
  * league, its climb and, in Ultimate Champion, the rating; a challenge
  * run's furthest wins and drafted decks; and the followed players it was
  * played with or against. Facts the record holds, never a verdict; nothing
- * when the sitting carries none of them (an older stored week). The chips
+ * when the sitting carries none of them (an older stored story). The chips
  * themselves are the kit's session-story module's (`modeChips`), which the
  * digest prints too.
  */

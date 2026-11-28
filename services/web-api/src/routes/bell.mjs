@@ -15,11 +15,10 @@ import {
 
 export function bellRoutes({
   resolveAccount,
-  wake = null,
   comments = false,
   posts = false,
-  // `{ on, wakeStory, wakeClan }`: the bell's week from the stored
-  // stories (home-feed.mjs readBellStories) when `on`. Null = today's.
+  // `{ wakeStory, wakeClan }`: the wakes for the bell's read from the
+  // stored stories (home-feed.mjs readBellStories); null = the Lambda's.
   story = null,
 }) {
   const person = async (db, event, write) => {
@@ -44,20 +43,18 @@ export function bellRoutes({
       const started = Date.now();
       const perf = {};
       const bell = await readBell(db, account.accountId, {
-        wake,
         perf,
         story,
         comments,
         posts,
       });
-      // Like Home's panels: how long, and whether the week was stored.
+      // Like Home's panels: how long, and whether the stories answered.
       console.info(
         JSON.stringify({
           at: "home_panel",
           panel: "bell",
           ms: Date.now() - started,
-          stored: perf.stored ?? null,
-          age_ms: perf.age_ms ?? null,
+          direct: perf.direct ?? null,
         }),
       );
       return json(200, bell);

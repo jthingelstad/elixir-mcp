@@ -8,7 +8,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { scratchDb } from "../../../packages/ingest/test/helpers.mjs";
-import { buildBellWeek } from "../../../packages/tools/src/activity/home-feed.mjs";
 import {
   ACTIVITY_HOUR,
   localClock,
@@ -66,30 +65,35 @@ test("activity mail: one a day, counts never who, only what the bell has not sho
        values ($1, $2, 'friend', now() - interval '1 hour')`,
       [follower, OWN],
     );
-    // The owner's week, with one item about their player, cheered an hour
-    // ago by the fan (the cheer route stamps its subject tags, 0280).
-    await buildBellWeek(db, owner, {
-      own: [{ tag: OWN, name: "Invented Owner" }],
-    });
+    // One item about the owner's player, cheered an hour ago by the fan
+    // (the cheer route stamps its subject tags, 0280).
+    // The owner's player's stories as the lane writes them, with one
+    // sitting the bell reads back.
     const at = new Date(Date.now() - 3_600_000).toISOString();
+    const item = {
+      id: ITEM,
+      kind: "battle_session",
+      section: "battles",
+      subject_tag: OWN,
+      at,
+      sort_at: at,
+      observed_at: at,
+      text: "Invented Owner played <b>12</b> battles",
+      // The line is told from the facts: a name carrying markup.
+      facts: { name: "Invented Owner <b>12</b>", battles: 12, won: 7, lost: 5 },
+    };
     await db.query(
-      `update bell_week set items = items || $2::jsonb where account_id = $1`,
-      [
-        owner,
-        JSON.stringify([
-          {
-            id: ITEM,
-            kind: "battle_session",
-            section: "battles",
-            subject_tag: OWN,
-            at,
-            sort_at: at,
-            observed_at: at,
-            text: "Invented Owner played <b>12</b> battles",
-            facts: {},
-          },
-        ]),
-      ],
+      `insert into timeline_story_subject (subject_kind, subject_tag, written_at, stories, build_ms)
+       values ('player', $1, now(), 1, 1)`,
+      [OWN],
+    );
+    await db.query(
+      `insert into timeline_story
+         (subject_kind, subject_tag, story_id, kind, section, revision, at,
+          sort_at, observed_at, visibility, content_hash, item)
+       values ('player', $1, $2, 'battle_session', 'battles', 1, $3, $3, $3,
+               'public', 'x', $4::jsonb)`,
+      [OWN, ITEM, at, JSON.stringify(item)],
     );
     await db.query(
       `insert into timeline_cheer (account_id, item_id, cheer, subject_tags, created_at, updated_at)
@@ -130,6 +134,7 @@ test("activity mail: one a day, counts never who, only what the bell has not sho
     // Never who: not the follower's player, not the fan's address.
     assert.doesNotMatch(m.html, /Secret Follower|fan@example/);
     assert.doesNotMatch(m.html, /<b>12<\/b>/);
+    assert.match(m.html, /Invented Owner &lt;b&gt;12/, "escaped, not dropped");
     assert.match(m.html, /Invented Owner/);
     // The log line carries counts, never an address.
     assert.doesNotMatch(JSON.stringify(r), /@example/);

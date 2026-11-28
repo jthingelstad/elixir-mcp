@@ -2,21 +2,20 @@
  * A subject's stored stories (timeline_story, 0314; stage 1 of the stored
  * Timeline, 2026-11-23): the writer stores what the builder tells with no
  * viewer, writes nothing on a second run, follows a sitting as it grows,
- * deletes inside its span only, and never stores what a reader adds. The
- * comparison counts each kind of difference. On a scratch database
- * (golden rule 9).
+ * deletes inside its span only, and never stores what a reader adds. On a
+ * scratch database (golden rule 9).
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratchDb } from "../../ingest/test/helpers.mjs";
 import {
   STORY_SPAN_DAYS,
-  compareStories,
   readSubjectStories,
   storySpan,
   writeSubjectStories,
 } from "../src/activity/story-store.mjs";
 import { buildTimeline } from "../src/activity/entries.mjs";
+import { compareStories } from "./story-compare.mjs";
 
 // Invented tags (docs/invented-tags.json): this repository is public.
 const PLAYER = "#0PLUG2V9";
@@ -169,43 +168,21 @@ test("a sitting that grows moves its row and its revision; the comparison sees i
   assert.equal((await compare(now)).revision, 0);
 });
 
-test("the comparison names each kind of difference", async () => {
-  const now = NOW + 2 * MIN;
-  // Content: the player's name moved, which the facts carry.
-  await db.query(`update player set name = 'Oak Leaf' where player_tag = $1`, [
-    PLAYER,
-  ]);
-  // Only computed: a sitting no write has seen.
-  await battle("story-newest-0", NOW - 40 * MIN);
-  // Only stored: a row no build tells.
-  await db.query(
-    `insert into timeline_story
-       (subject_kind, subject_tag, story_id, kind, section, revision, at,
-        sort_at, observed_at, visibility, content_hash, item)
-     values ('player', $1, 'tl_00000000000000000001', 'returned', 'presence',
-             1, $2, $2, $2, 'public', 'x', '{}')`,
-    [PLAYER, iso(NOW - 2 * DAY)],
-  );
-  const diff = await compare(now);
-  assert.equal(diff.only_computed, 1);
-  assert.equal(diff.only_stored, 1);
-  assert.deepEqual(diff.ids.only_stored, ["tl_00000000000000000001"]);
-  assert.equal(diff.content, 2, JSON.stringify(diff));
-  assert.equal(diff.revision, 0);
-  // Ids only: nothing of an item's contents.
-  assert.ok(!JSON.stringify(diff).includes("Oak"));
-});
-
 test("a write deletes inside its span what the build no longer tells, and keeps what is outside it", async () => {
   const now = NOW + 3 * MIN;
-  await db.query(
-    `insert into timeline_story
-       (subject_kind, subject_tag, story_id, kind, section, revision, at,
-        sort_at, observed_at, visibility, content_hash, item)
-     values ('player', $1, 'tl_00000000000000000002', 'returned', 'presence',
-             1, $2, $2, $2, 'public', 'x', '{}')`,
-    [PLAYER, iso(NOW - 40 * DAY)],
-  );
+  // A row no build tells, inside the span and outside it.
+  for (const [id, at] of [
+    ["tl_00000000000000000001", NOW - 2 * DAY],
+    ["tl_00000000000000000002", NOW - 40 * DAY],
+  ])
+    await db.query(
+      `insert into timeline_story
+         (subject_kind, subject_tag, story_id, kind, section, revision, at,
+          sort_at, observed_at, visibility, content_hash, item)
+       values ('player', $1, $2, 'returned', 'presence',
+               1, $3, $3, $3, 'public', 'x', '{}')`,
+      [PLAYER, id, iso(at)],
+    );
   const r = await writeSubjectStories(db, "player", PLAYER, storySpan(now));
   assert.equal(r.deleted, 1);
   const ids = (await rows()).map((x) => x.story_id);

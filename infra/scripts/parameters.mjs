@@ -103,24 +103,6 @@ export const PRESERVED_PARAMETERS = [
   "PostsEnabled",
   // Web push (2026-11-16): on by default, switched off only by hand.
   "WebPush",
-  // The stored Timeline's shadow on the player page (2026-11-23): on by
-  // default, switched off only by hand.
-  "TimelineStoryShadow",
-  // The stored Timeline's read on the player page and its session reads
-  // (2026-11-24): on by default, switched off only by hand.
-  "TimelineStoryRead",
-  // The stored Timeline's build of Home's week (2026-11-25): shadow by
-  // default, moved to on or off only by hand.
-  "TimelineStoryBuild",
-  // Its clans in Home's week (2026-11-27): shadow by default, moved to on
-  // or off only by hand.
-  "TimelineStoryBuildClans",
-  // Home read directly from the stored stories (2026-11-28): on by
-  // default, switched off only by hand.
-  "TimelineStoryHome",
-  // The stored Timeline's clan stories (2026-11-26): shadow by default,
-  // switched off only by hand.
-  "TimelineStoryClans",
 ];
 
 /**

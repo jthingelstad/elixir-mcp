@@ -47,8 +47,8 @@ export const storyClanWakeId = (tag, minute) =>
   `story-clan.${createHash("md5").update(tag).digest("hex")}.${minute}`;
 
 /** A clan's wake writer (stage 5): `{ v: 1, story_clan, since }`, which
- *  only the jobs' sweep writes (no admission wakes a clan). The lane
- *  writes and compares the clan when TIMELINE_STORY_CLANS says `shadow`. */
+ *  the jobs' sweep and a reader that served a clan's rows as written
+ *  write (no admission wakes a clan). The lane writes the clan's rows. */
 export function storyClanWake(outbox) {
   if (!outbox) return null;
   return (tag, now = Date.now()) => {

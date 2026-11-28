@@ -26,6 +26,10 @@ import { makeRegistry } from "@elixir-mcp/tools";
 import { makeRecordReader } from "@elixir-mcp/tools/invoker";
 import { memberParticipation } from "@elixir-mcp/tools/tools/clans";
 import {
+  storySpan,
+  writeSubjectStories,
+} from "../../../packages/tools/src/activity/story-store.mjs";
+import {
   LARGE,
   captureStatements,
   plans,
@@ -60,6 +64,23 @@ after(async () => {
   await database?.close();
   await seed?.scratch.drop();
 });
+
+/** Every subject the reader follows written as stories, as the lane
+ *  leaves them; `clearStories` takes them away again, so each read
+ *  after it builds from the record. */
+async function writeStories() {
+  for (const s of await subjectsFor(seed.db, seed.accountId))
+    await writeSubjectStories(
+      seed.db,
+      s.kind,
+      s.tag,
+      storySpan(Date.now(), s.kind),
+    );
+}
+const clearStories = async () => {
+  await seed.db.query("delete from timeline_story");
+  await seed.db.query("delete from timeline_story_subject");
+};
 
 const tool = (name, args) => ({
   method: "POST",
@@ -128,7 +149,12 @@ const PLAYER_PAGE = {
   // catalog's cards a Mastery moment names, one keyed read, and the badge
   // art a badge moment draws, one; the items' profile images ride the
   // page's own avatar read before, and now theirs.
-  "/api/player": { statements: 43, buffers: 6000 },
+  // +3 (the stored weeks removed, 2026-11-28): the page's timeline is
+  // read from the player's stories first, a probe of
+  // timeline_story_subject under its statement timeout (begin,
+  // set_config, the probe, commit); nothing is written here, so the page
+  // builds as before.
+  "/api/player": { statements: 46, buffers: 6000 },
   // 1500 to 900 (2026-11-14): 664 here, as on the battle page.
   // +1: the player's clan news reads (13.10.0, 2026-11-17).
   "/api/me/cheers": { statements: 27, buffers: 900 },
@@ -373,8 +399,9 @@ const FIND = {
 };
 
 test("the bell stays in its budgets, built and stored, and never counts late captures", async () => {
-  // Built: the first read of the week (no stored row).
-  await seed.db.query("delete from bell_week");
+  // Built: no stories written for anyone the reader follows, so the
+  // bell's read builds its week from the record.
+  await clearStories();
   const built = await read(
     "/api/me/bell (built)",
     "/api/me/bell",
@@ -388,7 +415,12 @@ test("the bell stays in its budgets, built and stored, and never counts late cap
       // battles is most of the +300 buffers. +50: an observed week's
       // battles since a day before it, learned in it or not, so a
       // sitting it selected is told whole (Codex on #1223).
-      statements: 40,
+      // +6 (the stored weeks removed, 2026-11-28): bell_week's select and
+      // upsert are gone, and the stories' probe under its statement
+      // timeout (a transaction, a savepoint, the timeline_story_subject
+      // read, three set_configs and two open-transaction checks) finds
+      // nothing written and the week is built under the same timeout.
+      statements: 46,
       buffers: 1450,
     },
   );
@@ -401,17 +433,27 @@ test("the bell stays in its budgets, built and stored, and never counts late cap
     ),
     "the bell read the late-capture count",
   );
-  // Stored: every read after it in the next three hours.
-  await read(
-    "/api/me/bell (stored)",
-    "/api/me/bell",
-    {},
-    {
-      // 14 since #1015: one read of the account's new Stamps.
-      statements: 14,
-      buffers: 400,
-    },
-  );
+  // Stored: every subject written, so the bell cuts its week from the
+  // rows and builds nothing.
+  await writeStories();
+  try {
+    await read(
+      "/api/me/bell (stored)",
+      "/api/me/bell",
+      {},
+      {
+        // 14 over bell_week's one row until the stored weeks went
+        // (2026-11-28); now the stories' probe and read under their
+        // timeout (11), and the live posts and clan facts over the week
+        // (two reads of each, six statements, as the built week makes).
+        // 447 buffers measured: the stored rows and the live reads.
+        statements: 29,
+        buffers: 500,
+      },
+    );
+  } finally {
+    await clearStories();
+  }
 });
 
 test("Find's tabs stay in their budgets and read each battle's other side by key", async () => {
@@ -807,11 +849,21 @@ test("Settings' reads stay in their budgets, and Players reads each claim's play
  *  each. */
 const TIMELINE_STATEMENTS = 32;
 
-/** A poll of the RSS feed over a stored week (2026-11-22): the token,
- *  the hour's cap, the reader's follows, the row, and the live reads over
- *  it (highlights, attested facts, posts, names). Measured: 11 statements
- *  and 55 shared buffers, where the build it replaced read thousands. */
-const RSS_STORED_STATEMENTS = 11;
+/** A poll of the RSS feed over written stories (2026-11-28; over Home's
+ *  stored week from 2026-11-22, 11 statements): the token, the hour's
+ *  cap, the reader's follows, the stories' probe and rows under their
+ *  timeout, and the live reads over them, plus one news probe a written
+ *  subject (story-store.mjs readStories, inside its 1.5 s probes budget):
+ *  the one read here that grows with the follows. */
+const RSS_STORED_STATEMENTS = 21;
+/** The N new pill's probe over written stories with nothing moved since
+ *  (2026-11-28; four over home_feed's row before): the session, the
+ *  follows and the subjects' written_at under the stories' timeout, and
+ *  the one live-post count. Measured: 10, under 50 shared buffers, no
+ *  game record table. A subject that moved reads its rows as well. */
+const NEW_STATEMENTS = 10;
+const storedSubjects = async () =>
+  (await subjectsFor(seed.db, seed.accountId)).length;
 
 /** The batched walk of an observed week's learned battles for the late
  *  captures among them (told at their played time since 2026-11-23):
@@ -837,46 +889,62 @@ test("the timeline page walks the week's late captures once, and the feed only w
   const p = timeline.planned.find((x) => LATE_ONCE.test(x.full));
   assert.ok(p.buffers <= 600, `late walk: ${p.buffers} buffers`);
 
-  // The RSS feed: items only, so no late count; its build (Home's week)
-  // walks the week's late captures once, as the page does, and a stored
-  // poll never.
+  // The RSS feed: items only, so no late count; its build walks the
+  // week's late captures once, as the page does, and a stored poll never.
   const link = await request(handler, seed.cookie, "/api/me/rss", {
     method: "POST",
   });
   assert.equal(link.status, 200, JSON.stringify(link.body));
   const token = link.body.url.split("/").pop();
-  // The first poll finds no stored week and builds Home's once (Home's
-  // own built budget, below); every poll after it is a select of that row
-  // and the live reads over it (2026-11-22), never a build.
-  await seed.db.query("delete from home_feed");
-  const feed = await inOrder([
+  // With no stories written the poll builds the week, as Home's first
+  // read does (Home's own built budget, below); once every subject is
+  // written a poll is the stories' rows and the live reads over them,
+  // never a build.
+  await clearStories();
+  const built = await inOrder([
     [
       "rss",
       `/api/rss/${token}`,
       {},
       { statements: TIMELINE_STATEMENTS + 8, buffers: 42000 },
     ],
-    [
-      "rss (stored)",
-      `/api/rss/${token}`,
-      {},
-      { statements: RSS_STORED_STATEMENTS, buffers: 400 },
-    ],
   ]);
+  await writeStories();
+  let stored;
+  try {
+    stored = await inOrder([
+      [
+        "rss (stored)",
+        `/api/rss/${token}`,
+        {},
+        {
+          statements: RSS_STORED_STATEMENTS + (await storedSubjects()),
+          // 55 over Home's stored row; about 3000 now, nearly all the
+          // news probes, where the build reads tens of thousands.
+          buffers: 3500,
+        },
+      ],
+    ]);
+  } finally {
+    await clearStories();
+  }
+  const feed = { ...built, ...stored };
   assert.equal(
     feed.rss.seen.filter((s) => LATE_ANY.test(s.text)).length,
     1,
     "the feed's build walks the late captures once",
   );
+  // A stored poll never walks the week's learned battles; each
+  // subject's news probe asks only since its write, keyed by its tag.
   assert.ok(
-    !feed["rss (stored)"].seen.some((s) => LATE_ANY.test(s.text)),
-    "a stored poll walked the late captures",
+    !feed["rss (stored)"].seen.some((s) => LATE_ONCE.test(s.text)),
+    "a stored poll walked the week's late captures",
   );
   await request(handler, seed.cookie, "/api/me/rss", { method: "DELETE" });
 });
 
 test("Home's week, built, walks the week's late captures once", async () => {
-  await seed.db.query("delete from home_feed");
+  await clearStories();
   const built = await read(
     "/api/me/home/feed (built)",
     "/api/me/home/feed",
@@ -888,7 +956,12 @@ test("Home's week, built, walks the week's late captures once", async () => {
     // +1: the batched walk of the week's learned battles for the late
     // captures among them, told at their played time (2026-11-23); the
     // timeline page already read it (LATE_ONCE).
-    { statements: TIMELINE_STATEMENTS + 9, buffers: 42000 },
+    // +11 (the stored weeks removed, 2026-11-28): home_feed's lock,
+    // select and upsert are gone; the stories' probe under its statement
+    // timeout finds nothing written (ten statements with the savepoint),
+    // and the posts and clan facts are read live over the built week
+    // under a timeout of their own (six), as on every read.
+    { statements: TIMELINE_STATEMENTS + 20, buffers: 42000 },
   );
   // Every followed player's late captures in one statement (2026-11-23),
   // as the timeline page reads them.
@@ -897,23 +970,28 @@ test("Home's week, built, walks the week's late captures once", async () => {
   assert.match(late[0].text, LATE_ONCE);
 });
 
-test("Home's N new pill uses bounded stored-week and live-post counts, and reads no game record table", async () => {
-  // A stored week to count, as Home's first read leaves it.
-  await request(handler, seed.cookie, "/api/me/home/feed", {});
-  const since = new Date(Date.now() - 86_400_000).toISOString();
-  const probe = await read(
-    "/api/me/home/feed/new",
-    "/api/me/home/feed/new",
-    { query: { since } },
-    // Two session statements, one stored-week count and one live-post count.
-    // Keep the same buffer ceiling and forbid game-record scans below.
-    { statements: 4, buffers: 80 },
-  );
+test("Home's N new pill uses bounded stories and live-post counts, and reads no game record table", async () => {
+  // Every subject written, as the lane leaves them, before the reader's
+  // last read: a poll's usual case, nothing moved since, so the count
+  // reads the subjects' written_at and the live posts, never a row or a
+  // build.
+  await writeStories();
+  let probe;
+  try {
+    const since = new Date().toISOString();
+    probe = await read(
+      "/api/me/home/feed/new",
+      "/api/me/home/feed/new",
+      { query: { since } },
+      { statements: NEW_STATEMENTS, buffers: 80 },
+    );
+  } finally {
+    await clearStories();
+  }
   assert.equal(typeof probe.body.new, "number");
-  const own = probe.seen.filter((s) => /home_feed/.test(s.text));
-  assert.equal(own.length, 1, "one statement on home_feed");
   assert.equal(
-    probe.seen.filter((s) => /from account_post p/.test(s.text)).length,
+    probe.seen.filter((s) => /with candidates as materialized/.test(s.text))
+      .length,
     1,
     "one canonical live-post count",
   );

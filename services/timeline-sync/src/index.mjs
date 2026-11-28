@@ -29,17 +29,9 @@ import { createDiscordBridge } from "@elixir-mcp/clan/discord-bridge.mjs";
 import { createDiscordService } from "@elixir-mcp/clan/manage/discord.mjs";
 import { clanDiscordWake } from "@elixir-mcp/clan/discord-wake.mjs";
 import { modelStorage } from "@elixir-mcp/clan/model-storage.mjs";
-import {
-  refreshHomeWeek,
-  storyBuildOf,
-  storyClansBuildOf,
-} from "@elixir-mcp/tools/activity/home-feed";
 import { applyPushReceipt } from "@elixir-mcp/tools/activity/push";
 import { refreshSubjectStories } from "@elixir-mcp/tools/activity/story-store";
-import {
-  refreshClanStories,
-  storyClansOf,
-} from "@elixir-mcp/tools/activity/story-clans";
+import { refreshClanStories } from "@elixir-mcp/tools/activity/story-clans";
 import { makeHandler } from "./handler.mjs";
 
 const s3 = new S3Client({});
@@ -173,25 +165,11 @@ export const handler = makeHandler({
   },
   // The relay's web push receipts (2026-11-16).
   pushReceipts: (db, msg) => applyPushReceipt(db, msg),
-  // Home's stored week (0245, #649), as the account reads it; its
-  // followed players from their stored rows by the stack's
-  // TimelineStoryBuild (stage 4, 2026-11-25), and its clans from theirs
-  // by TimelineStoryBuildClans (stage 6, 2026-11-27).
-  homeFeed: (db, accountId, opts = {}) =>
-    refreshHomeWeek(db, accountId, {
-      ...opts,
-      storyBuild: storyBuildOf(process.env.TIMELINE_STORY_BUILD),
-      storyClans: storyClansBuildOf(process.env.TIMELINE_STORY_BUILD_CLANS),
-    }),
-  // A recorded player's stored stories (stage 2, 2026-11-23).
+  // A recorded player's stored stories.
   stories: (db, playerTag, opts) =>
     refreshSubjectStories(db, "player", playerTag, opts),
-  // A clan's stored stories, compared in shadow (stage 5, 2026-11-26).
-  clanStories: (db, clanTag, opts) =>
-    refreshClanStories(db, clanTag, {
-      ...opts,
-      mode: storyClansOf(process.env.TIMELINE_STORY_CLANS),
-    }),
+  // A clan's stored stories.
+  clanStories: (db, clanTag, opts) => refreshClanStories(db, clanTag, opts),
   async readObject(obj) {
     if (obj.bucket !== bucket) throw new Error("unknown bucket");
     try {

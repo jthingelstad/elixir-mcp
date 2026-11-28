@@ -1,22 +1,20 @@
 /**
- * The readers that take their players and clans from the stored stories
- * (stage 8 of the stored Timeline, 2026-11-28;
- * docs/notes/2026-11-28-timeline-story-readers.md): the one switch, the two
- * seams and their counts line, shared by every reader that moved off a
- * stored week or off a build from the record.
- *
- * The switch is TIMELINE_STORY_HOME with both stored builds `on`
- * (homeReadsDirect): `on` reads stories, anything else is the reader's old
- * path, exactly. Each Lambda sets it once at its edge (setStoryReads, from
- * its environment); unset, as in tests and local runs, it is off. Home's
- * own feed (stage 7) carries the same three values through its routes.
+ * What every reader of the stored stories shares
+ * (docs/notes/2026-11-28-timeline-story-readers.md,
+ * docs/notes/2026-11-28-timeline-stored-weeks-removed.md): the two seams,
+ * their counts line, the wakes, and the way back.
  *
  * What a reader may serve as written (`asWritten`) is its own choice: a
  * person waiting serves a refusal for the probes' budget (and a clan's
  * `news`) as written and wakes its write; a reader nobody waits for (mail,
- * Discord, a cheer's check) builds every refused subject, as before.
+ * a cheer's check) builds every refused subject.
  * Visibility is the builder's: these only choose where a subject's
  * stories come from.
+ *
+ * The way back: a reader's stored read that fails (a statement past
+ * STORY_READ_STATEMENT_MS, any error) logs one `<name>_story_read_failed`
+ * line and is served the build from the record with no seams, as every
+ * read was before the stories.
  */
 import {
   readClansStories,
@@ -24,51 +22,19 @@ import {
   withStatementTimeout,
 } from "./story-store.mjs";
 
-/** TIMELINE_STORY_HOME as a mode: `on` only when it says so. */
-export const storyHomeOf = (v) => (v === "on" ? "on" : "off");
-
-/** Whether a read goes to the stories: TimelineStoryHome on, and both
- *  stored builds on (players and clans from rows). Switching either build
- *  back off puts every reader back on its old path too. */
-export const homeReadsDirect = ({ storyHome, storyBuild, storyClans } = {}) =>
-  storyHome === "on" && storyBuild === "on" && storyClans === "on";
-
-let switched = { storyHome: "off", storyBuild: "off", storyClans: "off" };
 let wakes = { wakeStory: null, wakeClan: null };
 
 /**
- * Set the switch and the wakes at a Lambda's edge: `{ storyHome,
- * storyBuild, storyClans }` as the environment says them, and the outbox
- * wakes (story-wake.mjs storyWake, storyClanWake; null = none, the sweep
- * finds them). Tests set it and put it back.
+ * Set the outbox wakes at a Lambda's edge (story-wake.mjs storyWake,
+ * storyClanWake; null = none, the sweep finds them), for the readers that
+ * take none from their routes. Tests set it and put it back.
  */
-export function setStoryReads({
-  storyHome = "off",
-  storyBuild = "off",
-  storyClans = "off",
-  wakeStory = null,
-  wakeClan = null,
-} = {}) {
-  switched = {
-    storyHome: storyHomeOf(storyHome),
-    storyBuild: storyBuild === "on" ? "on" : "off",
-    storyClans: storyClans === "on" ? "on" : "off",
-  };
+export function setStoryWakes({ wakeStory = null, wakeClan = null } = {}) {
   wakes = { wakeStory, wakeClan };
 }
 
-/** The three values from a Lambda's environment. */
-export const storyReadsOfEnv = (env = process.env) => ({
-  storyHome: env.TIMELINE_STORY_HOME,
-  storyBuild: env.TIMELINE_STORY_BUILD,
-  storyClans: env.TIMELINE_STORY_BUILD_CLANS,
-});
-
-/** Whether the readers of this stage read stories now. */
-export const storyReadsOn = () => homeReadsDirect(switched);
-
 /** Every statement of a reader's stored read stops here; past it the
- *  reader serves its old path. */
+ *  reader is served the build from the record. */
 export const STORY_READ_STATEMENT_MS = 2_000;
 /** The news probes' time for a reader a person waits on, each kind. */
 export const STORY_READ_PROBES_MS = 500;
@@ -158,7 +124,7 @@ export function logStoryLine(log, at, line) {
  * A reader's stored read with its way back: `read()` under
  * STORY_READ_STATEMENT_MS (every statement), and on any failure one
  * `<name>_story_read_failed` line (the door and the error's class) and
- * `fallback()`, the reader's old path. Off, it is `fallback()` alone.
+ * `fallback()`, the build from the record.
  */
 export async function readOrFallback({
   name,
@@ -167,9 +133,7 @@ export async function readOrFallback({
   fallback,
   db,
   statementMs = STORY_READ_STATEMENT_MS,
-  on = storyReadsOn(),
 }) {
-  if (!on) return fallback();
   try {
     return db
       ? await withStatementTimeout(db, statementMs, read)
@@ -184,13 +148,13 @@ export async function readOrFallback({
 }
 
 /**
- * A reader's buildTimeline with its subjects from their stored stories
- * when the switch is on: `options` are the reader's own, unchanged, plus
- * the two seams with what it serves as written (`players`, `clans`). Wakes
- * what was served as written, logs one `<name>_story_read` line (counts
- * and ms) and, on any failure, the build from the record alone, as off.
- * `build` is buildTimeline (passed in: this module does not import the
- * builder that imports the store).
+ * A reader's buildTimeline with its subjects from their stored stories:
+ * `options` are the reader's own, unchanged, plus the two seams with what
+ * it serves as written (`players`, `clans`). Wakes what was served as
+ * written, logs one `<name>_story_read` line (counts and ms) and, on any
+ * failure, the build from the record alone. `build` is buildTimeline
+ * (passed in: this module does not import the builder that imports the
+ * store).
  */
 export function buildFromStories({
   db,
@@ -202,14 +166,12 @@ export function buildFromStories({
   players = [],
   clans = [],
   probesMs = null,
-  on = storyReadsOn(),
   log = console.info,
 }) {
   return readOrFallback({
     name,
     door,
     db,
-    on,
     read: async () => {
       const started = Date.now();
       const built = await build(db, subjects, {

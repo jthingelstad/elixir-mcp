@@ -48,7 +48,12 @@ const BUDGET = {
   "/me": 50,
   "/week": 70,
   // One bounded read composes the clan's week from war, donation and tournament records.
-  "/feed": 31,
+  // +11 (the stored weeks removed, 2026-11-28): the Feed reads the
+  // clan's stories first, a probe of timeline_story_subject under its
+  // statement timeout (a transaction, a savepoint, three set_configs and
+  // two open-transaction checks); none is written here, so the week is
+  // built under that timeout, as before.
+  "/feed": 42,
   // The other tabs' first reads: Standings, War and Policy. Standings is
   // 13 while the clan's evaluation is cached and 62 when it evaluates.
   "/standing": 62,

@@ -584,6 +584,57 @@ test("the clan card is kept per account; Clan's gate, Actions and role are read 
   assert.equal(left.needs?.length ?? 0, 0);
 });
 
+test("a cold clan card whose builder is still busy is the panel's failure, logged with its code", async () => {
+  const { db } = scratch;
+  const tag = "#0GP2GGY";
+  await db.query(
+    "insert into player(player_tag,name) values ($1,'Busy') on conflict do nothing",
+    [tag],
+  );
+  const id = await person("home-clan-busy");
+  await db.query(
+    `insert into claim(account_id,player_tag,status,relationship,is_primary)
+     values ($1,$2,'verified','primary',true)`,
+    [id, tag],
+  );
+  await db.query(
+    `insert into clan_membership(clan_tag,player_tag,role,joined_observed_at)
+     values ($1,$2,'member',now())`,
+    [CLAN, tag],
+  );
+  await db.query(
+    `insert into account_clan(account_id,clan_tag,scope) values ($1,$2,'activity')
+     on conflict do nothing`,
+    [id, CLAN],
+  );
+  // Another build of this account's card holds the lock (buildOnce).
+  const key = ["home_clan_card", String(id)];
+  await db.query("select pg_advisory_lock(hashtext($1), hashtext($2))", key);
+  const kept = console.error;
+  const errors = [];
+  console.error = (line) => errors.push(String(line));
+  try {
+    const busy = await call(handler, id, "GET", "/api/me/home/clan");
+    assert.equal(busy.statusCode, 200);
+    assert.deepEqual(data(busy).clan, { ok: false });
+    const [failed] = errors
+      .map((line) => JSON.parse(line))
+      .filter((l) => l.at === "home_panel_failed");
+    assert.equal(failed.panel, "clan");
+    assert.equal(failed.code, "cache_build_busy");
+  } finally {
+    console.error = kept;
+    await db.query(
+      "select pg_advisory_unlock(hashtext($1), hashtext($2))",
+      key,
+    );
+  }
+  assert.equal(
+    (await call(handler, id, "GET", "/api/me/home/clan")).statusCode,
+    200,
+  );
+});
+
 test("Needs you reaches a leader whose clan Elixir does not track, and nobody without a clan", async () => {
   const none = await person("home-needs-none");
   assert.equal(
@@ -1074,7 +1125,7 @@ test("clan card: your own clock only, and only while you are at risk", () => {
   );
 });
 
-test("Home's feed comes thirty a page: More reads on in the same week, the first page counts it all (G1)", async () => {
+test("Home's feed comes thirty a page: More reads on from its place, the first page counts it all (G1)", async () => {
   const id = await person("home-feed-pages");
   const { db } = scratch;
   const now = Date.now();
@@ -1140,7 +1191,8 @@ test("Home's feed comes thirty a page: More reads on in the same week, the first
   assert.equal(two.next, null);
   assert.equal(two.counts, undefined);
   assert.equal(two.watermark, undefined);
-  assert.deepEqual(two.window, one.window);
+  // Every page reads the week ending now.
+  assert.ok(Date.parse(two.window.to) >= Date.parse(one.window.to));
   const ids = [...one.timeline, ...two.timeline].map((it) => it.id);
   assert.equal(new Set(ids).size, 35, "no item twice, none lost");
   const at = [...one.timeline, ...two.timeline].map((it) => shownAt(it));
@@ -1273,7 +1325,7 @@ test("Home's feed by mode: the week is filtered before the pages are cut, and Mo
   );
 });
 
-test("Home's feed serves its stored week until it is past serving, then builds it again (#649)", async () => {
+test("Home's facts are read live: one recorded since the last read is on the next (#649)", async () => {
   const id = await person("home-feed-stored");
   const { db } = scratch;
   const tag = "#08LY9C2";
@@ -1302,39 +1354,17 @@ test("Home's feed serves its stored week until it is past serving, then builds i
     assert.equal(r.statusCode, 200, r.body);
     return data(r);
   };
-  const storedCount = async () =>
-    (
-      await db.query(
-        `select jsonb_array_length(items) as n from home_feed
-          where account_id = $1`,
-        [id],
-      )
-    ).rows[0].n;
   const first = await feed();
   assert.equal(first.total, 1);
-  assert.equal(await storedCount(), 1);
-  // Learned after the build: the stored week does not have it, and the
-  // read serves it anyway, because facts are read live (Codex on #818).
+  // Recorded after that read: facts are read live, never stored (Codex on
+  // #818).
   await record("home-feed-stored-2", Date.now(), 20);
   const second = await feed();
-  assert.deepEqual(second.window, first.window, "the same stored week");
   assert.equal(second.total, 2);
-  assert.equal(await storedCount(), 1, "the row is not rebuilt");
-  // Past serving, the read builds the week again.
-  await db.query(
-    `update home_feed set built_at = built_at - interval '4 hours'
-      where account_id = $1`,
-    [id],
-  );
-  const third = await feed();
-  assert.equal(third.total, 2);
-  assert.notDeepEqual(third.window, first.window);
-  assert.equal(await storedCount(), 2);
 });
 
-test("Home's N new: the stored week's items newer than the newest shown, nothing built (2026-11-14)", async () => {
+test("Home's N new: nothing written is 0, the watermark leaves live items out, a bad mark is refused (2026-11-14)", async () => {
   const id = await person("home-feed-new");
-  const { db } = scratch;
   const now = Date.now();
   const at = (minAgo) => new Date(now - minAgo * 60_000).toISOString();
   const probe = async (since) => {
@@ -1350,94 +1380,36 @@ test("Home's N new: the stored week's items newer than the newest shown, nothing
     });
     return { status: r.statusCode, body: data(r) };
   };
-  // No stored week yet: nothing new, and nothing is built.
+  // Nothing followed has stories written: nothing new, and nothing built.
+  // What it counts once written is the stories' probe
+  // (packages/tools/test/story-readers.test.mjs, "the New pill").
   assert.deepEqual(await probe(at(30)), {
     status: 200,
     body: { new: 0, built_at: null },
   });
-  assert.equal(
-    (await db.query("select 1 from home_feed where account_id = $1", [id])).rows
-      .length,
-    0,
-    "the count builds no week",
-  );
   const items = [
     // A sitting sorts by its last battle (sort_at), not where it began.
     { id: "s1", kind: "battle_session", at: at(90), sort_at: at(5) },
     { id: "m1", kind: "ranked_promotion", at: at(10) },
-    { id: "m0", kind: "ranked_promotion", at: at(40) },
-    // A battle learned late: it sorts below the top, and is still news.
-    {
-      id: "s0",
-      kind: "battle_session",
-      at: at(120),
-      sort_at: at(60),
-      observed_at: at(6),
-    },
-    // Read live by the feed, never counted from the store.
+    // Read live by the feed, never counted from the stories.
     { id: "h1", kind: "battle_highlight", at: at(2) },
     { id: "f1", kind: "personal_record", section: "attested", at: at(2) },
   ];
-  await db.query(
-    `insert into home_feed
-       (account_id, window_from, window_to, built_at, build_ms, timezone,
-        subjects_key, items, more)
-     values ($1, $2, $3, $3, 1, 'UTC', 'k', $4::jsonb, 0)`,
-    [id, new Date(now - 7 * 86_400_000), new Date(now), JSON.stringify(items)],
-  );
-  const two = await probe(at(30));
-  assert.equal(two.status, 200);
-  assert.equal(
-    two.body.new,
-    3,
-    "the sitting, the newer moment and the battle learned late",
-  );
-  assert.equal(two.body.built_at, new Date(now).toISOString());
-  assert.equal((await probe(at(7))).body.new, 2);
-  assert.equal((await probe(at(5))).body.new, 0, "the newest shown is not new");
-  // The first page's watermark is the stored items' newest change, and
-  // counting from it finds nothing until the week changes.
-  const mark = feedWatermark(items);
-  assert.equal(mark, items[0].sort_at, "the live items are left out");
-  assert.equal((await probe(mark)).body.new, 0);
+  // The first page's watermark is the stories' newest change.
+  assert.equal(feedWatermark(items), items[0].sort_at, "live items left out");
   assert.equal(
     feedWatermark([{ id: "h", kind: "battle_highlight", at: at(1) }]),
     null,
   );
-  // Codex on #1038: your own refresh records a battle ten minutes old while
-  // a five-minute sitting tops the feed. Dated below the top, learned after
-  // the reader's read: it counts.
-  await db.query(
-    `update home_feed set items = items || $2::jsonb, built_at = now()
-      where account_id = $1`,
-    [
-      id,
-      JSON.stringify([
-        {
-          id: "s9",
-          kind: "battle_session",
-          at: at(10),
-          sort_at: at(10),
-          observed_at: at(0.5),
-        },
-      ]),
-    ],
-  );
-  assert.equal((await probe(mark)).body.new, 1, "the late battle");
+  // A battle learned after the read counts from when it was learned.
   assert.equal(
-    (
-      await probe(
-        feedWatermark([...items, { observed_at: at(0.5), at: at(10) }]),
-      )
-    ).body.new,
-    0,
-    "a feed read after it holds it",
+    feedWatermark([...items, { observed_at: at(0.5), at: at(10) }]),
+    at(0.5),
   );
   for (const since of ["", "soon", at(-5), at(60 * 24 * 15)])
     assert.equal((await probe(since)).status, 400, `since=${since}`);
 });
-
-test("a stored week never outlives who may see a clan's fact: leave the clan and it goes at once (Codex on #818)", async () => {
+test("a clan's fact never outlives who may see it: leave the clan and it goes at once (Codex on #818)", async () => {
   const id = await person("home-feed-left");
   const { db } = scratch;
   const clan = "#0VRCLY8";
@@ -1478,19 +1450,12 @@ test("a stored week never outlives who may see a clan's fact: leave the clan and
     return data(r).timeline.filter((it) => it.kind === "clan_message");
   };
   assert.equal((await messages()).length, 1, "a member reads the clan's word");
-  const stored = (
-    await db.query(`select built_at from home_feed where account_id = $1`, [id])
-  ).rows[0].built_at;
   await db.query(
     `update clan_membership set left_observed_at = now()
       where clan_tag = $1 and player_tag = $2`,
     [clan, tag],
   );
   assert.deepEqual(await messages(), [], "gone on the next read");
-  const after = (
-    await db.query(`select built_at from home_feed where account_id = $1`, [id])
-  ).rows[0].built_at;
-  assert.deepEqual(after, stored, "from the stored week, not a rebuild");
 });
 
 test("Home names a fact written twice by the builder's id, the lower ledger row's (Codex on #824)", async () => {

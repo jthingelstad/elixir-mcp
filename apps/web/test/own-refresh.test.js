@@ -428,7 +428,7 @@ describe("a player page's button", () => {
     expect(seen.at(-1)).toBe("updated");
   });
 
-  test("slow: once landed, waits once for the stored week before refreshing", async () => {
+  test("slow: once landed, waits once on feed_current false before refreshing", async () => {
     const pending = ok({ players: [{ tag: TAG, pending: true }] });
     const { r, waits, invalidated, status } = button({
       ask: queuedTap,
