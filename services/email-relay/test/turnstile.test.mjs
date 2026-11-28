@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { makeHandler } from "../src/handler.mjs";
 import {
   idempotencyKeyFor,
@@ -556,4 +557,128 @@ test("siteverify gets the send's own idempotency key: a queue retry after a lost
   await check({ surface: "web", token: "fresh", to: "a@x.com", use: null });
   assert.equal(cf.asked.at(-1).key, null);
   for (const line of log) assert.doesNotMatch(JSON.stringify(line), /person/);
+});
+
+/**
+ * The alarm's filter pattern from the stack, read as CloudWatch reads a
+ * conjunction of JSON terms: `$.field = "text"` and `$.field IS FALSE`
+ * (or TRUE), joined by `&&`. Anything else throws, so a pattern this
+ * cannot read fails here rather than passing on a guess. CloudWatch's own
+ * TestMetricFilter agreed with it on Lambda's text-format lines
+ * (docs/notes/2026-11-28-turnstile-mail-dropped-alarm.md).
+ */
+async function droppedMailPattern() {
+  const template = await readFile(
+    new URL("../../../infra/template.yaml", import.meta.url),
+    "utf8",
+  );
+  const start = template.indexOf("  TurnstileMailDroppedFilter:");
+  assert.ok(start > 0, "the stack has the filter");
+  const pattern = template
+    .slice(start)
+    .match(/^      FilterPattern: '\{ (.+) \}'$/m)?.[1];
+  assert.ok(pattern, "the filter has a JSON pattern");
+  const terms = pattern.split(" && ").map((term) => {
+    const eq = term.match(/^\$\.(\w+) = "([^"]*)"$/);
+    if (eq) return (line) => line[eq[1]] === eq[2];
+    const is = term.match(/^\$\.(\w+) IS (TRUE|FALSE)$/);
+    if (is) return (line) => line[is[1]] === (is[2] === "TRUE");
+    throw new Error(`a term this test cannot read: ${term}`);
+  });
+  return (line) => terms.every((term) => term(line));
+}
+
+test("the dropped-mail alarm counts every sign-in mail Turnstile stopped, and nothing that went", async (t) => {
+  const matches = await droppedMailPattern();
+  const lines = [];
+  t.mock.method(console, "log", (line) => {
+    try {
+      const parsed = JSON.parse(line);
+      if (parsed.auth) lines.push(parsed);
+    } catch {
+      // Not an auth line.
+    }
+  });
+  const answers = {
+    good: "pass",
+    bad: "fail",
+    gone: "down",
+    broke: "http500",
+    key: "badsecret",
+    hiccup: "internal",
+    elsewhere: { hostname: "evil.example" },
+    otherdoor: { action: "oauth-signin" },
+  };
+  for (const env of [observe, enforce]) {
+    const cf = fakeCloudflare(answers);
+    const check = makeTurnstileCheck({
+      secret: "s",
+      store: memoryStore(),
+      fetchImpl: cf.fetchImpl,
+      env,
+    });
+    const at = (token, to = "a@x.com", use = `email/${token}-${to}`) =>
+      check({ surface: "web", token, to, use });
+    for (const token of Object.keys(answers)) await at(token);
+    await at(""); // missing: in enforce, a door that let it by
+    // A resend on a kept pass, a kept fail, a token for another address,
+    // and a fourth send of one token.
+    await at("good", "a@x.com", "email/again");
+    await at("bad", "a@x.com", "email/again");
+    await at("good", "b@x.com", "email/other");
+    await at("good", "a@x.com", "email/third");
+    await at("good", "a@x.com", "email/fourth");
+    await makeTurnstileCheck({ secret: null, env })({
+      surface: "oauth",
+      token: "t",
+      to: "a@x.com",
+      use: "email/u",
+    });
+  }
+  const checked = lines.filter((l) => l.auth === "turnstile_checked");
+  assert.ok(checked.length >= 30);
+  // Exactly the lines whose mail the relay did not send: the handler
+  // drops a login when, and only when, its verdict is not allowed.
+  for (const line of checked)
+    assert.equal(
+      matches(line),
+      line.allowed === false,
+      `${line.mode} ${line.result} ${line.codes ?? ""}`,
+    );
+  const fired = checked.filter(matches);
+  assert.deepEqual(
+    [...new Set(fired.map((l) => `${l.result}:${l.codes ?? ""}`))].sort(),
+    [
+      "fail:action-mismatch",
+      "fail:hostname-mismatch",
+      "fail:invalid-input-response",
+      "fail:token-other-address",
+      "fail:token-used-up",
+      "missing:",
+    ],
+  );
+  assert.ok(fired.every((l) => l.mode === "enforce"));
+  assert.ok(
+    fired.some((l) => l.reused),
+    "a kept fail on a resend counts",
+  );
+  // Nothing in observe fires, and nothing that goes ahead in enforce:
+  // pass (a reused one too), error (fail-open, Jamie's choice) and
+  // unconfigured.
+  for (const line of checked.filter((l) => !matches(l)))
+    assert.ok(
+      line.mode === "observe" ||
+        ["pass", "error", "unconfigured"].includes(line.result),
+      `${line.mode} ${line.result}`,
+    );
+  assert.ok(
+    checked.some((l) => l.mode === "enforce" && l.result === "error"),
+    "an enforce error was tried",
+  );
+  // Other auth lines on the relay's log never match.
+  assert.ok(
+    lines
+      .filter((l) => l.auth !== "turnstile_checked")
+      .every((l) => !matches(l)),
+  );
 });
