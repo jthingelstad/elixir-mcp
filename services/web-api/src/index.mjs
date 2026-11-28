@@ -22,6 +22,10 @@ import {
   storyClanWake,
   storyWake,
 } from "@elixir-mcp/tools/activity/story-wake";
+import {
+  setStoryReads,
+  storyReadsOfEnv,
+} from "@elixir-mcp/tools/activity/story-reads";
 import { makeCardArt, makeSiteShell, shareAssetsIn } from "./routes/battle.mjs";
 import { makeSiteMiss } from "./routes/site-miss.mjs";
 import { makeShareImage } from "./share-image.mjs";
@@ -39,6 +43,14 @@ import {
 } from "@elixir-mcp/syndication";
 
 const outbox = makeOutbox(process.env.OUTBOX_BUCKET);
+// Readers with no route options of their own (Clan's Feed, a cheer's
+// check) take the stored stories' switch from here (stage 8,
+// story-reads.mjs): the same three values the handler gets below.
+setStoryReads({
+  ...storyReadsOfEnv(),
+  wakeStory: storyWake(outbox),
+  wakeClan: storyClanWake(outbox),
+});
 
 async function enqueueEmail(msg) {
   if (!outbox) throw new Error("OUTBOX_BUCKET is not set");

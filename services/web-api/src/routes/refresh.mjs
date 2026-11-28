@@ -33,7 +33,14 @@ export const REFRESH_ASKS_PER_HOUR = 60;
 export const REFRESH_READS_PER_HOUR = 240;
 
 const unauthenticated = () => json(401, { error: "unauthenticated" });
-export function refreshRoutes({ resolveAccount, live, wake = null }) {
+export function refreshRoutes({
+  resolveAccount,
+  live,
+  wake = null,
+  // `{ on, wakeStory }`: whether the feed is read from the stored stories
+  // (stage 8), and the player stories' wake (own-refresh.mjs).
+  story = null,
+}) {
   const person = async (db, event, write) => {
     const account = await resolveAccount(db, event, {
       requireContractHeader: write,
@@ -89,7 +96,10 @@ export function refreshRoutes({ resolveAccount, live, wake = null }) {
       )
         return json(429, { error: "rate_limited" }, { "retry-after": "600" });
       if (!tag)
-        return json(200, await refreshStatus(db, account.accountId, { wake }));
+        return json(
+          200,
+          await refreshStatus(db, account.accountId, { wake, story }),
+        );
       const since = decodeSince(event.queryStringParameters?.since);
       // Your own player's check is your own refresh's: the same players,
       // and the same wake of Home's stored week.
@@ -97,7 +107,12 @@ export function refreshRoutes({ resolveAccount, live, wake = null }) {
       return json(
         200,
         own
-          ? await refreshStatus(db, account.accountId, { wake, tag, since })
+          ? await refreshStatus(db, account.accountId, {
+              wake,
+              story,
+              tag,
+              since,
+            })
           : await playerStatus(db, tag, { since }),
       );
     },

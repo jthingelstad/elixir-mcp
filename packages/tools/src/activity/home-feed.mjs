@@ -46,6 +46,17 @@ import {
   readPlayersStories,
   withStatementTimeout,
 } from "./story-store.mjs";
+import {
+  STORY_READ_PROBES_MS,
+  homeReadsDirect,
+  logStoryLine,
+  readOrFallback,
+  storyCounts as storyReadCounts,
+  storyHomeOf,
+  storyReadsOn,
+  storySeams,
+  wakeBehind as wakeStoriesBehind,
+} from "./story-reads.mjs";
 
 /** The week Home shows: the Timeline's one look-back (lookback.mjs). */
 export const HOME_WEEK_MS = TIMELINE_LOOKBACK_MS;
@@ -641,6 +652,113 @@ export async function countHomeNew(db, accountId, sinceMs) {
 }
 
 /**
+ * The New pill from the stored stories (stage 8, 2026-11-28;
+ * docs/notes/2026-11-28-timeline-story-readers.md), polled once a minute
+ * by an open Home. Two steps, so a poll that finds nothing costs one
+ * statement:
+ *
+ *  1. The probe: the followed players' and clans' write markers
+ *     (timeline_story_subject) written after `sinceMs`, the first page's
+ *     watermark. None moved: nothing stored can be newer than the page,
+ *     and the count is 0.
+ *  2. Only when some moved: those subjects alone, through Home's own build
+ *     with both seams (homeOptions, rows served as written with no news
+ *     probe), counting the items whose news instant (feedNewsAt) is after
+ *     `sinceMs`, highlights and attested facts left out as before. A
+ *     moved subject the rows cannot answer (`stale`, `open`, `span`) is
+ *     built, as the feed would.
+ *
+ * What it can miss (an under-count), for how long:
+ *  - news the record has and no write yet tells: until the subject's
+ *    write, which the admission's wake makes within about two minutes and
+ *    the five-minute sweep otherwise (the feed itself builds such a
+ *    player, so a tap shows it);
+ *  - a subject with no stored stories at all, and people items (a
+ *    verified player, a Stamp, a place), which the stories never hold:
+ *    until the next read of the feed.
+ * What it can over-count: an item of a moved subject that the whole
+ *  feed merges with an unmoved subject's copy under another id, or cuts
+ *  at the feed's cap. Both are rare, and a tap shows the merged item.
+ *
+ * Logs one `feed_new_story_read` line (counts and ms). Never wakes a
+ * write: the feed's read and the sweep do.
+ */
+export async function countHomeStoriesNew(
+  db,
+  accountId,
+  sinceMs,
+  {
+    timezone = "UTC",
+    now = Date.now(),
+    storyNow = Date.now(),
+    log = console.info,
+  } = {},
+) {
+  const started = Date.now();
+  const subjects = await subjectsFor(db, accountId);
+  const { rows } = subjects.length
+    ? await db.query(
+        `select subject_kind, subject_tag, written_at
+           from timeline_story_subject
+          where (subject_kind = 'player' and subject_tag = any($1::text[])
+                 or subject_kind = 'clan' and subject_tag = any($2::text[]))
+            and written_at > $3`,
+        [
+          subjects.filter((s) => s.kind !== "clan").map((s) => s.tag),
+          subjects.filter((s) => s.kind === "clan").map((s) => s.tag),
+          new Date(sinceMs),
+        ],
+      )
+    : { rows: [] };
+  const keyOf = (kind, tag) => `${kind === "clan" ? "clan" : "player"}:${tag}`;
+  const moved = new Set(rows.map((r) => keyOf(r.subject_kind, r.subject_tag)));
+  const movedSubjects = subjects.filter((s) => moved.has(keyOf(s.kind, s.tag)));
+  const newest = rows.reduce(
+    (m, r) => Math.max(m, new Date(r.written_at).getTime()),
+    0,
+  );
+  let fresh = 0;
+  let counts = {};
+  if (movedSubjects.length) {
+    const fromMs = now - HOME_WEEK_MS;
+    const built = await buildTimeline(db, movedSubjects, {
+      ...homeOptions({
+        fromMs,
+        now,
+        timezone,
+        accountId,
+        accounts: [],
+        perf: null,
+      }),
+      people: null,
+      // No news probe: a moved subject's rows are what it counts.
+      ...storySeams({
+        players: ["budget"],
+        clans: ["budget"],
+        probesMs: 0,
+        now: storyNow,
+      }),
+    });
+    fresh = new Set(
+      (built.timeline ?? [])
+        .filter((it) => !liveItem(it) && feedNewsAt(it) > sinceMs)
+        .map((it) => it.id),
+    ).size;
+    counts = storyReadCounts(built);
+  }
+  logStoryLine(log, "feed_new_story_read", {
+    door: "feed_new",
+    subjects: subjects.length,
+    moved: movedSubjects.length,
+    ...counts,
+    total_ms: Date.now() - started,
+    fresh,
+  });
+  // `builtAt`: the newest write the count read, or null when none moved.
+  return { fresh, builtAt: newest ? new Date(newest) : null };
+}
+
+/**
  * Home's week for a read: the stored one when it was built for these
  * subjects and this time zone and is no older than SERVE, else built now.
  * `wake(accountId, now)` asks the background for a fresh build when the
@@ -779,17 +897,9 @@ async function liveOver(db, week, subjects, { accountId, now, timezone }) {
 /* Home read directly from the stored stories (2026-11-28)             */
 /* ------------------------------------------------------------------ */
 
-/** TIMELINE_STORY_HOME as a mode: `on` only when it says so. The stack
- *  sets it (`on` by default); unset, as in tests and local runs, is
- *  today's stored week. */
-export const storyHomeOf = (v) => (v === "on" ? "on" : "off");
-
-/** Whether a Home read goes direct: TimelineStoryHome on, and both
- *  stored builds on (players and clans from rows), since the direct read
- *  is those two seams at request time. Switching either build back off
- *  puts Home back on its stored week too. */
-export const homeReadsDirect = ({ storyHome, storyBuild, storyClans }) =>
-  storyHome === "on" && storyBuild === "on" && storyClans === "on";
+// The switch (TIMELINE_STORY_HOME with both stored builds on) is
+// story-reads.mjs's, shared by every reader that moved to the stories.
+export { homeReadsDirect, storyHomeOf };
 
 /** Every statement of a direct read stops here: past it the read fails and
  *  the request is served today's stored week. */
@@ -1147,6 +1257,125 @@ export async function readFeedWeek(
   };
 }
 
+/** How long a validator from the probe (feedProbeTag) may stand for what
+ *  the write markers do not show: posts, highlights, attested facts, a
+ *  subject with no stored stories, names. The edge's hour, as before. */
+export const FEED_PROBE_BUCKET_MS = 3_600_000;
+
+/**
+ * The RSS feed's validator from the stored stories (stage 8, 2026-11-28),
+ * one statement: a hash of the followed subjects (and their scopes and
+ * nicknames), each one's write marker (timeline_story_subject), whether
+ * posts are on, and the hour (FEED_PROBE_BUCKET_MS). The same value means
+ * no followed subject's stories were written since, inside the same hour,
+ * so a poll holding it is answered 304 with no read. Never the token, a
+ * tag or an account in what is returned: a hash.
+ */
+export async function feedProbeTag(
+  db,
+  subjects,
+  { now = Date.now(), posts = false } = {},
+) {
+  const players = subjects.filter((s) => s.kind !== "clan").map((s) => s.tag);
+  const clans = subjects.filter((s) => s.kind === "clan").map((s) => s.tag);
+  const { rows } = subjects.length
+    ? await db.query(
+        `select subject_kind, subject_tag, written_at
+           from timeline_story_subject
+          where subject_kind = 'player' and subject_tag = any($1::text[])
+             or subject_kind = 'clan' and subject_tag = any($2::text[])
+          order by subject_kind, subject_tag`,
+        [players, clans],
+      )
+    : { rows: [] };
+  const h = createHash("sha256");
+  h.update(
+    JSON.stringify({
+      v: 1,
+      subjects: subjects.map((s) => [
+        s.kind,
+        s.tag,
+        s.scope ?? null,
+        s.nickname ?? null,
+      ]),
+      written: rows.map((r) => [
+        r.subject_kind,
+        r.subject_tag,
+        new Date(r.written_at).getTime(),
+      ]),
+      posts: Boolean(posts),
+      hour: Math.floor(now / FEED_PROBE_BUCKET_MS),
+    }),
+  );
+  return `"s1-${h.digest("base64url").slice(0, 27)}"`;
+}
+
+/**
+ * The RSS feed's week from the stored stories at the poll (stage 8,
+ * 2026-11-28): the feed's own build (readFeedWeek's build from the
+ * record: no people line, no leaders-only fact, no administration, no
+ * Clan telling) with both seams. Nobody waits on a poll, and a feed
+ * reader polls on its own clock, so a player's or a clan's `budget` or
+ * `news` is served as written and woken: the poll never builds a subject
+ * because of news, and the feed is at most one write behind (about two
+ * minutes after the wake). A subject the rows cannot answer otherwise
+ * (`unwritten`, `stale`, `span`, `open`) is built. Logs one
+ * `rss_story_read` line of counts and ms, never the token.
+ */
+export async function readFeedStories(
+  db,
+  accountId,
+  {
+    timezone,
+    now = Date.now(),
+    subjects = null,
+    probesMs = STORY_READ_PROBES_MS,
+    storyNow = Date.now(),
+    wakeStory = undefined,
+    wakeClan = undefined,
+    log = console.info,
+  },
+) {
+  const started = Date.now();
+  const subjectList = subjects ?? (await subjectsFor(db, accountId));
+  const fromMs = now - HOME_WEEK_MS;
+  const built = await buildTimeline(db, subjectList, {
+    fromMs,
+    toMs: now,
+    timezone,
+    accountId,
+    accountLines: false,
+    lateCounts: false,
+    ...storySeams({
+      players: ["budget", "news"],
+      clans: ["budget", "news"],
+      probesMs,
+      now: storyNow,
+    }),
+  });
+  const wakes = await wakeStoriesBehind(built, {
+    now: storyNow,
+    ...(wakeStory === undefined ? {} : { wakeStory }),
+    ...(wakeClan === undefined ? {} : { wakeClan }),
+  });
+  const items = built.timeline ?? [];
+  logStoryLine(log, "rss_story_read", {
+    door: "rss",
+    ...storyReadCounts(built),
+    wakes,
+    total_ms: Date.now() - started,
+    items: items.length,
+  });
+  return {
+    subjects: subjectList,
+    fromMs,
+    toMs: now,
+    items,
+    stored: false,
+    direct: true,
+  };
+}
+
 /** Newest first by the instant shown, then by id: one total order, so a
  *  page's place can be the last item it served (feedAfter). */
 export function feedOrder(a, b) {
@@ -1325,9 +1554,27 @@ async function storedBellWeek(db, accountId) {
 export async function readBellWeek(
   db,
   accountId,
-  { own, now = Date.now(), wake = null, maxAgeMs = null },
+  { own, now = Date.now(), wake = null, maxAgeMs = null, story = null },
 ) {
   if (own.length === 0) return { items: [], stored: false, ageMs: 0 };
+  // Stage 8 (2026-11-28): from the own players' stored stories at the
+  // read, with this week's path as the way back (readBellStories).
+  // `story.on` is the caller's switch (web-api carries its own); without
+  // it, the Lambda's (setStoryReads).
+  const { on = storyReadsOn(), statementMs, ...how } = story ?? {};
+  return readOrFallback({
+    name: "bell",
+    door: how.door ?? "bell",
+    db,
+    on,
+    ...(statementMs === undefined ? {} : { statementMs }),
+    read: () => readBellStories(db, accountId, { own, now, ...how }),
+    fallback: () => storedBellRead(db, accountId, { own, now, wake, maxAgeMs }),
+  });
+}
+
+/** The bell's week from bell_week, as every read was before stage 8. */
+async function storedBellRead(db, accountId, { own, now, wake, maxAgeMs }) {
   const subjects = ownSubjects(own);
   const row = await storedBellWeek(db, accountId);
   let age = row ? now - row.built_at.getTime() : Infinity;
@@ -1361,13 +1608,22 @@ export async function readBellWeek(
       },
     });
   }
+  const items = await bellOver(db, week, subjects, { accountId, now });
+  return { items, stored: week.stored, ageMs: week.stored ? age : 0 };
+}
+
+/** The bell's items as a read serves them: highlights and attested facts
+ *  read live over the week's items, Clan's telling over them, the
+ *  cheerable ones newest first. One function for the stored week and the
+ *  read from stories. */
+async function bellOver(db, week, subjects, { accountId, now }) {
   const live = { fromMs: week.fromMs, toMs: Math.max(now, week.toMs) };
   const highlights = await windowHighlights(db, subjects, {
     accountId,
     ...live,
   });
   const facts = await windowFacts(db, subjects, { accountId, ...live });
-  const items = (
+  return (
     await clanStoriesFor(
       db,
       [
@@ -1383,7 +1639,73 @@ export async function readBellWeek(
   )
     .filter(cheerable)
     .sort(feedOrder);
-  return { items, stored: week.stored, ageMs: week.stored ? age : 0 };
+}
+
+/**
+ * The bell's week from the own players' stored stories at the read (stage
+ * 8, 2026-11-28): buildBellWeek's own build with the players' seam, so a
+ * player whose rows are proved current is not built, then the same live
+ * layer (bellOver). Nothing is stored. `asWritten` is the refusals served
+ * as written and woken: the bell's own read, opened often and kept to
+ * tens of ms, serves `budget` and `news` (a battle since the write shows
+ * once its write lands, about two minutes after the wake) and never
+ * builds a player for news; the activity mail and push (`[]`) build every
+ * refused player, so an item made since is in them. Logs one
+ * `bell_story_read` line of counts and ms.
+ */
+export async function readBellStories(
+  db,
+  accountId,
+  {
+    own,
+    now = Date.now(),
+    door = "bell",
+    asWritten = ["budget", "news"],
+    probesMs = STORY_READ_PROBES_MS,
+    storyNow = Date.now(),
+    // (tag, now) => the outbox wakes (story-wake.mjs); undefined = the
+    // Lambda's (setStoryReads), null = none.
+    wakeStory = undefined,
+    wakeClan = undefined,
+    log = console.info,
+  },
+) {
+  const started = Date.now();
+  const subjects = ownSubjects(own);
+  const fromMs = now - HOME_WEEK_MS;
+  const built = await buildTimeline(db, subjects, {
+    fromMs,
+    toMs: now,
+    accountId,
+    interactive: true,
+    accountLines: false,
+    lateCounts: false,
+    storedPlayers: storySeams({
+      players: asWritten,
+      probesMs,
+      now: storyNow,
+    }).storedPlayers,
+  });
+  const week = {
+    fromMs,
+    toMs: now,
+    items: (built.timeline ?? []).filter(cheerable),
+  };
+  const items = await bellOver(db, week, subjects, { accountId, now });
+  const wakes = await wakeStoriesBehind(built, {
+    now: storyNow,
+    ...(wakeStory === undefined ? {} : { wakeStory }),
+    ...(wakeClan === undefined ? {} : { wakeClan }),
+  });
+  const counts = storyReadCounts(built);
+  logStoryLine(log, "bell_story_read", {
+    door,
+    ...counts,
+    wakes,
+    total_ms: Date.now() - started,
+    items: items.length,
+  });
+  return { items, stored: false, ageMs: 0, direct: true };
 }
 
 /** The background build of the bell's week: null when it is fresh, or

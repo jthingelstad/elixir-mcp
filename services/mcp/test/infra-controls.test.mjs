@@ -1626,10 +1626,11 @@ test("TimelineStoryBuild: Home's two builders read it, shadow by default, and a 
         re.test(template.slice(entry.index, functions[index + 1]?.index)),
       )
       .map((entry) => entry[1]);
-  // The web API builds a week on read; the timeline-sync lane on a wake.
+  // The web API builds a week on read; the timeline-sync lane on a wake;
+  // the jobs Lambda's readers follow the stories switch (stage 8).
   assert.deepEqual(
     holding(/TIMELINE_STORY_BUILD: !Ref TimelineStoryBuild/).sort(),
-    ["TimelineSyncFunction", "WebApiWebRevision"],
+    ["JobsFunction", "TimelineSyncFunction", "WebApiWebRevision"],
   );
   assert.match(
     template,
@@ -1656,7 +1657,7 @@ test("TimelineStoryBuildClans: Home's two builders read it beside TimelineStoryB
   );
   assert.deepEqual(
     holding(/TIMELINE_STORY_BUILD_CLANS: !Ref TimelineStoryBuildClans/).sort(),
-    ["TimelineSyncFunction", "WebApiWebRevision"],
+    ["JobsFunction", "TimelineSyncFunction", "WebApiWebRevision"],
   );
   assert.match(
     template,

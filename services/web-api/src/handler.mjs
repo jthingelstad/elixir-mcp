@@ -68,6 +68,7 @@ import { accountsRoutes } from "./routes/accounts.mjs";
 import { ensurePassport } from "@elixir-mcp/stamps";
 import { clanRoutes } from "./routes/clan.mjs";
 import { refreshRoutes } from "./routes/refresh.mjs";
+import { homeReadsDirect } from "@elixir-mcp/tools/activity/story-reads";
 import { createPostgresLedger } from "@elixir-mcp/clan-state/postgres";
 import {
   CONTRACT_HEADER,
@@ -433,6 +434,13 @@ export function makeHandler({
 
   // Posts ride comments' check, cap and log: on only while both are.
   const postsOn = comments?.enabled === true && posts === true;
+  // Stage 8 (2026-11-28): every other reader of the stored weeks moves to
+  // the stored stories by the same switch as Home (story-reads.mjs).
+  const storyReads = {
+    on: homeReadsDirect({ storyHome, storyBuild, storyClans }),
+    wakeStory: storyWake,
+    wakeClan: storyClanWake,
+  };
   const routes = {
     ...authRoutes({
       resolveAccount,
@@ -483,7 +491,12 @@ export function makeHandler({
     }),
     // Your own battles read now (2026-11-14): the same live lane, and the
     // stored week's wake once a read lands.
-    ...refreshRoutes({ resolveAccount, live: liveRead, wake: homeWake }),
+    ...refreshRoutes({
+      resolveAccount,
+      live: liveRead,
+      wake: homeWake,
+      story: storyReads,
+    }),
     ...feedbackRoutes({ resolveAccount, notifyOwner }),
     ...adminRoutes({
       resolveAccount,
@@ -501,7 +514,13 @@ export function makeHandler({
     ...verifyRoutes({ resolveAccount, logEvent }),
     ...battleRoutes({ siteShell, shareImage, resolveAccount }),
     // A session's public page, picture and JSON (2026-11-17).
-    ...cheersRoutes({ resolveAccount, posts: postsOn, wake: homeWake }),
+    ...cheersRoutes({
+      resolveAccount,
+      posts: postsOn,
+      wake: homeWake,
+      // RSS from the stored stories with TimelineStoryHome on (stage 8).
+      story: storyReads,
+    }),
     // Comments, blocks and reports (2026-11-16), off unless the stack's
     // CommentsEnabled is true.
     ...commentsRoutes({ resolveAccount, comments, posts: postsOn, secret }),
@@ -558,6 +577,9 @@ export function makeHandler({
     ...bellRoutes({
       resolveAccount,
       wake: homeWake,
+      // The bell's week from the stored stories with TimelineStoryHome on
+      // (stage 8, home-feed.mjs readBellStories).
+      story: storyReads,
       comments: comments?.enabled === true,
       posts: postsOn,
     }),

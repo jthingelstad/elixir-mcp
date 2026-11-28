@@ -2144,6 +2144,12 @@ Resources:
           PGAPPNAME: elixir-mcp-jobs
           # Plain posts enter only the existing digest, under the app's gate.
           POSTS_ENABLED: !If [HasPosts, "true", !Ref AWS::NoValue]
+          # The activity mail's and the pushes' bell week from the stored
+          # stories (stage 8, 2026-11-28): TimelineStoryHome, with both
+          # stored builds on.
+          TIMELINE_STORY_BUILD: !Ref TimelineStoryBuild
+          TIMELINE_STORY_BUILD_CLANS: !Ref TimelineStoryBuildClans
+          TIMELINE_STORY_HOME: !Ref TimelineStoryHome
           # statement_timeout: a per-statement bound, not the 900 s run.
           # The longest statement the jobs log shows over 29 days is the
           # nightly rollup's cards aggregate, 108 s on 2026-09-22 (the

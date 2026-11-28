@@ -18,6 +18,9 @@ export function bellRoutes({
   wake = null,
   comments = false,
   posts = false,
+  // `{ on, wakeStory, wakeClan }`: the bell's week from the stored
+  // stories (home-feed.mjs readBellStories) when `on`. Null = today's.
+  story = null,
 }) {
   const person = async (db, event, write) => {
     const account = await resolveAccount(db, event, {
@@ -43,6 +46,7 @@ export function bellRoutes({
       const bell = await readBell(db, account.accountId, {
         wake,
         perf,
+        story,
         comments,
         posts,
       });

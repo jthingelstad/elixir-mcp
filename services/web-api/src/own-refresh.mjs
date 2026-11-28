@@ -33,6 +33,10 @@ import { latestSnapshotOrder } from "@elixir-mcp/record/latest-snapshot";
 import { rankedLeagueName } from "@elixir-mcp/record/ranked-leagues";
 import { liveBudgetFor } from "@elixir-mcp/tools/shared";
 import { ownVerifiedPlayers } from "@elixir-mcp/tools/activity/home-feed";
+import {
+  logStoryLine,
+  readOrFallback,
+} from "@elixir-mcp/tools/activity/story-reads";
 
 export const FLOOR_S = 300;
 export const FRESH_ENOUGH_S = 120;
@@ -233,7 +237,15 @@ export async function refreshOwn(db, live, account, { now = new Date() } = {}) {
 export async function refreshStatus(
   db,
   accountId,
-  { wake = null, now = new Date(), tag: asked = null, since = null } = {},
+  {
+    wake = null,
+    now = new Date(),
+    tag: asked = null,
+    since = null,
+    // `{ on, wakeStory }` (stage 8): with the feed read from the stored
+    // stories, whether it is current is theirs (storiesCurrent).
+    story = null,
+  } = {},
 ) {
   const tags = await ownPlayers(db, accountId);
   const players = [];
@@ -248,6 +260,70 @@ export async function refreshStatus(
     });
     if (s.readAt && (!newest || s.readAt > newest)) newest = s.readAt;
   }
+  if (story?.on)
+    return {
+      players,
+      feed_current: await readOrFallback({
+        name: "own_refresh",
+        door: "own_refresh",
+        db,
+        on: true,
+        read: () =>
+          storiesCurrent(db, players, { wakeStory: story.wakeStory, now }),
+        fallback: () => weekCurrent(db, accountId, newest, { wake, now }),
+      }),
+    };
+  return {
+    players,
+    feed_current: await weekCurrent(db, accountId, newest, { wake, now }),
+  };
+}
+
+/**
+ * Whether the feed read from the stored stories shows the landed reads
+ * (stage 8, 2026-11-28): always, since the feed's read builds any player
+ * whose rows lack news the record has (readHomeStories), and your own
+ * players come first in its probes. A player whose stories were written
+ * before its log read is woken (story-wake.mjs storyWake), so its rows,
+ * the New pill and the bell catch up within about two minutes. Logs one
+ * `own_refresh_story_read` line of counts and ms.
+ */
+async function storiesCurrent(db, players, { wakeStory = null, now }) {
+  const started = Date.now();
+  const read = players.filter((p) => p.read_at);
+  const { rows } = read.length
+    ? await db.query(
+        `select subject_tag, written_at from timeline_story_subject
+          where subject_kind = 'player' and subject_tag = any($1::text[])`,
+        [read.map((p) => p.tag)],
+      )
+    : { rows: [] };
+  const written = new Map(
+    rows.map((r) => [r.subject_tag, new Date(r.written_at).getTime()]),
+  );
+  const behind = read.filter(
+    (p) => (written.get(p.tag) ?? 0) < Date.parse(p.read_at),
+  );
+  let wakes = 0;
+  if (wakeStory)
+    for (const p of behind)
+      wakes += await wakeStory(p.tag, now.getTime()).then(
+        () => 1,
+        () => 0,
+      );
+  logStoryLine(console.info, "own_refresh_story_read", {
+    door: "own_refresh",
+    players: players.length,
+    behind: behind.length,
+    wakes,
+    total_ms: Date.now() - started,
+  });
+  return true;
+}
+
+/** Whether Home's stored week was built after the newest landed read; when
+ *  not, the week is asked to build again (`wake`). */
+async function weekCurrent(db, accountId, newest, { wake, now }) {
   const {
     rows: [row],
   } = await db.query(
@@ -268,7 +344,7 @@ export async function refreshStatus(
         }),
       ),
     );
-  return { players, feed_current: feedCurrent };
+  return feedCurrent;
 }
 
 /* ------------------------------------------------------------------------

@@ -33,6 +33,10 @@ import {
   storyClanWake,
   storyWake,
 } from "@elixir-mcp/tools/activity/story-wake";
+import {
+  setStoryReads,
+  storyReadsOfEnv,
+} from "@elixir-mcp/tools/activity/story-reads";
 import { runFeedbackAnswers } from "./email/feedback-answers.mjs";
 import { runWeekForm } from "./week-form.mjs";
 import { runActivityMail } from "./email/activity-today.mjs";
@@ -349,6 +353,15 @@ export async function runRetentionTrim(databaseUrl, { remainingMs } = {}) {
 // Mail leaves through the outbox for the relay (packages/outbox/src/outbox.mjs).
 // Its writes stop once the run is aborted (db.mjs guardS3).
 const outbox = makeOutbox(process.env.OUTBOX_BUCKET, guardS3(new S3Client({})));
+// The readers that moved to the stored stories (stage 8, 2026-11-28: the
+// activity mail's and the pushes' bell week) by the stack's
+// TimelineStoryHome, with both stored builds on; what they serve as
+// written is woken on the lane.
+setStoryReads({
+  ...storyReadsOfEnv(),
+  wakeStory: storyWake(outbox),
+  wakeClan: storyClanWake(outbox),
+});
 async function enqueueEmail(msg) {
   if (!outbox) throw new Error("OUTBOX_BUCKET is not set");
   await outbox(

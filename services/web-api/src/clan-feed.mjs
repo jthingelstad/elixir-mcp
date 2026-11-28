@@ -1,6 +1,10 @@
 import { buildTimeline, shownAt } from "@elixir-mcp/tools/activity/entries";
 import { TIMELINE_LOOKBACK_DAYS } from "@elixir-mcp/tools/activity/lookback";
 import { feedOrder } from "@elixir-mcp/tools/activity/home-feed";
+import {
+  STORY_READ_PROBES_MS,
+  buildFromStories,
+} from "@elixir-mcp/tools/activity/story-reads";
 import { withTimelineSocial } from "./timeline-social.mjs";
 import { clanMemories } from "./clan-memories.mjs";
 import { annotateFeed } from "./feed.mjs";
@@ -75,37 +79,47 @@ export async function readClanFeed(
   const perf = {};
   const started = Date.now();
   const questionsView = view === "questions" || view === "unanswered";
+  const options = {
+    fromMs: now - FEED_DAYS * DAY_MS,
+    toMs: now,
+    timezone: account.timezone ?? "UTC",
+    accountId: account.accountId,
+    interactive: true,
+    clanStories: true,
+    // A post about a battle is read below as the post it is, so the
+    // record's own line for it (kind battle_highlight) is left out here:
+    // one item, not two.
+    filter: (it) =>
+      it.section !== "account" &&
+      it.kind !== "battle_highlight" &&
+      (view !== "news" || isClanNews(it)),
+    // The Feed draws items, never a clan entry's activity counts, so it
+    // skips the battles learned after the window (2026-11-12, "a
+    // clan's late counts are read only when a read says them"). Since
+    // 2026-11-23 the Feed tells battles learned in the week however
+    // long before it they were played, so it walks the week's
+    // learned battles again for those (clanLearnedQuery's `earlier`;
+    // the cost #649 and 2026-11-13 had removed, noted in
+    // docs/notes/2026-11-23-late-battles-everywhere.md).
+    lateCounts: false,
+    perf,
+  };
+  const subjects = [{ kind: "clan", tag: clanTag, scope: "comprehensive" }];
+  // From the clan's stored rows with TimelineStoryHome on (stage 8,
+  // story-reads.mjs): a member is waiting, so a clan with news or past the
+  // probes' budget is served as written and woken, as Home serves it; the
+  // way back is the build from the record.
   const built = questionsView
     ? { timeline: [], timeline_more: 0 }
-    : await buildTimeline(
+    : await buildFromStories({
         db,
-        [{ kind: "clan", tag: clanTag, scope: "comprehensive" }],
-        {
-          fromMs: now - FEED_DAYS * DAY_MS,
-          toMs: now,
-          timezone: account.timezone ?? "UTC",
-          accountId: account.accountId,
-          interactive: true,
-          clanStories: true,
-          // A post about a battle is read below as the post it is, so the
-          // record's own line for it (kind battle_highlight) is left out here:
-          // one item, not two.
-          filter: (it) =>
-            it.section !== "account" &&
-            it.kind !== "battle_highlight" &&
-            (view !== "news" || isClanNews(it)),
-          // The Feed draws items, never a clan entry's activity counts, so it
-          // skips the battles learned after the window (2026-11-12, "a
-          // clan's late counts are read only when a read says them"). Since
-          // 2026-11-23 the Feed tells battles learned in the week however
-          // long before it they were played, so it walks the week's
-          // learned battles again for those (clanLearnedQuery's `earlier`;
-          // the cost #649 and 2026-11-13 had removed, noted in
-          // docs/notes/2026-11-23-late-battles-everywhere.md).
-          lateCounts: false,
-          perf,
-        },
-      );
+        build: buildTimeline,
+        subjects,
+        options,
+        name: "clan_feed",
+        clans: ["budget", "news"],
+        probesMs: STORY_READ_PROBES_MS,
+      });
   // Where the Feed's time goes, each builder's name beside its ms, as Home's
   // timeline logs it (#649): the read is the timeline's own, shared.
   console.info(
