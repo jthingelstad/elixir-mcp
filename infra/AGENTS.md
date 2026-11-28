@@ -27,8 +27,9 @@ VPC, S3 (payload archive, outbox, web), CloudFront in front of one origin.
   just under its Lambda timeout. Migrate, jobs and scheduler run at
   reserved concurrency 1, so never run a backfill and a deploy together.
 - **Alarms** publish to SNS `elixir-mcp-alarms` for the sysadmin
-  `projects-ops-alerts` queue, never email. Two since 2026-11-03
-  (`elixir-mcp-ledger-dead-jobs`, `-scheduler-missing`): the account
+  `projects-ops-alerts` queue, never email. Three: since 2026-11-03
+  `elixir-mcp-ledger-dead-jobs` and `-scheduler-missing`, since
+  2026-11-28 `-turnstile-mail-dropped`: the account
   keeps alarms only where someone acts on them. Database free storage
   and the dead-letter queues are watched hourly by otto-ops'
   `check-cloud-metrics` (its `config/cloud-metrics.yaml`). The custom

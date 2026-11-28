@@ -95,12 +95,14 @@ ledger should drain, and both doors should serve.
   validation CNAME at the registrar, which only Jamie can change (ACM's
   `DaysToExpiry`, no alarm). Firing now:
   `aws cloudwatch describe-alarms --alarm-name-prefix elixir-mcp- --state-value ALARM`.
-  The stack keeps two alarms since 2026-11-03 (the account keeps
-  alarms only where someone acts on them): `elixir-mcp-ledger-dead-jobs`
-  and `elixir-mcp-scheduler-missing`. Database free storage (under 2 GiB,
+  The stack keeps three alarms (the account keeps alarms only where
+  someone acts on them): `elixir-mcp-ledger-dead-jobs` and
+  `elixir-mcp-scheduler-missing` since 2026-11-03, and
+  `elixir-mcp-turnstile-mail-dropped` since 2026-11-28 ("Sign-in
+  Turnstile" below). Database free storage (under 2 GiB,
   or a week's trend reaching it within 7 days) and the three dead-letter
   queues are watched hourly by otto-ops' `check-cloud-metrics`, which
-  posts to #needs-jamie. Each alarm
+  posts to #sysadmin-log and the Otto Daily page. Each alarm
   publishes to SNS `elixir-mcp-alarms`, which feeds the sysadmin
   `projects-ops-alerts` queue. The custom metrics the removed alarms read
   stay for Grafana's Elixir dashboards on Otto.
@@ -617,6 +619,35 @@ which still says to check your email. Flip it with
 `--param=TurnstileMode=enforce` on a deploy, and back with
 `--param=TurnstileMode=observe`; `turnstile_refused` lines at the doors
 count the refusals.
+
+**The dropped-mail alarm** (2026-11-28). Jamie: "Approved: Elixir
+enforce goes ahead with the relay-side fail left silent, plus a fail
+alarm; no door verification for now". `elixir-mcp-turnstile-mail-dropped`
+counts the relay's `turnstile_checked` lines with `mode` `enforce` and
+`allowed` false (`TurnstileMailDroppedFilter`, metric
+`ElixirMCP/Turnstile MailDropped`): every sign-in mail the relay did not
+send because of Turnstile after the page said to check your email. That
+is `fail` with any code (Cloudflare's no, `hostname-mismatch`,
+`action-mismatch`, `token-other-address`, `token-used-up`, a kept fail on
+a resend) and `missing` (only when a door let a tokenless request by,
+say a door and the relay on different modes mid-deploy). `pass`,
+`error` and `unconfigured` send and never count; nothing in `observe`
+counts. Sum over five minutes, at least 1, missing data not breaching.
+
+What reaches Jamie: the alarm's move to ALARM is one message on
+`projects-ops-alerts`, and nothing reads that queue until otto-ops'
+`post-morning-digest` at 05:55 Central, which lists it under the queue
+as `elixir-mcp-turnstile-mail-dropped: went ALARM ×N` in #ops-digest.
+`N` counts five-minute periods that began a run of drops, not mails:
+drops inside one period, or in back-to-back periods, are one ALARM.
+The alarm returns to OK on its own with no OK message. The cases
+themselves, and how many, are the relay's lines:
+
+    filter @message like /"auth":"turnstile_checked"/ and @message like /"allowed":false/
+    | parse @message '"surface":"*"' as surface
+    | parse @message '"result":"*"' as result
+    | parse @message '"email":"*"' as email
+    | display @timestamp, surface, result, email, @message
 
 ## Incident authority
 
