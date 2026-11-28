@@ -103,7 +103,9 @@ internet, calls siteverify before it sends.
   `turnstile_failed`; the OAuth email step answers 303 to its own GET
   with `turnstile=refused`, which shows the sentence, so a reload keeps
   the request), and
-  drops a `fail` at the relay (acknowledged as sent, so never retried);
+  drops a `fail` at the relay (acknowledged as sent, so never retried;
+  a `missing` that got past a door is dropped there too, and each drop
+  raises `elixir-mcp-turnstile-mail-dropped`, docs/OPERATIONS.md);
   `off`. `error` and `unconfigured` always send.
 - **One token, one address, five minutes, three sends.** Tokens are
   single-use at Cloudflare and "Send another email" resends with the

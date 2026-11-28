@@ -248,8 +248,9 @@ resolved at run time (`acceptance/README.md`, Subjects).
 - One stack, `infra/template.yaml`; every parameter is classed in
   `infra/scripts/parameters.mjs`. An unclassed one resets to its default.
 - Alarms publish to SNS `elixir-mcp-alarms` for the sysadmin
-  `projects-ops-alerts` queue; no email. Two since 2026-11-03
-  (ledger dead jobs, scheduler missing); database free storage and the
+  `projects-ops-alerts` queue; no email. Three: ledger dead jobs and
+  scheduler missing since 2026-11-03, Turnstile's dropped sign-in mail
+  since 2026-11-28; database free storage and the
   dead-letter queues are otto-ops' hourly `check-cloud-metrics` Dagu
   job's. The custom metrics the removed alarms read stay for Grafana. The stack owns no
   dashboard: Elixir's are in Grafana on Otto (`otto-ops`), and add none.

@@ -221,14 +221,16 @@ which stubs `attested` and `account` items. Attested facts are counted,
 never quoted into a note or the repo: a capture holds them whole, and a
 leaders-only fact read here is still leaders-only.
 
-**Alarms.** Two since 2026-11-03 (the account keeps alarms only where
-someone acts on them): `elixir-mcp-ledger-dead-jobs` and
-`elixir-mcp-scheduler-missing`. Database free storage (under 2 GiB, or a
-week's trend reaching it within 7 days) and the three dead-letter queues
-are otto-ops' hourly `check-cloud-metrics` Dagu job, which posts to
-#needs-jamie. Each alarm
+**Alarms.** Three (the account keeps alarms only where someone acts on
+them): `elixir-mcp-ledger-dead-jobs` and `elixir-mcp-scheduler-missing`
+since 2026-11-03, `elixir-mcp-turnstile-mail-dropped` since 2026-11-28
+(docs/OPERATIONS.md, "Sign-in Turnstile"). Database free storage (under
+2 GiB, or a week's trend reaching it within 7 days) and the three
+dead-letter queues are otto-ops' hourly `check-cloud-metrics` Dagu job,
+which posts to #sysadmin-log and the Otto Daily page. Each alarm
 publishes to SNS `elixir-mcp-alarms`, which feeds the sysadmin
-`projects-ops-alerts` queue the sysadmin Operator drains daily. No email.
+`projects-ops-alerts` queue, drained by otto-ops' `post-morning-digest`
+at 05:55 Central into #ops-digest. No email.
 Grafana on Otto (`otto-ops`: the Elixir and Elixir product dashboards)
 shows the metrics and logs, including those the removed alarms read, for
 a person looking.
