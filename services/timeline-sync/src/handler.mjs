@@ -30,10 +30,6 @@
  * clan an invocation: the model's rounds may take two minutes, and no
  * other wake waits behind them.
  *
- * A `{ v: 1, home_feed: <account> }` wake (Home's stored week, removed
- * 2026-11-28) is dropped as done, with one `home_feed_retired` line: one
- * written before the deploy that removed the week can still arrive.
- *
  * A recorded player's stored stories (timeline_story) are rewritten by
  * `{ v: 1, story_player, since }`, which an admission about the player
  * writes once a minute, a reader that served its rows as written writes,
@@ -133,10 +129,6 @@ export function makeHandler({
         // A receipt the ledger cannot read is dropped, never retried.
         if (out === null) console.error("discord_receipt_bad");
         else console.log("discord_receipt", JSON.stringify(out));
-      } else if (msg?.v === 1 && typeof msg.home_feed === "string") {
-        // Home's stored week is gone (2026-11-28): a wake written before
-        // the deploy is done, never a dead letter. No account in the line.
-        console.log("home_feed_retired");
       } else if (msg?.v === 1 && typeof msg.story_player === "string") {
         if (!isCanonicalTag(msg.story_player) || !stories) return "bad_message";
         const since =

@@ -408,9 +408,7 @@ export function eventOps(event) {
   const ops = [];
   if (event?.clan_evaluate) ops.push("clan_evaluate");
   if (event?.discord_sittings) ops.push("discord_sittings");
-  // `home_feeds` is the sweep's name before 2026-11-28, still sent by a
-  // rule a deploy is replacing.
-  if (event?.story_sweep || event?.home_feeds) ops.push("story_sweep");
+  if (event?.story_sweep) ops.push("story_sweep");
   if (event?.collector_upgrades) ops.push("collector_upgrades");
   if (event?.feedback_answers) ops.push("feedback_answers");
   if (event?.activity_mail) ops.push("activity_mail");
@@ -464,7 +462,7 @@ async function dispatch(event) {
   }
   // The stored stories' sweep, and the clan lifecycle's drain: its own
   // five-minute rule.
-  if (event?.story_sweep || event?.home_feeds) {
+  if (event?.story_sweep) {
     const result = await storySweep(process.env.DATABASE_URL);
     console.log(JSON.stringify({ story_sweep: result }));
     return result;

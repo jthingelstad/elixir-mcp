@@ -251,8 +251,6 @@ export const KEPT = Object.freeze({
     "private participation and a thread read cursor; goes with its account",
   account_block: "a standing block",
   comment_setting: "a current comment setting and any suspension",
-  bell_week: "one cached week per account, rebuilt in place",
-  home_feed: "one cached feed per account, rebuilt in place",
   home_clan_card: "one cached card per account, rebuilt in place",
   account_passport: "a person's passport id",
   passport_launch:

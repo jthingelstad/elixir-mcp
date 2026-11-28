@@ -182,10 +182,7 @@ const STEPS = [
     table: "push_notice",
     from: `push_notice where account_id = any($1::uuid[])`,
   },
-  // Their stored Home week (0245), bell week (0247) and Home clan card
-  // (0248), #649.
-  { table: "home_feed", from: `home_feed where account_id = any($1::uuid[])` },
-  { table: "bell_week", from: `bell_week where account_id = any($1::uuid[])` },
+  // Their stored Home clan card (0248), #649.
   {
     table: "home_clan_card",
     from: `home_clan_card where account_id = any($1::uuid[])`,
