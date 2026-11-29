@@ -1,4 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   CardArt,
   Chips,
@@ -69,6 +76,11 @@ export function PostComposer({ open, setOpen }) {
   const may = useMayPost();
   const start = useRef(null);
   const opener = useRef(null);
+  // The page head's Post opens the box without passing through the quiet
+  // line, so the form names whatever had focus when it opened.
+  const rememberOpener = useCallback((el) => {
+    opener.current ??= el;
+  }, []);
   useEffect(() => {
     if (open || !opener.current) return;
     // Run after the closed composer has mounted its wide entry point.
@@ -95,10 +107,10 @@ export function PostComposer({ open, setOpen }) {
         </button>
       </div>
     );
-  return <PostForm onClose={() => setOpen(false)} opener={opener} />;
+  return <PostForm onClose={() => setOpen(false)} onOpen={rememberOpener} />;
 }
 
-function PostForm({ onClose, opener, moment = null }) {
+function PostForm({ onClose, onOpen, moment = null }) {
   const [text, setText] = useState("");
   const [question, setQuestion] = useState(false);
   const [cards, setCards] = useState([]);
@@ -110,9 +122,9 @@ function PostForm({ onClose, opener, moment = null }) {
   const changed = usePostsChanged();
   const catalog = useCardCatalog();
   useEffect(() => {
-    opener.current ??= document.activeElement;
+    onOpen?.(document.activeElement);
     box.current?.focus();
-  }, [opener]);
+  }, [onOpen]);
   const draft = readDraft(text);
   const left = POST_MAX - draft.length;
   const byId = useMemo(
@@ -458,7 +470,7 @@ export function MilestonePost({ it }) {
   return (
     <div className="kit-milestone-post">
       {open ? (
-        <PostForm moment={it} opener={opener} onClose={close} />
+        <PostForm moment={it} onClose={close} />
       ) : (
         <button
           ref={start}
