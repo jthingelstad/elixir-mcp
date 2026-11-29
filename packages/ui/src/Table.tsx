@@ -148,7 +148,10 @@ export function Table<R>({
 
   const sections = groups ?? [{ key: "rows", rows: rows ?? [] }];
   const none = sections.every((s) => s.rows.length === 0);
-  let n = 0;
+  // Each section's rows number on from the ones before it, counted from
+  // the sections themselves so render reassigns nothing.
+  const rowsBefore = (k: number) =>
+    sections.slice(0, k).reduce((sum, s) => sum + s.rows.length, 0);
 
   return (
     <div
@@ -201,11 +204,14 @@ export function Table<R>({
             </tr>
           </tbody>
         ) : (
-          sections.map((s) => (
-            <tbody key={s.key} role="rowgroup">
-              {s.rows.map((row) => drawRow(row, n++))}
-            </tbody>
-          ))
+          sections.map((s, k) => {
+            const before = rowsBefore(k);
+            return (
+              <tbody key={s.key} role="rowgroup">
+                {s.rows.map((row, i) => drawRow(row, before + i))}
+              </tbody>
+            );
+          })
         )}
         {foot ? (
           <tbody role="rowgroup">
