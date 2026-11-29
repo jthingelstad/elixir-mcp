@@ -30,6 +30,7 @@
     "@elixir-mcp/clan-engine": "0.1.0",
     "@playwright/test": "^1.65.1",
     "@tanstack/router-core": "1.171.39",
+    "@types/node": "^24.19.4",
     "esbuild": "^0.28.2",
     "knip": "^6.44.1",
     "oxlint": "^1.90.0",
