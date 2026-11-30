@@ -161,10 +161,11 @@ ledger should drain, and both doors should serve.
   sessions"): `--acceptance` no longer runs it, and
   `node acceptance/run.mjs --gym` runs it alone, paced, in a Gym
   session. The gate's own cost has not been measured since.
-- **The database.** db.t4g.small since the evening of 2026-11-13, for
-  a few days while the pivot settles (Jamie); back to db.t4g.micro, the
-  class the reserved instance covers, is a later optimization, not
-  scheduled. It was also a db.t4g.small earlier on 2026-11-13 for the
+- **The database.** db.t4g.micro, the class the reserved instance
+  covers, again since 2026-11-30 (Jamie;
+  `docs/notes/2026-11-30-db-back-to-micro.md`). It was a db.t4g.small
+  from the evening of 2026-11-13 to then, 17 days, while the pivot
+  settled. It was also a db.t4g.small earlier on 2026-11-13 for the
   data layer refactor, which took it from 2.4 GB to 0.8 GB
   (`docs/notes/2026-11-13-db-small-for-transition.md`), then the micro
   again until that evening. On the micro, seven deploy gates in a day
