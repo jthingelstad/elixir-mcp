@@ -10,6 +10,7 @@ import {
   gameWeekStartMs,
   samePointWindow,
   seasonSide,
+  standingNet,
   weekForm,
   weekFormRise,
 } from "../src/form.mjs";
@@ -181,6 +182,30 @@ test("close games, three-crowned against and the longest win streak ride beside 
       .three_crowned_against_rate,
     null,
   );
+});
+
+test("#1242: a window of unrated Ranked wins alone has no net to show", () => {
+  // Below Ultimate Champion a win reports +30 and a loss nothing: the
+  // tool leaves that out of net_trophies and tells it beside it.
+  const unrated = { net_trophies: 0, unrated_ranked_trophies: 390 };
+  assert.equal(standingNet(unrated), null);
+  // A rated net shows, with unrated wins beside it or without.
+  assert.equal(
+    standingNet({ net_trophies: -7, unrated_ranked_trophies: 90 }),
+    -7,
+  );
+  assert.equal(standingNet({ net_trophies: 0, unrated_ranked_trophies: 0 }), 0);
+  assert.equal(standingNet({ net_trophies: 45 }), 45);
+  assert.equal(standingNet({}), null);
+  assert.equal(standingNet(null), null);
+  // Either side without a net drops it from both: like beside like.
+  const form = weekForm(
+    { window: w(unrated), compare_window: w({ net_trophies: 12 }) },
+    "ranked",
+  );
+  assert.equal(form.week.net_trophies, null);
+  assert.equal(form.previous.net_trophies, null);
+  assert.equal(seasonSide(w(unrated), "ranked").net_trophies, null);
 });
 
 test("net trophies are shown only in a mode where trophies move", () => {

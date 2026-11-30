@@ -369,11 +369,15 @@ const PERF_WINDOW = {
     duel_battles: COUNT,
     crowns_for: COUNT,
     crowns_against: COUNT,
-    net_trophies: COUNT,
+    net_trophies: {
+      ...COUNT,
+      description:
+        "Sum of trophy_change over the battles that moved a real standing: Trophy Road, the seasonal Trophy Road past 14,000 and Ultimate Champion's rating in Ranked. Ranked wins below Ultimate Champion are in unrated_ranked_trophies and a challenge's win counter is in neither.",
+    },
     unrated_ranked_trophies: {
       ...COUNT,
       description:
-        "The part of net_trophies that is Ranked's +30 a win below Ultimate Champion, where a loss reports nothing: league progress, not a rating. 0 when the window holds none.",
+        "Ranked's +30 a win below Ultimate Champion, where a loss reports nothing: league progress, not a rating, and left out of net_trophies. 0 when the window holds none.",
     },
     current_streak: COUNT,
     decided_wins: COUNT,
@@ -2320,11 +2324,15 @@ export const OUTPUT_SCHEMAS = {
               description:
                 "Trophy-mode battles that reported a trophy delta; a loss standing on an arena floor reports none and is outside this count.",
             },
-            net_trophies: COUNT,
+            net_trophies: {
+              ...COUNT,
+              description:
+                "Sum of trophy_change over this week's battles that moved a real standing: Trophy Road, the seasonal Trophy Road past 14,000 and Ultimate Champion's rating in Ranked.",
+            },
             unrated_ranked_trophies: {
               ...COUNT,
               description:
-                "The part of this week's net_trophies that is Ranked's +30 a win below Ultimate Champion.",
+                "This week's Ranked +30s for wins below Ultimate Champion, left out of net_trophies.",
             },
             partial: {
               type: "boolean",

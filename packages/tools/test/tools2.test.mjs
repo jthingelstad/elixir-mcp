@@ -2075,17 +2075,28 @@ test("#556: elixir_follow_player refuses a primary or alt on a tag another accou
   await call("elixir_follow_player", { player_tag: TAG, action: "remove" });
 });
 
-test("feedback #391: net_trophies says how much of it is Ranked's unrated +30 a win", async () => {
+test("#1242: net_trophies counts only changes to a real standing, and unrated_ranked_trophies tells Ranked's +30s", async () => {
   // One week: three Ranked wins in Master III (+30 each, a loss there
-  // reports nothing), a rated Ultimate Champion win and loss, and one
-  // Trophy Road win. Only the first three are unrated.
+  // reports nothing), a rated Ultimate Champion win and loss, one
+  // Trophy Road win, a win on the seasonal Trophy Road (event content,
+  // game mode Ladder), a Classic Challenge win (its counter, +1) and a
+  // win in another event that reported a number. The Master III wins
+  // are unrated (feedback #391); they, the challenge counter and the
+  // other event are no standing, so none of them is in the net.
   const base = Date.parse("2026-03-03T12:00:00Z");
-  const mk = async (i, type, outcome, change, league = null) => {
+  const mk = async (i, type, outcome, change, opts = {}) => {
     const at = new Date(base + i * 5 * 60_000).toISOString();
     await db.query(
-      `insert into battle (battle_id, battle_time, type, type_class, created_at, league_number, deck_selection)
-       values ($1, $2, $3, 'pvp', $2, $4, 'collection')`,
-      [`f391-${i}`, at, type, league],
+      `insert into battle (battle_id, battle_time, type, type_class, created_at, league_number, deck_selection, event_tag, game_mode_name)
+       values ($1, $2, $3, 'pvp', $2, $4, 'collection', $5, $6)`,
+      [
+        `f391-${i}`,
+        at,
+        type,
+        opts.league ?? null,
+        opts.tag ?? null,
+        opts.mode ?? null,
+      ],
     );
     await db.query(
       `insert into battle_participant (battle_id, player_tag, battle_time, side, outcome, trophy_change, type, type_class)
@@ -2093,20 +2104,26 @@ test("feedback #391: net_trophies says how much of it is Ranked's unrated +30 a 
       [`f391-${i}`, OBSERVER, at, outcome, change, type],
     );
   };
-  for (let i = 0; i < 3; i++) await mk(i, "pathOfLegend", "win", 30, 3);
-  await mk(3, "pathOfLegend", "loss", null, 3);
-  await mk(4, "pathOfLegend", "win", 8, 7);
-  await mk(5, "pathOfLegend", "loss", -7, 7);
+  for (let i = 0; i < 3; i++)
+    await mk(i, "pathOfLegend", "win", 30, { league: 3 });
+  await mk(3, "pathOfLegend", "loss", null, { league: 3 });
+  await mk(4, "pathOfLegend", "win", 8, { league: 7 });
+  await mk(5, "pathOfLegend", "loss", -7, { league: 7 });
   await mk(6, "PvP", "win", 12);
+  await mk(7, "trail", "win", 25, { tag: "#EVENT1242A", mode: "Ladder" });
+  await mk(8, "challenge", "win", 1, { mode: "Challenge" });
+  await mk(9, "trail", "win", 40, { tag: "#EVENT1242B", mode: "Draft" });
   const window = { from: "2026-03-02", to: "2026-03-08" };
 
+  // 8 - 7 (Ultimate Champion) + 12 (Trophy Road) + 25 (seasonal road).
   const perf = await call("battles_performance", window);
   assert.equal(perf.isError, false, JSON.stringify(perf.body));
-  assert.equal(perf.body.window.net_trophies, 103);
+  assert.equal(perf.body.window.battles, 10);
+  assert.equal(perf.body.window.net_trophies, 38);
   assert.equal(perf.body.window.unrated_ranked_trophies, 90);
   assert.match(
     perf.body.notes.join(" "),
-    /net_trophies includes unrated_ranked_trophies \(90 here\)/,
+    /net_trophies leaves out unrated_ranked_trophies \(90 here\)/,
   );
 
   const weekly = await call("battles_performance", {
@@ -2114,9 +2131,19 @@ test("feedback #391: net_trophies says how much of it is Ranked's unrated +30 a 
     group_by: "week",
   });
   assert.equal(weekly.body.weekly.length, 1);
-  assert.equal(weekly.body.weekly[0].net_trophies, 103);
+  assert.equal(weekly.body.weekly[0].net_trophies, 38);
   assert.equal(weekly.body.weekly[0].unrated_ranked_trophies, 90);
+  // trophy_battles still counts every battle that reported a number.
+  assert.equal(weekly.body.weekly[0].trophy_battles, 9);
   assert.match(weekly.body.notes.join(" "), /unrated_ranked_trophies \(90/);
+
+  // Ranked alone: the Ultimate Champion rating's net, never the +30s.
+  const ranked = await call("battles_performance", {
+    ...window,
+    mode: "ranked",
+  });
+  assert.equal(ranked.body.window.net_trophies, 1);
+  assert.equal(ranked.body.window.unrated_ranked_trophies, 90);
 
   // Trophy Road alone holds none: the field is 0 and no note fires.
   const ladder = await call("battles_performance", {
@@ -2127,12 +2154,20 @@ test("feedback #391: net_trophies says how much of it is Ranked's unrated +30 a 
   assert.equal(ladder.body.window.unrated_ranked_trophies, 0);
   assert.doesNotMatch(ladder.body.notes.join(" "), /unrated_ranked/);
 
+  // A challenge's win counter is no net.
+  const challenge = await call("battles_performance", {
+    ...window,
+    mode: "challenge",
+  });
+  assert.equal(challenge.body.window.battles, 1);
+  assert.equal(challenge.body.window.net_trophies, 0);
+
   const cmp = await call("battles_compare", {
     ...window,
     player_tags: [OBSERVER, OBSERVER],
   });
   assert.equal(cmp.isError, false, JSON.stringify(cmp.body));
-  assert.equal(cmp.body.players[0].window.net_trophies, 103);
+  assert.equal(cmp.body.players[0].window.net_trophies, 38);
   assert.equal(cmp.body.players[0].window.unrated_ranked_trophies, 90);
   assert.match(cmp.body.notes.join(" "), /unrated_ranked_trophies/);
 });

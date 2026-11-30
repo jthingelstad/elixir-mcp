@@ -23,6 +23,7 @@ import {
   trophyBattlesNote,
   trophyFloor,
   trophyFloorNote,
+  trophyStandingSql,
   unratedRankedNote,
   unratedRankedSql,
 } from "../../controls.mjs";
@@ -96,7 +97,7 @@ export const battles_performance = {
       } = await ctx.db.query(
         `with sample as materialized (
              select bp.outcome, bp.crowns, bp.trophy_change, bp.battle_time, bp.battle_id,
-                    b.type_class, b.type, b.event_tag, b.league_number,
+                    b.type_class, b.type, b.event_tag, b.league_number, b.game_mode_name,
                     -- A duel by type or by its round rows (13.1.0): an
                     -- event's multi-deck duel sums its crowns too.
                     ${duelSql("b.type", "bp.battle_id")} as duel,
@@ -107,7 +108,7 @@ export const battles_performance = {
              -- hash every battle in the record for a long window (Stats'
              -- season list reads from the first recorded battle).
              cross join lateral (
-               select b.type_class, b.type, b.event_tag, b.league_number from battle b
+               select b.type_class, b.type, b.event_tag, b.league_number, b.game_mode_name from battle b
                 where b.battle_id = bp.battle_id limit 1) b
              where ${where.join(" and ")}
              order by bp.battle_time desc, bp.battle_id desc
@@ -138,9 +139,13 @@ export const battles_performance = {
                   count(*) filter (where duel)::int as duel_battles,
                   coalesce(sum(crowns),0)::int as crowns_for,
                   coalesce(sum(opp_crowns),0)::int as crowns_against,
-                  coalesce(sum(trophy_change),0)::int as net_trophies,
-                  -- The part of that sum that is no standing (feedback
-                  -- #391): Ranked's +30 a win below Ultimate Champion.
+                  -- Only a change to a real standing is a net (#1242):
+                  -- Trophy Road, the seasonal Trophy Road past 14,000
+                  -- and Ultimate Champion's rating, as a sitting counts.
+                  coalesce(sum(trophy_change) filter (where ${trophyStandingSql("type", "event_tag", "game_mode_name", "league_number")}),0)::int
+                    as net_trophies,
+                  -- Left out of it (feedback #391): Ranked's +30 a win
+                  -- below Ultimate Champion, told here instead.
                   coalesce(sum(trophy_change) filter (where ${unratedRankedSql("type", "event_tag", "league_number")}),0)::int
                     as unrated_ranked_trophies,
                   count(*) filter (where outcome in ('win','loss') and type_class = 'pvp'
@@ -317,7 +322,8 @@ export const battles_performance = {
                   ${decidedLossesSql("bp.outcome", "bp.type_class")}::int as decided_losses,
                   count(*) filter (where b.type = any(${trophyModes}) or bp.trophy_change is not null)::int as trophy_mode_battles,
                   count(*) filter (where bp.trophy_change is not null)::int as trophy_battles,
-                  coalesce(sum(bp.trophy_change), 0)::int as net_trophies,
+                  coalesce(sum(bp.trophy_change) filter (where ${trophyStandingSql("b.type", "b.event_tag", "b.game_mode_name", "b.league_number")}), 0)::int
+                    as net_trophies,
                   coalesce(sum(bp.trophy_change) filter (where ${unratedRankedSql("b.type", "b.event_tag", "b.league_number")}), 0)::int
                     as unrated_ranked_trophies
            from battle_participant bp join battle b on b.battle_id = bp.battle_id
@@ -351,7 +357,7 @@ export const battles_performance = {
         partialWeeksNote(weekly.partial),
         trophyBattlesNote(weekly.rows),
         "week_of is the ISO week's Monday (UTC); win_rate is the week's decided wins over its decided_battles, as the window's is: boat battles and draws are in battles, wins and losses and never in the rate.",
-        "net_trophies sums trophy_battles, the trophy-mode battles that reported a delta: Trophy Road, Path of Legends, and the seasonal Trophy Road past 14,000, which the API files as event content (type trail, game mode Ladder) but which moves trophies. War battles and other events carry none, so a rising win_rate with flat trophies usually means war-heavy weeks; trophy_mode_battles counts the trophy-mode battles played, trophy_battles those that reported a delta.",
+        "net_trophies sums the trophy_battles that moved a real standing: Trophy Road, the seasonal Trophy Road past 14,000 (which the API files as event content, type trail, game mode Ladder) and Ultimate Champion's rating in Ranked. A Ranked win below Ultimate Champion reports +30 and is in trophy_battles and unrated_ranked_trophies, never in net_trophies. War battles carry no change, so a rising win_rate with flat trophies usually means war-heavy weeks; trophy_mode_battles counts the trophy-mode battles played, trophy_battles those that reported a delta.",
       );
       if (args.before_after || args.compare_from || args.compare_to)
         caveats.push(

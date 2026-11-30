@@ -12,7 +12,11 @@ import {
   resolveSeasonWindow,
   subject,
 } from "../shared.mjs";
-import { unratedRankedNote, unratedRankedSql } from "../../controls.mjs";
+import {
+  trophyStandingSql,
+  unratedRankedNote,
+  unratedRankedSql,
+} from "../../controls.mjs";
 import { modeClause, ownBattlesClause } from "./common.mjs";
 
 export const battles_compare = {
@@ -87,7 +91,8 @@ export const battles_compare = {
         `select count(*)::int battles,
                   count(*) filter (where bp.outcome = 'win')::int wins,
                   count(*) filter (where bp.outcome = 'loss')::int losses,
-                  coalesce(sum(bp.trophy_change), 0)::int net_trophies,
+                  coalesce(sum(bp.trophy_change) filter (where ${trophyStandingSql("b.type", "b.event_tag", "b.game_mode_name", "b.league_number")}), 0)::int
+                    net_trophies,
                   coalesce(sum(bp.trophy_change) filter (where ${unratedRankedSql("b.type", "b.event_tag", "b.league_number")}), 0)::int
                     unrated_ranked_trophies,
                   (select json_object_agg(g, json_build_object(
@@ -126,7 +131,7 @@ export const battles_compare = {
           : null,
         win.seasonNotes,
         unratedRankedNote(players.map((p) => p.window)),
-        "window covers RECORDED battles only, and recording start dates differ per player; net_trophies sums recorded trophy changes, not the full ladder delta.",
+        "window covers RECORDED battles only, and recording start dates differ per player; net_trophies sums the recorded changes to a real standing (Trophy Road, the seasonal Trophy Road past 14,000, Ultimate Champion's rating), not the full ladder delta.",
       ),
       docs: docsRef("freshness-and-gaps", "completeness"),
       meta: responseMeta({
