@@ -560,7 +560,7 @@ test("siteverify gets the send's own idempotency key: a queue retry after a lost
 });
 
 /**
- * The alarm's filter pattern from the stack, read as CloudWatch reads a
+ * The dropped-mail filter's pattern from the stack, read as CloudWatch reads a
  * conjunction of JSON terms: `$.field = "text"` and `$.field IS FALSE`
  * (or TRUE), joined by `&&`. Anything else throws, so a pattern this
  * cannot read fails here rather than passing on a guess. CloudWatch's own
@@ -588,7 +588,7 @@ async function droppedMailPattern() {
   return (line) => terms.every((term) => term(line));
 }
 
-test("the dropped-mail alarm counts every sign-in mail Turnstile stopped, and nothing that went", async (t) => {
+test("the dropped-mail metric counts every sign-in mail Turnstile stopped, and nothing that went", async (t) => {
   const matches = await droppedMailPattern();
   const lines = [];
   t.mock.method(console, "log", (line) => {

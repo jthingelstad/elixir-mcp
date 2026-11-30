@@ -27,12 +27,15 @@ VPC, S3 (payload archive, outbox, web), CloudFront in front of one origin.
   just under its Lambda timeout. Migrate, jobs and scheduler run at
   reserved concurrency 1, so never run a backfill and a deploy together.
 - **Alarms** publish to SNS `elixir-mcp-alarms` for the sysadmin
-  `projects-ops-alerts` queue, never email. Three: since 2026-11-03
-  `elixir-mcp-ledger-dead-jobs` and `-scheduler-missing`, since
-  2026-11-28 `-turnstile-mail-dropped`: the account
-  keeps alarms only where someone acts on them. Database free storage
-  and the dead-letter queues are watched hourly by otto-ops'
-  `check-cloud-metrics` (its `config/cloud-metrics.yaml`). The custom
+  `projects-ops-alerts` queue, never email. Two, since 2026-11-03:
+  `elixir-mcp-ledger-dead-jobs` and `-scheduler-missing`. Add none
+  (Jamie, 2026-11-30: "I do not want to pay for additional cloudwatch
+  alarms... we can do the same with Dagu when it is really needed"):
+  a new watch is a line in otto-ops' `config/cloud-metrics.yaml`.
+  Database free storage and the dead-letter queues are watched hourly
+  by its `check-cloud-metrics`, and Turnstile's dropped sign-in mail
+  (`ElixirMCP/Turnstile/MailDropped`, an alarm from 2026-11-28 to
+  11-30) is counted there into the morning digest. The custom
   metrics the removed alarms read stay. The stack owns no CloudWatch dashboard: Elixir's
   operations and product dashboards are Grafana's on Otto (`otto-ops`,
   `scripts/build_grafana_dashboards.py`), which read these same metrics

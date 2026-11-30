@@ -105,7 +105,7 @@ internet, calls siteverify before it sends.
   the request), and
   drops a `fail` at the relay (acknowledged as sent, so never retried;
   a `missing` that got past a door is dropped there too, and each drop
-  raises `elixir-mcp-turnstile-mail-dropped`, docs/OPERATIONS.md);
+  is counted into the morning digest, docs/OPERATIONS.md);
   `off`. `error` and `unconfigured` always send.
 - **One token, one address, five minutes, three sends.** Tokens are
   single-use at Cloudflare and "Send another email" resends with the

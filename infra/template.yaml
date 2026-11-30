@@ -3581,6 +3581,11 @@ Resources:
   # allowed false, which only enforce writes. Jamie: "Approved: Elixir
   # enforce goes ahead with the relay-side fail left silent, plus a fail
   # alarm; no door verification for now".
+  # The CloudWatch alarm on this metric lasted two days: on 2026-11-30
+  # Jamie cut four alarms from the account ("we can do the same with
+  # Dagu when it is really needed"). The metric stays, and otto-ops'
+  # check-cloud-metrics counts it into the morning digest, which is
+  # where the alarm's message was read anyway.
   TurnstileMailDroppedFilter:
     Type: AWS::Logs::MetricFilter
     Properties:
@@ -3592,23 +3597,6 @@ Resources:
           MetricValue: "1"
           # No DefaultValue, as EmailComposeFailedFilter: the metric
           # exists only in a period a mail is dropped.
-
-  TurnstileMailDroppedAlarm:
-    Type: AWS::CloudWatch::Alarm
-    Properties:
-      AlarmName: elixir-mcp-turnstile-mail-dropped
-      AlarmDescription: Turnstile refused a sign-in mail at the relay after the page said check your email; read the turnstile_checked lines with allowed false
-      Namespace: ElixirMCP/Turnstile
-      MetricName: MailDropped
-      Statistic: Sum
-      # Five minutes: one person's resends land in one notice; a quiet
-      # period returns it to OK, so the next case is a new one.
-      Period: 300
-      EvaluationPeriods: 1
-      Threshold: 1
-      ComparisonOperator: GreaterThanOrEqualToThreshold
-      TreatMissingData: notBreaching
-      AlarmActions: [!Ref AlarmTopic]
 
   McpDurationFilter:
     Type: AWS::Logs::MetricFilter
