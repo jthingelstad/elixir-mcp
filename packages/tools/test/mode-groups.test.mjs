@@ -22,6 +22,7 @@ import { scratchDb } from "../../ingest/test/helpers.mjs";
 import { refreshDailyRollups } from "../../ingest/src/rollups.mjs";
 import { makeRegistry } from "../src/tools.mjs";
 import { participantModeClause } from "../../record/src/mode-filter.mjs";
+import { trophiesAreStanding, trophyStandingSql } from "../src/controls.mjs";
 
 let scratch;
 let account;
@@ -113,6 +114,35 @@ test("the JS and SQL folds give one answer for every type, tagged and untagged",
       modeGroupOf(r.t, r.g),
       `${r.t} ${r.g ? "tagged" : "untagged"}: SQL ${r.grp}, JS ${modeGroupOf(r.t, r.g)}`,
     );
+});
+
+test("#1242: the SQL for a real trophy standing is the sitting's rule, for every type, tag, game mode and league", async () => {
+  // A sitting counts a change when trophiesAreStanding holds and the
+  // battle is not Ranked below Ultimate Champion (league 7); a Ranked
+  // row with no league is read as rated on both sides.
+  const cases = TYPES.flatMap((t) =>
+    [null, TAG].flatMap((g) =>
+      [null, "Ladder", "Challenge"].flatMap((m) =>
+        [null, 3, 7].map((l) => [t, g, m, l]),
+      ),
+    ),
+  );
+  const { rows } = await scratch.db.query(
+    `select v.t, v.g, v.m, v.l, ${trophyStandingSql("v.t", "v.g", "v.m", "v.l")} as standing
+       from unnest($1::text[], $2::text[], $3::text[], $4::int[]) as v(t, g, m, l)`,
+    [0, 1, 2, 3].map((i) => cases.map((c) => c[i])),
+  );
+  assert.equal(rows.length, cases.length);
+  for (const r of rows) {
+    const want =
+      trophiesAreStanding(r.t, r.g, r.m) &&
+      !(modeGroupOf(r.t, r.g) === "ranked" && r.l !== null && r.l !== 7);
+    assert.equal(
+      r.standing,
+      want,
+      `${r.t} tag ${r.g} mode ${r.m} league ${r.l}: SQL ${r.standing}, JS ${want}`,
+    );
+  }
 });
 
 test("Jamie's ruling: clanmate battles are casual even tagged; a tagged unknown is an event", () => {

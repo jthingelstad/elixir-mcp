@@ -24,7 +24,9 @@ unless you picked another), from
 - **Trophy range**: the lowest and highest trophies you landed on after a
   Trophy Road battle. Where the tool returns no range, a trophy mode shows
   net trophies, and war or events show crowns for and against, because
-  trophies do not move there.
+  trophies do not move there. In Ranked, net trophies are your Ultimate
+  Champion rating's. Below Ultimate Champion a win shows +30 and a loss
+  shows nothing, so there is no net and you see crowns instead.
 - **The floor**: when you stood on an arena floor, losses there cost
   nothing, so net trophies say more about how recently you played than how
   well. The page says where you stood and how many losses it absorbed.
@@ -63,7 +65,8 @@ and it shows the tool's own numbers, each with the battles it is over:
 - **Three-crown rate**, over head-to-head battles (duel rounds and boat
   battles left out, as the tool leaves them out).
 - **Net trophies**, in Trophy Road and Ranked only, where
-  trophies move; over the mode's battles.
+  trophies move; over the mode's battles. In Ranked that is Ultimate
+  Champion's rating; below it there is no net to show.
 - **Close games (one crown)**: head-to-head battles you won, and lost, by
   exactly one crown, as won–lost.
 - **Three-crowned against**: how often your opponent took all three of

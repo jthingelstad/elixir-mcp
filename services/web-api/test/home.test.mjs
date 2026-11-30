@@ -1012,6 +1012,23 @@ test("your week names one mode at a time, keeps a chip for each, and hides a dec
   );
 });
 
+test("#1242: a week of Ranked wins below Ultimate Champion alone shows no net", async () => {
+  // The tool leaves the +30 a win out of net_trophies and tells it
+  // beside it; with no standing moved, the card has no net to show.
+  const read = async (tool, args) =>
+    tool === "battles_performance"
+      ? {
+          window: args.mode
+            ? { net_trophies: 0, unrated_ranked_trophies: 390 }
+            : { modes: { ranked: { battles: 4, wins: 4, losses: 0 } } },
+        }
+      : {};
+  const week = await readWeek(read, scratch.db, OWN, null);
+  assert.equal(week.mode, "ranked");
+  assert.equal(week.net_trophies, null);
+  assert.equal(week.trophies, null);
+});
+
 test("your week reads through the real tools: one mode's own net, one deck's cards, in no more calls than it needs", async () => {
   const id = await person("home-week-real");
   await scratch.db.query(

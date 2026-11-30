@@ -16,6 +16,7 @@
  * by different rules, and war draws opponents from the racing clans.
  */
 import { clockAt, monthDayAt, seasonWeek, zoneShort } from "@elixir-mcp/ui";
+import { standingNet } from "@elixir-mcp/record/form";
 import { logRead } from "../lib/record-journey.js";
 import { tagPath } from "../lib/tag-url.js";
 import { STATS, STATS_PAGES } from "./paths.js";
@@ -469,8 +470,10 @@ export function fourthTile(mode, window, floor) {
           ? fmt(range.lowest)
           : `${fmt(range.lowest)}–${fmt(range.highest)}`,
     };
-  if ((mode === "ladder" || mode === "ranked") && window?.net_trophies != null)
-    return { label: "Net trophies", value: signed(window.net_trophies) };
+  // Ranked below Ultimate Champion moves no standing: no net to show.
+  const net = standingNet(window);
+  if ((mode === "ladder" || mode === "ranked") && net != null)
+    return { label: "Net trophies", value: signed(net) };
   if (window?.crowns_for != null && window?.crowns_against != null)
     return {
       label: "Crowns",
@@ -532,7 +535,7 @@ export function weekRows(weekly, { net = true, running = false } = {}) {
         note: [
           `${fmt(wins)}–${fmt(losses)}`,
           w.win_rate != null ? `${pct(w.win_rate)} won` : null,
-          net && w.net_trophies != null ? signed(w.net_trophies) : null,
+          net && standingNet(w) != null ? signed(standingNet(w)) : null,
         ]
           .filter(Boolean)
           .join(" · "),

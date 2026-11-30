@@ -445,10 +445,26 @@ export const unratedRankedSql = (typeCol, tagCol, leagueCol) =>
   `(${modeGroupSql(typeCol, tagCol)} = 'ranked' and ${leagueCol} is not null and ${leagueCol} <> ${ULTIMATE_CHAMPION})`;
 
 /**
+ * `trophiesAreStanding` in SQL, less Ranked below Ultimate Champion: the
+ * battles whose `trophy_change` moves a real standing (Trophy Road, the
+ * seasonal Trophy Road past 14,000, Ultimate Champion's rating). It is
+ * what `net_trophies` sums on `battles_performance` and
+ * `battles_compare` (Jamie, 2026-11-29, #1242), the rule a sitting's
+ * nets have followed since 2026-11-16. A test pins it to the JS rule.
+ */
+export const trophyStandingSql = (typeCol, tagCol, gameModeCol, leagueCol) =>
+  `((case ${modeGroupSql(typeCol, tagCol)}
+       when 'event' then coalesce(${gameModeCol} = 'Ladder', false)
+       when 'challenge' then false
+       when 'tournament' then false
+       else true end)
+    and not ${unratedRankedSql(typeCol, tagCol, leagueCol)})`;
+
+/**
  * Fires when a served window or week holds Ranked wins below Ultimate
- * Champion (feedback #391): `net_trophies` summed their +30 each beside
- * Trophy Road's real changes, and the same battles read as no net on a
- * Timeline sitting. `records` carry `unrated_ranked_trophies`.
+ * Champion (feedback #391): their +30 each is no standing, so
+ * `net_trophies` leaves it out (#1242) and the same battles read as no
+ * net on a Timeline sitting. `records` carry `unrated_ranked_trophies`.
  */
 export function unratedRankedNote(records) {
   const total = records.reduce(
@@ -456,7 +472,7 @@ export function unratedRankedNote(records) {
     0,
   );
   if (total <= 0) return null;
-  return `net_trophies includes unrated_ranked_trophies (${total.toLocaleString("en-US")} here): below Ultimate Champion, Ranked reports +30 for a win and nothing for a loss, so that part counts wins only. It is league progress, not a trophy net, and a Timeline sitting leaves it out of its nets. The rest of net_trophies still pools every other mode's reported changes; pass mode to read one game.`;
+  return `net_trophies leaves out unrated_ranked_trophies (${total.toLocaleString("en-US")} here): below Ultimate Champion, Ranked reports +30 for a win and nothing for a loss, so that part counts wins only. It is league progress, not a trophy net, and a Timeline sitting leaves it out of its nets too. net_trophies sums only changes to a real standing: Trophy Road, the seasonal Trophy Road past 14,000 and Ultimate Champion's rating; pass mode to read one game.`;
 }
 
 /** Fires when a weekly row holds trophy-mode battles that reported no

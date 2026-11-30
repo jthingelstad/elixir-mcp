@@ -160,13 +160,17 @@ denominator:
   trophy delta: a loss standing on an arena floor reports none (see
   [`trophy_change`](/docs/battles#what-a-battle-record-holds)), so `trophy_battles` can be lower than the
   trophy-mode battles played, and only losses drop out. `net_trophies` sums
-  `trophy_battles`. Divide by `trophy_mode_battles` for a ladder record; a
-  note names the weeks where the two differ.
-- `net_trophies` on `battles_performance` and `battles_compare` sums every
-  trophy change the window's battles reported. Below Ultimate Champion,
-  Ranked reports +30 for a win and nothing for a loss, so that part counts
-  wins only: it is league progress, not a trophy net.
-  `unrated_ranked_trophies` beside it says how much of the sum that is
-  (0 when the window holds none), and a note fires when it is above 0.
-  A [session](/docs/timeline-kinds) leaves it out of its nets.
+  the `trophy_battles` that moved a real standing (next item). Divide by
+  `trophy_mode_battles` for a ladder record; a note names the weeks where
+  the two differ.
+- `net_trophies` on `battles_performance` and `battles_compare` sums only
+  the trophy changes that moved a real standing: Trophy Road, the seasonal
+  Trophy Road past 14,000, and Ultimate Champion's rating in Ranked. Below
+  Ultimate Champion, Ranked reports +30 for a win and nothing for a loss:
+  that is league progress, not a trophy net, so it is left out and told in
+  `unrated_ranked_trophies` beside it (0 when the window holds none), with
+  a note when it is above 0. A challenge's win counter (+1 a win) and any
+  other event's number are left out too. A
+  [session](/docs/timeline-kinds) counts its nets the same way, so the two
+  agree.
 

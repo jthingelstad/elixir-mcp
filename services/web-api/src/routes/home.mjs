@@ -19,7 +19,7 @@ import {
   readHomeFeed,
 } from "@elixir-mcp/tools/activity/home-feed";
 import { readOrFallback } from "@elixir-mcp/tools/activity/story-reads";
-import { gameWeekStartMs } from "@elixir-mcp/record/form";
+import { gameWeekStartMs, standingNet } from "@elixir-mcp/record/form";
 import { lastGameWeek } from "@elixir-mcp/record/game-week";
 
 import { json } from "../http.mjs";
@@ -180,7 +180,9 @@ export async function readWeek(read, db, tag, wanted, now = Date.now()) {
           ...window,
           mode,
         });
-    out.net_trophies = one?.window?.net_trophies ?? null;
+    // Null when the week's only trophy numbers were Ranked wins below
+    // Ultimate Champion: no standing moved, so the card shows no net.
+    out.net_trophies = standingNet(one?.window);
   }
   if (mode === "ladder") out.trophies = await latestTrophies(db, tag);
   if (battles >= DECK_FROM) {

@@ -426,6 +426,15 @@ test("the fourth tile is the trophy range, else net trophies in a trophy mode, e
     label: "Net trophies",
     value: "−10",
   });
+  // Ranked wins below Ultimate Champion move no standing (#1242): the
+  // tool's net is 0 with the +30s beside it, and the tile shows crowns.
+  expect(
+    fourthTile(
+      "ranked",
+      { ...w, net_trophies: 0, unrated_ranked_trophies: 390 },
+      null,
+    ),
+  ).toEqual({ label: "Crowns", value: "25–37" });
   // War moves no trophies: its net is not a number to show.
   expect(fourthTile("war", w, null)).toEqual({
     label: "Crowns",
@@ -494,6 +503,12 @@ test("week rows run newest first, each a record, a share and its facts", () => {
   expect(rows.at(-1).winShare).toBe(40);
   // Where trophies do not move, the note leaves net trophies out.
   expect(weekRows(WEEKLY, { net: false }).at(-1).note).toBe("4–6 · 40% won");
+  // A week of Ranked wins below Ultimate Champion alone has no net.
+  expect(
+    weekRows([
+      { ...WEEKLY[0], net_trophies: 0, unrated_ranked_trophies: 120 },
+    ])[0].note,
+  ).toBe("4–6 · 40% won");
   // A week on a closed season is never "so far".
   expect(weekRows(WEEKLY)[0].label).toBe("Week of Sep 28 (part of a week)");
   expect(weekRows(undefined)).toEqual([]);

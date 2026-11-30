@@ -95,6 +95,20 @@ export function formArgs(windows, mode, base = {}) {
 const count = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const rate = (v) => (v == null || !Number.isFinite(Number(v)) ? null : v);
 
+/**
+ * A window's net trophies as a page shows them: battles_performance's
+ * `net_trophies`, or null when the window's only trophy numbers were
+ * Ranked wins below Ultimate Champion (`unrated_ranked_trophies` above
+ * 0 and no net). Those move no standing, so the tool leaves them out of
+ * the net (Jamie, 2026-11-29, #1242) and there is none to show: a 0
+ * there would read as breaking even. The same holds for a weekly row.
+ */
+export function standingNet(w) {
+  const net = w?.net_trophies;
+  if (net == null) return null;
+  return net === 0 && count(w.unrated_ranked_trophies) > 0 ? null : net;
+}
+
 /** One side's numbers, each beside the count it is over. */
 function side(w) {
   if (!w) return null;
@@ -113,7 +127,7 @@ function side(w) {
     longest_win_streak:
       w.longest_win_streak == null ? null : count(w.longest_win_streak),
     streak_battles: w.streak_battles == null ? null : count(w.streak_battles),
-    net_trophies: w.net_trophies ?? null,
+    net_trophies: standingNet(w),
   };
 }
 
