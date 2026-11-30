@@ -332,9 +332,14 @@ Resources:
       # floor. Jamie, that evening: "lets plan to leave the database on
       # small for a few days while we settle the pivot in Elixir... we'll
       # consider it an optimization when we are on the other side to
-      # bring it back down to the size we want long term". Returning to
-      # db.t4g.micro is that later optimization, not scheduled.
-      DBInstanceClass: db.t4g.small
+      # bring it back down to the size we want long term".
+      # db.t4g.micro again from 2026-11-30 (Jamie: "Approved: move
+      # elixir-mcp-enc back to db.t4g.micro through the elixir-mcp stack
+      # deploy"). Seventeen days on the small cost $0.38 a day over the
+      # reserved micro, and its last 14 days read CPU 5% on average
+      # (10.6% at most), both EBS balances at 99%, 12 connections at
+      # most. docs/notes/2026-11-30-db-back-to-micro.md.
+      DBInstanceClass: db.t4g.micro
       AllocatedStorage: "20"
       MaxAllocatedStorage: 100
       StorageType: gp3
