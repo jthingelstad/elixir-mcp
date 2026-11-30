@@ -248,11 +248,12 @@ resolved at run time (`acceptance/README.md`, Subjects).
 - One stack, `infra/template.yaml`; every parameter is classed in
   `infra/scripts/parameters.mjs`. An unclassed one resets to its default.
 - Alarms publish to SNS `elixir-mcp-alarms` for the sysadmin
-  `projects-ops-alerts` queue; no email. Three: ledger dead jobs and
-  scheduler missing since 2026-11-03, Turnstile's dropped sign-in mail
-  since 2026-11-28; database free storage and the
-  dead-letter queues are otto-ops' hourly `check-cloud-metrics` Dagu
-  job's. The custom metrics the removed alarms read stay for Grafana. The stack owns no
+  `projects-ops-alerts` queue; no email. Two, ledger dead jobs and
+  scheduler missing, since 2026-11-03, and add none (Jamie,
+  2026-11-30): database free storage, the dead-letter queues and
+  Turnstile's dropped sign-in mail are otto-ops' `check-cloud-metrics`
+  Dagu job's, and a new watch is a line in its config. The custom
+  metrics the removed alarms read stay for Grafana. The stack owns no
   dashboard: Elixir's are in Grafana on Otto (`otto-ops`), and add none.
 - The distribution carries projects-sysadmin's shared `edge` AWS WAF web
   ACL (`!ImportValue edge-waf-WebAclArn`, count mode); the stack owns none.

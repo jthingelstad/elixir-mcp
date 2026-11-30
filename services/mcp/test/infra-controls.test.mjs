@@ -881,26 +881,25 @@ function alarms(template) {
   return found;
 }
 
-test("the stack keeps three alarms, and each pages the ops queue (2026-11-03, 2026-11-28)", async () => {
+test("the stack keeps two alarms, and each pages the ops queue (2026-11-03, 2026-11-30)", async () => {
   const template = await readFile(templateUrl, "utf8");
   const all = alarms(template);
   // The account keeps alarms only where someone acts on them (Jamie,
   // 2026-11-03): the first two are Elixir's since then. Database free
   // storage moved to otto-ops' hourly check-cloud-metrics the same day.
-  // Turnstile's dropped sign-in mail joined on 2026-11-28 ("plus a fail
-  // alarm", Jamie).
+  // Turnstile's dropped sign-in mail was a third from 2026-11-28 to
+  // 11-30, when Jamie cut four alarms from the account ("we can do the
+  // same with Dagu when it is really needed"): its metric filter stays
+  // and otto-ops' check-cloud-metrics counts it. A new watch is a line
+  // in that job's config, not an alarm here.
   assert.deepEqual(
     [...all.keys()],
-    [
-      "LedgerDeadJobsAlarm",
-      "SchedulerMissingAlarm",
-      "TurnstileMailDroppedAlarm",
-    ],
+    ["LedgerDeadJobsAlarm", "SchedulerMissingAlarm"],
   );
+  assert.match(template, /^  TurnstileMailDroppedFilter:$/m);
   const names = {
     LedgerDeadJobsAlarm: "elixir-mcp-ledger-dead-jobs",
     SchedulerMissingAlarm: "elixir-mcp-scheduler-missing",
-    TurnstileMailDroppedAlarm: "elixir-mcp-turnstile-mail-dropped",
   };
   for (const [id, block] of all) {
     assert.match(block, new RegExp(`^      AlarmName: ${names[id]}$`, "m"), id);
@@ -925,12 +924,12 @@ test("the stack keeps three alarms, and each pages the ops queue (2026-11-03, 20
   }
 });
 
-test("a sign-in mail Turnstile drops at the relay pages once a five-minute period (2026-11-28)", async () => {
+test("a sign-in mail Turnstile drops at the relay is counted, with no alarm of its own (2026-11-28, 2026-11-30)", async () => {
   const template = await readFile(templateUrl, "utf8");
   const filter = resource(
     template,
     "TurnstileMailDroppedFilter",
-    "TurnstileMailDroppedAlarm",
+    "McpDurationFilter",
   );
   assert.match(filter, /LogGroupName: !Ref EmailRelayLogGroup/);
   // The pattern itself is held to the relay's real lines in
@@ -939,19 +938,12 @@ test("a sign-in mail Turnstile drops at the relay pages once a five-minute perio
   assert.match(filter, /MetricNamespace: ElixirMCP\/Turnstile\n/);
   assert.match(filter, /MetricName: MailDropped\n/);
   assert.doesNotMatch(filter, /^ *DefaultValue:/m);
-  const alarm = alarms(template).get("TurnstileMailDroppedAlarm");
-  assert.match(alarm, /^      Namespace: ElixirMCP\/Turnstile$/m);
-  assert.match(alarm, /^      MetricName: MailDropped$/m);
-  assert.match(alarm, /^      Statistic: Sum$/m);
-  assert.match(alarm, /^      Period: 300$/m);
-  assert.match(alarm, /^      Threshold: 1$/m);
-  assert.match(
-    alarm,
-    /^      ComparisonOperator: GreaterThanOrEqualToThreshold$/m,
-  );
-  // No drop is no data, and no data is fine.
-  assert.match(alarm, /^      TreatMissingData: notBreaching$/m);
-  // The alarm never changes the mode: enforce is its own decision.
+  // The metric is counted each day by otto-ops' check-cloud-metrics
+  // (log_metrics in its config/cloud-metrics.yaml). Its CloudWatch alarm
+  // was removed on 2026-11-30 and none comes back.
+  assert.equal(alarms(template).has("TurnstileMailDroppedAlarm"), false);
+  assert.doesNotMatch(template, /elixir-mcp-turnstile-mail-dropped/);
+  // Counting never changes the mode: enforce is its own decision.
   assert.match(
     resource(template, "TurnstileMode", "SecretEpoch"),
     /^    Default: observe$/m,

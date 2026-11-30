@@ -221,9 +221,10 @@ which stubs `attested` and `account` items. Attested facts are counted,
 never quoted into a note or the repo: a capture holds them whole, and a
 leaders-only fact read here is still leaders-only.
 
-**Alarms.** Three (the account keeps alarms only where someone acts on
-them): `elixir-mcp-ledger-dead-jobs` and `elixir-mcp-scheduler-missing`
-since 2026-11-03, `elixir-mcp-turnstile-mail-dropped` since 2026-11-28
+**Alarms.** Two (the account keeps alarms only where someone acts on
+them, and takes no new ones): `elixir-mcp-ledger-dead-jobs` and
+`elixir-mcp-scheduler-missing` since 2026-11-03. Turnstile's dropped
+sign-in mail is a daily count in the morning digest
 (docs/OPERATIONS.md, "Sign-in Turnstile"). Database free storage (under
 2 GiB, or a week's trend reaching it within 7 days) and the three
 dead-letter queues are otto-ops' hourly `check-cloud-metrics` Dagu job,
