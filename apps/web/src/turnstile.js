@@ -240,6 +240,8 @@ export function makeTurnstile({
           final = "";
           lastError = "";
           interactive = false;
+          // The wait ends with the token.
+          disarm();
           changed();
         },
         "expired-callback": () => {
@@ -247,12 +249,18 @@ export function makeTurnstile({
           arm();
           changed();
         },
+        // A checkbox that shows after the wait ran out means the check can
+        // go on: the words follow the widget, and the wait runs again for
+        // whatever comes after the checkbox.
         "before-interactive-callback": () => {
           interactive = true;
+          final = "";
+          arm();
           changed();
         },
         "after-interactive-callback": () => {
           interactive = false;
+          if (!token && !final) arm();
           changed();
         },
         "unsupported-callback": () => stop("unsupported"),
@@ -262,6 +270,10 @@ export function makeTurnstile({
           lastError = `error:${c}`;
           interactive = false;
           if (FINAL_ERRORS.has(c)) final = lastError;
+          // A retry after a token had come gets a wait of its own, so one
+          // that stalls is said. A wait that is running is left alone:
+          // errors that keep coming must not push its end away.
+          else if (!final && timer === null) arm();
           changed();
           // Falsy: Cloudflare goes on with its own handling, retry included.
           return false;

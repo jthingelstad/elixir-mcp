@@ -788,6 +788,47 @@ test("email step: a retryable error keeps the button held; a checkbox is asked f
   assert.equal(box.button.disabled, false);
 });
 
+test("email step: the wait ends with its token, errors cannot push its end away, and a late checkbox is asked for", async () => {
+  const drawn = await emailStepScript("observe");
+
+  const stalled = runEmailStep(drawn);
+  stalled.load();
+  stalled.options().callback("first");
+  stalled.wait(2 * TURNSTILE_GIVE_UP_MS);
+  assert.equal(stalled.button.disabled, false);
+  stalled.options()["error-callback"]("600010");
+  assert.equal(stalled.button.disabled, true);
+  assert.equal(stalled.note.textContent, TURNSTILE_CHECKING);
+  stalled.wait(TURNSTILE_GIVE_UP_MS);
+  assert.equal(
+    stalled.note.textContent,
+    TURNSTILE_STUCK + TURNSTILE_STILL,
+    "a retry that stalls after a token is said, not Checking for ever",
+  );
+  assert.equal(stalled.button.disabled, false);
+
+  const failing = runEmailStep(drawn);
+  failing.load();
+  for (let waited = 0; waited < TURNSTILE_GIVE_UP_MS + 2000; waited += 2000) {
+    failing.options()["error-callback"]("600010");
+    failing.wait(2000);
+  }
+  assert.equal(failing.note.textContent, TURNSTILE_STUCK + TURNSTILE_STILL);
+
+  const late = runEmailStep(drawn);
+  late.load();
+  late.wait(TURNSTILE_GIVE_UP_MS);
+  assert.equal(late.note.textContent, TURNSTILE_STUCK + TURNSTILE_STILL);
+  late.options()["before-interactive-callback"]();
+  assert.equal(late.note.textContent, TURNSTILE_ASKING);
+  assert.equal(late.button.disabled, true);
+  late.wait(10 * TURNSTILE_GIVE_UP_MS);
+  assert.equal(late.note.textContent, TURNSTILE_ASKING);
+  late.options()["after-interactive-callback"]();
+  late.wait(TURNSTILE_GIVE_UP_MS);
+  assert.equal(late.note.textContent, TURNSTILE_STUCK + TURNSTILE_STILL);
+});
+
 test("email step, observe: a check that can't run is said before any press, and the button comes free with the reason", async () => {
   const drawn = await emailStepScript();
   assert.equal(drawn.hold, false, "observe is the default");
