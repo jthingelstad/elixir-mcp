@@ -4,38 +4,60 @@
  * half and the modes are in packages/auth/src/turnstile.mjs; the email
  * relay verifies the token before the mail leaves.
  *
- * Cloudflare's script loads only when someone starts on the email field
- * (`warm`), renders explicitly and stays invisible unless Cloudflare wants
- * a click. A send waits a few seconds for a token, longer while a
- * challenge is on screen, and goes without one if Cloudflare cannot be
- * reached: the server decides what a missing token means.
+ * Since 2026-12-02 the form does what Cloudflare's own guide for a
+ * sign-in form does, as Road Sign Math's does (until then the widget was
+ * hidden unless Cloudflare wanted a click, the button always worked and a
+ * press waited five seconds for a token, then sent without one; on Road
+ * Sign Math, the same design, no real sign-in posted a token in five days
+ * of enforce):
  *
- * While a send waits, the form is told what for (`onWait`): "challenge" while
- * Cloudflare's box is on screen for a click, "check" otherwise, null when the
- * wait is over. A person looking at the form is never left with a bare
- * "Sending…": a 2026-11-09 walk sat on it for two minutes beside a visible
- * "Verify you are human" box nobody was told to tick.
+ * - **The widget is always shown** (`appearance: "always"`, Cloudflare's
+ *   default and "the best option for most implementations"), managed, as
+ *   wide as the form (`size: "flexible"`), drawn as the form is drawn, so a
+ *   person sees it working, asking or failing instead of nothing.
+ * - **The button follows the widget, not a clock.** It is held (disabled,
+ *   with `CHECKING` under the widget, or `ASKING` while a checkbox shows)
+ *   until the widget gives a token; then it is free and a press sends at
+ *   once. A token that expires holds it again until the widget's own
+ *   refresh. No timer ever sends the form without a token.
+ * - **A check that can't run is said on the page, before any press**:
+ *   `BLOCKED` when Cloudflare's script didn't load (`script-blocked`: a
+ *   content blocker or the network), came without its API (`script-empty`)
+ *   or never arrived (`loading-timeout`); `UNSUPPORTED` when Cloudflare says
+ *   the browser can't run it (`unsupported`); `STUCK` for a code Cloudflare
+ *   never retries (`FINAL_ERRORS`), a widget that would not draw
+ *   (`no-widget`) and a widget that gave nothing in `GIVE_UP_MS`
+ *   (`solving-timeout`, or the last `error:<code>`; never while a checkbox
+ *   is showing, which is the person's to answer). What the button does then
+ *   is the mode's, which the page learns from `/api/me` (`features.turnstile`,
+ *   the server's TURNSTILE_MODE): in `observe`, where nobody is refused, it
+ *   comes free, the sentence ends with `STILL` and the send says why it has
+ *   no token; in `enforce` (and while the mode is unknown) it stays held and
+ *   the sentence is an error, since that send would be refused or its mail
+ *   dropped. A token that comes later frees it either way. In `off` no
+ *   widget is drawn.
  *
- * "Send another email" to the same address reuses the token it already
- * sent, inside the five minutes and three sends the relay allows; any
- * other send asks the widget for a fresh one.
+ * Cloudflare's first error is not the end: the widget retries on its own
+ * (`retry: "auto"`, every TURNSTILE_RETRY_INTERVAL_MS, not its 8 s
+ * default), and Cloudflare documents most codes as retryable (Release
+ * Notes lost a real sign-in to 600010 by taking the first one as final).
+ * So an error is only remembered and the button stays held; the
+ * error-callback returns false, as Cloudflare's retry example does, to
+ * leave the retry to Turnstile.
  *
- * A send without a token says why (2026-11-28, `fieldsFor`), for the
- * door's log only: `script-blocked` (the script did not load: a content
- * blocker or the network), `script-empty` (it loaded without the API),
- * `error:<code>` (Cloudflare's error-callback, the last one seen),
- * `loading-timeout` / `solving-timeout` (the wait ran out before the script
- * loaded / before it answered), `interactive-timeout` (two minutes on a
- * shown challenge), `no-widget` when none of those applies. Every send
- * says how long it waited. Neither is the address or the token.
+ * One press, one request: a sent token is spent, so a send resets the
+ * widget and the button is held until the new token (a request that
+ * failed stays on the form). "Send another email" on the code step reuses
+ * the token it already sent, inside the five minutes and three sends the
+ * relay allows (`reuse`); past that it is back to the form, whose widget
+ * gives a new one.
  *
- * Cloudflare's error-callback is not the end (2026-11-28): Turnstile
- * retries by itself (retry "auto", every two seconds rather than its
- * default eight, so a retry fits the five-second wait), so a retryable error leaves the wait
- * running in the window it already had, and only an error Cloudflare's
- * docs mark as never retried ends it at once. The callback returns
- * nothing, so Cloudflare keeps its default handling and the retry the
- * docs' own example leaves to it.
+ * Every send says, for the door's log only (never the address or the
+ * token): why it has no token (`turnstile_reason`, the words above) and
+ * `turnstile_wait_ms`. Its meaning changed on 2026-12-02: it was how long
+ * a press waited for a token; it is now how long the widget held the
+ * button, from the form (or the widget's reset after a send) being drawn
+ * until the button first came free. A reused token waited nothing (0).
  */
 
 import { useEffect, useState } from "react";
@@ -49,20 +71,37 @@ export const TURNSTILE_SCRIPT_URL = `https://challenges.cloudflare.com/turnstile
 /** Under the relay's five minutes, so a reused token is never stale. */
 const REUSE_MS = 270_000;
 const MAX_USES = 3;
-const WAIT_MS = 5_000;
-/** Cloudflare's retry after a widget error (`retry-interval`): inside the
- *  five-second wait, where its 8000 ms default is not. The server holds
- *  the same (TURNSTILE_RETRY_INTERVAL_MS in packages/auth). */
+/** Cloudflare's retry after a widget error (`retry-interval`; its default
+ *  is 8000 ms). The server holds the same (TURNSTILE_RETRY_INTERVAL_MS in
+ *  packages/auth). */
 export const TURNSTILE_RETRY_INTERVAL_MS = 2_000;
-const INTERACTIVE_WAIT_MS = 120_000;
+/** How long a widget with no token, no final error and no checkbox
+ *  showing holds the button before the page says it didn't finish.
+ *  Cloudflare: checks "typically take only a few seconds". */
+export const GIVE_UP_MS = 15_000;
 /** The server's words for a send refused for want of a token; the server
  *  holds the same (TURNSTILE_REFUSED_MESSAGE in packages/auth). */
 export const TURNSTILE_REFUSED =
   "We couldn’t confirm you’re not a bot. Reload the page and try again.";
 
+/** Under the widget while it works, and while it asks. */
+export const CHECKING = "Checking your browser…";
+export const ASKING = "Check the box above to continue.";
+/** Cloudflare's script didn't load, came empty or never arrived. */
+export const BLOCKED =
+  "Your browser didn’t load the check that confirms you’re not a bot. If you use a content or ad blocker, turn it off for this site and reload the page, or try another browser.";
+/** Cloudflare's unsupported-callback. */
+export const UNSUPPORTED =
+  "This browser can’t run the check that confirms you’re not a bot. Try another browser.";
+/** A code Cloudflare never retries, or nothing in GIVE_UP_MS. */
+export const STUCK =
+  "The check that confirms you’re not a bot didn’t finish. Reload the page to try again, or try another browser.";
+/** Added in observe, where the button comes free anyway. */
+export const STILL = " You can still sign in.";
+
 /** Error codes Cloudflare's client-side error table marks "Retry: No"
  *  (sitekey, domain and clock problems): no token follows them. */
-const FINAL_ERRORS = new Set([
+export const FINAL_ERRORS = new Set([
   "110100",
   "110110",
   "110200",
@@ -70,6 +109,12 @@ const FINAL_ERRORS = new Set([
   "400020",
   "400021",
   "400070",
+]);
+/** The reasons that mean Cloudflare's script is not on the page. */
+const NOT_LOADED = new Set([
+  "script-blocked",
+  "script-empty",
+  "loading-timeout",
 ]);
 /** The error code, kept to a small charset for the log. */
 const errorCode = (code) =>
@@ -84,7 +129,6 @@ const errorCode = (code) =>
 // without the API).
 let loading = null;
 function loadScript(win, doc) {
-  if (win.turnstile) return Promise.resolve({ api: win.turnstile });
   if (!loading)
     loading = new Promise((resolve) => {
       win[ONLOAD] = () =>
@@ -102,205 +146,134 @@ function loadScript(win, doc) {
   return loading;
 }
 
+const addressKey = (email) =>
+  String(email ?? "")
+    .trim()
+    .toLowerCase();
+
 /**
- * The widget for one form. `slot()` answers the element to render into;
- * the form may swap cards, so a widget whose element left the page is
- * rendered again into the current one.
+ * The widget for one form, framework-free. `attach(el)` draws it into the
+ * form's slot as the form is drawn (and `attach(null)` takes it away);
+ * `view()` is what the form shows; `fields()` is what a press sends, or
+ * null while the button is held; `sent()` follows every send. `hold()`
+ * answers whether a send with no token would be refused (enforce, or the
+ * mode not known), and `follow(hold)` replaces it when the mode moves;
+ * `onChange` is told whenever the view may have moved.
  */
 export function makeTurnstile({
-  slot,
-  onWait = () => {},
+  hold: holdAtFirst = () => true,
+  onChange = () => {},
   win = globalThis.window,
   doc = globalThis.document,
   now = Date.now,
 }) {
+  let hold = holdAtFirst;
   let api = null;
-  let failed = false;
-  // Why no token can come (the script, a render, a final error), and the
-  // latest error Cloudflare reported, retryable or not.
-  let failure = "";
-  let lastError = "";
+  let el = null;
   let widget = null;
-  let container = null;
+  // token: the widget's, unspent. final: why no token can come, said on
+  // the page. lastError: Cloudflare's newest error, while its own retry
+  // may still bring a token; the reason only if nothing comes in time.
   let token = "";
   let tokenAt = 0;
+  let final = "";
+  let lastError = "";
   let interactive = false;
-  let spent = null; // { token, email, uses, at }
-  const waiters = new Set();
-  const settle = () => {
-    for (const waiter of [...waiters]) waiter();
+  let loaded = false;
+  // drawn: when the form (or the widget's reset) was drawn. freed: how
+  // long after that the button first came free, -1 until it does.
+  let drawn = 0;
+  let freed = -1;
+  let timer = null;
+  let spent = null; // { token, reason, email, uses, at }
+
+  const free = () => !!token || (!!final && !hold());
+  const changed = () => {
+    if (el && free() && freed < 0) freed = Math.max(0, now() - drawn);
+    onChange();
   };
-  let said = null;
-  const report = () => {
-    const now = waiters.size === 0 ? null : interactive ? "challenge" : "check";
-    if (now === said) return;
-    said = now;
-    onWait(now);
+  const stop = (reason) => {
+    token = "";
+    final = reason;
+    changed();
+  };
+  const disarm = () => {
+    if (timer !== null) globalThis.clearTimeout(timer);
+    timer = null;
+  };
+  // Nothing in GIVE_UP_MS: said, unless a checkbox is showing (then it is
+  // asked again later: the box is the person's to answer).
+  const giveUp = () => {
+    timer = null;
+    if (token || final || !el) return;
+    if (interactive) return arm();
+    stop(lastError || (loaded ? "solving-timeout" : "loading-timeout"));
+  };
+  const arm = () => {
+    disarm();
+    timer = globalThis.setTimeout(giveUp, GIVE_UP_MS);
+  };
+  const begin = () => {
+    token = "";
+    interactive = false;
+    freed = -1;
+    drawn = now();
+    arm();
   };
 
-  function render() {
-    const el = slot();
-    if (!api || !el?.isConnected) return;
-    if (widget !== null && container?.isConnected) return;
-    if (widget !== null) {
-      try {
-        api.remove(widget);
-      } catch {
-        // Gone with its element.
-      }
-      widget = null;
-      token = "";
-    }
-    container = el;
+  function draw(into) {
+    if (typeof api?.render !== "function") return stop("script-empty");
     try {
-      widget = api.render(el, {
+      widget = api.render(into, {
         sitekey: TURNSTILE_SITE_KEY,
         action: "signin",
-        appearance: "interaction-only",
+        appearance: "always",
+        size: "flexible",
         "refresh-expired": "auto",
         retry: "auto",
         "retry-interval": TURNSTILE_RETRY_INTERVAL_MS,
+        // The form posts JSON; the token is ours to send, not a field's.
+        "response-field": false,
         callback: (t) => {
           token = t;
           tokenAt = now();
-          failed = false;
-          failure = "";
+          final = "";
           lastError = "";
           interactive = false;
-          settle();
+          changed();
         },
         "expired-callback": () => {
           token = "";
+          arm();
+          changed();
         },
         "before-interactive-callback": () => {
           interactive = true;
-          settle();
-          report();
+          changed();
         },
         "after-interactive-callback": () => {
-          // Answered and being checked: still worth the wait it was given.
           interactive = false;
-          report();
+          changed();
         },
+        "unsupported-callback": () => stop("unsupported"),
         "error-callback": (code) => {
+          token = "";
           const c = errorCode(code);
           lastError = `error:${c}`;
-          // A retryable error is Cloudflare's to retry: the wait keeps
-          // the window it had (no settle, which would start a new one).
-          if (FINAL_ERRORS.has(c)) {
-            failed = true;
-            failure = lastError;
-            settle();
-          }
-          // Nothing returned: Cloudflare's own handling, retry included.
+          interactive = false;
+          if (FINAL_ERRORS.has(c)) final = lastError;
+          changed();
+          // Falsy: Cloudflare goes on with its own handling, retry included.
+          return false;
         },
       });
     } catch {
-      failed = true;
-      failure = "no-widget";
-      settle();
+      stop("no-widget");
     }
   }
 
-  function warm() {
-    if (!win || !doc) return;
-    if (api) return render();
-    loadScript(win, doc).then((loaded) => {
-      if (!loaded.api) {
-        failed = true;
-        failure = loaded.why;
-        return settle();
-      }
-      api = loaded.api;
-      render();
-    });
-  }
-
-  // Until a token arrives, Turnstile gives up, or the wait runs out; a
-  // challenge on screen extends the wait so a person can answer it.
-  // Answers whether the wait ran out.
-  function wait() {
-    return new Promise((resolve) => {
-      let timer;
-      const done = (timedOut = false) => {
-        clearTimeout(timer);
-        waiters.delete(check);
-        report();
-        resolve(timedOut);
-      };
-      const check = () => {
-        if (token || failed) return done();
-        clearTimeout(timer);
-        timer = setTimeout(
-          () => done(true),
-          interactive ? INTERACTIVE_WAIT_MS : WAIT_MS,
-        );
-      };
-      waiters.add(check);
-      report();
-      check();
-    });
-  }
-
-  /**
-   * The Turnstile fields for a sign-in email to `email`: `token` ("" when
-   * there is none to be had), `waitedMs` and, with no token, `reason`.
-   */
-  async function fieldsFor(email) {
-    const key = String(email ?? "")
-      .trim()
-      .toLowerCase();
-    if (
-      spent &&
-      spent.email === key &&
-      spent.uses < MAX_USES &&
-      now() - spent.at < REUSE_MS
-    ) {
-      spent.uses += 1;
-      return { token: spent.token, waitedMs: 0 };
-    }
-    if (!win || !doc) return { token: "", waitedMs: 0, reason: "no-widget" };
-    const started = now();
-    warm();
-    if (token && token === spent?.token) {
-      // Sent once already, for another address or too long ago.
-      token = "";
-      try {
-        if (widget !== null) api.reset(widget);
-      } catch {
-        // A fresh render below.
-      }
-    }
-    const timedOut = token ? false : await wait();
-    const waitedMs = Math.max(0, Math.round(now() - started));
-    if (!token) {
-      // An error Cloudflare reported says more than the wait after it.
-      const reason =
-        failure ||
-        lastError ||
-        (timedOut
-          ? interactive
-            ? "interactive-timeout"
-            : widget !== null
-              ? "solving-timeout"
-              : api
-                ? "no-widget"
-                : "loading-timeout"
-          : "no-widget");
-      return { token: "", waitedMs, reason };
-    }
-    spent = { token, email: key, uses: 1, at: tokenAt };
-    return { token, waitedMs };
-  }
-
-  /** The token alone (fieldsFor's), "" when there is none. */
-  async function tokenFor(email) {
-    return (await fieldsFor(email)).token;
-  }
-
-  function dispose() {
-    waiters.clear();
-    said = null;
+  function detach() {
+    disarm();
     if (widget !== null && api) {
       try {
         api.remove(widget);
@@ -309,28 +282,158 @@ export function makeTurnstile({
       }
     }
     widget = null;
+    el = null;
     token = "";
   }
 
-  return { warm, tokenFor, fieldsFor, dispose };
+  /** Draw the widget into `node`, the form's slot; null takes it away. */
+  function attach(node) {
+    if (node === el) return;
+    detach();
+    if (!node) return;
+    el = node;
+    final = "";
+    lastError = "";
+    begin();
+    if (!win || !doc) return stop("no-widget");
+    if (win.turnstile) {
+      loaded = true;
+      api = win.turnstile;
+      draw(node);
+      return changed();
+    }
+    changed();
+    loadScript(win, doc).then((got) => {
+      if (el !== node) return;
+      if (!got.api) return stop(got.why);
+      loaded = true;
+      api = got.api;
+      draw(node);
+    });
+  }
+
+  /** What the form shows: whether the button is free, the words under
+   *  the widget (`{ kind: "wait" | "stop", text }` or null), and whether
+   *  the slot keeps the widget's height. */
+  function view() {
+    const why =
+      final === "unsupported"
+        ? UNSUPPORTED
+        : NOT_LOADED.has(final)
+          ? BLOCKED
+          : STUCK;
+    return {
+      free: free(),
+      note: token
+        ? null
+        : !final
+          ? { kind: "wait", text: interactive ? ASKING : CHECKING }
+          : hold()
+            ? { kind: "stop", text: why }
+            : { kind: "wait", text: why + STILL },
+      slotOn: !NOT_LOADED.has(final),
+    };
+  }
+
+  /** What a press sends: the token, or (only where that is not refused)
+   *  why there is none; null while the button is held. */
+  function fields() {
+    if (!free()) return null;
+    const waitedMs = Math.max(0, freed);
+    return token ? { token, waitedMs } : { token: "", waitedMs, reason: final };
+  }
+
+  /** After a send to `email` with `sentFields`: the token is spent, so
+   *  the widget is asked for a new one and the button held until it comes. */
+  function sent(email, sentFields) {
+    if (!sentFields) return;
+    spent = {
+      token: sentFields.token,
+      reason: sentFields.reason ?? "",
+      email: addressKey(email),
+      uses: 1,
+      at: sentFields.token ? tokenAt : now(),
+    };
+    if (!sentFields.token || !el || widget === null) return;
+    begin();
+    try {
+      api.reset(widget);
+    } catch {
+      // The widget is gone: say so rather than hold for nothing.
+      return stop("no-widget");
+    }
+    changed();
+  }
+
+  /** "Send another email" to the same address: the last send's fields
+   *  again, inside the relay's five minutes and three sends; null when
+   *  a new token is needed (the form, with its widget). */
+  function reuse(email) {
+    if (
+      !spent ||
+      spent.email !== addressKey(email) ||
+      spent.uses >= MAX_USES ||
+      now() - spent.at >= REUSE_MS ||
+      (!spent.token && hold())
+    )
+      return null;
+    spent.uses += 1;
+    return spent.token
+      ? { token: spent.token, waitedMs: 0 }
+      : { token: "", waitedMs: 0, reason: spent.reason };
+  }
+
+  /** The mode moved (it can arrive after the form is drawn). */
+  function follow(next) {
+    hold = next;
+    changed();
+  }
+
+  return { attach, view, fields, sent, reuse, follow, dispose: detach };
 }
 
-/** The form's half: `slot` is the ref for the element the widget renders
- *  into, `warm` goes on the email field's first focus or input, and
- *  `waiting` says what a send is waiting for ("challenge", "check" or null). */
-export function useTurnstile() {
-  const [waiting, setWaiting] = useState(null);
-  const [turnstile] = useState(() => {
-    let el = null;
+/**
+ * The form's half. `mode` is the server's (`/api/me` features.turnstile):
+ * "observe", "enforce", "off", or undefined while unknown (held as
+ * enforce). `slot` is the ref for the element the widget draws into;
+ * `free`, `note` and `slotOn` are what the form shows; `fields`, `sent`
+ * and `reuse` as makeTurnstile's. In `off` there is no widget, the button
+ * is free and a send carries no Turnstile fields.
+ */
+export function useTurnstile(mode) {
+  const off = mode === "off";
+  const [, setTick] = useState(0);
+  const [ts] = useState(() =>
+    makeTurnstile({
+      hold: () => mode !== "observe",
+      onChange: () => setTick((n) => n + 1),
+    }),
+  );
+  // The mode can arrive or move after the form is drawn: the button
+  // follows it.
+  useEffect(() => {
+    ts.follow(() => mode !== "observe");
+  }, [ts, mode]);
+  useEffect(() => () => ts.dispose(), [ts]);
+  if (off)
     return {
-      ...makeTurnstile({ slot: () => el, onWait: setWaiting }),
-      slot: (node) => {
-        if (node) el = node;
-      },
+      off,
+      slot: () => {},
+      free: true,
+      note: null,
+      slotOn: false,
+      fields: () => null,
+      sent: () => {},
+      reuse: () => null,
     };
-  });
-  useEffect(() => () => turnstile.dispose(), [turnstile]);
-  return { ...turnstile, waiting };
+  return {
+    off,
+    slot: ts.attach,
+    ...ts.view(),
+    fields: ts.fields,
+    sent: ts.sent,
+    reuse: ts.reuse,
+  };
 }
 
 /** For tests: forget the page's script. */

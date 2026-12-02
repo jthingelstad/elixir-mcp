@@ -316,11 +316,11 @@ for (const width of [390, 1280]) {
   });
 }
 
-// 2026-11-09, a production walk: Cloudflare's box went interactive and the
-// form read "Sending…" for two minutes with nothing else to say. A box on
-// screen is named, beside it, and the email goes once it is answered.
+// 2026-12-02: the widget is always shown and the button follows it. While
+// Cloudflare shows a checkbox the button is held and the page says to tick
+// it; the box ticked, the button comes free and a press sends at once.
 for (const width of [390, 1180]) {
-  test(`a Cloudflare box on screen is named while the send waits on it at ${width}px`, async ({
+  test(`a Cloudflare checkbox holds the send button until it is ticked at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -361,16 +361,17 @@ window[${JSON.stringify(onload)}]();`,
     await page.goto("/signin?signup");
     await page.getByLabel("Email", { exact: true }).fill("new@example.com");
     await page.getByRole("radio", { name: "Yes" }).check();
-    await page.getByRole("button", { name: "Send sign-in email" }).click();
-    await expect(
-      page.getByRole("button", { name: "Waiting for the check…" }),
-    ).toBeVisible();
-    await expect(page.getByRole("status")).toContainText(
-      "Cloudflare is asking for one click",
+    const send = page.getByRole("button", { name: "Send sign-in email" });
+    await expect(page.getByRole("status")).toHaveText(
+      "Check the box above to continue.",
     );
+    await expect(send).toBeDisabled();
     const box = page.getByRole("button", { name: "Verify you are human" });
+    await box.scrollIntoViewIfNeeded();
     await expect(box).toBeInViewport();
     await box.click();
+    await expect(send).toBeEnabled();
+    await send.click();
     await expect(
       page.getByRole("heading", { name: "Check your email" }),
     ).toBeVisible();

@@ -80,7 +80,7 @@ not a feature to preserve.
 | MCP tools | `packages/tools/AGENTS.md` |
 | The site and public docs | `apps/site/AGENTS.md` |
 | Infrastructure and deploy | `infra/AGENTS.md` |
-| Mail | `docs/EMAIL.md` |
+| Mail, and the sign-in forms' Turnstile widget | `docs/EMAIL.md` ("Turnstile on sign-in mail") |
 | Collector releases | `docs/RELEASING-COLLECTOR.md`, `docs/COLLECTOR-ZERO-TRUST.md` |
 | Secrets | `docs/SECRETS.md` |
 

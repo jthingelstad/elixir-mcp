@@ -680,6 +680,7 @@ const signInRoute = createRoute({
       <SignIn
         search={location.searchStr}
         discordLogin={me?.features?.discord_login === true}
+        turnstileMode={me?.features?.turnstile}
         onAuthed={async () => {
           setCompleting(true);
           // A new account's first sign-in lands on the Timeline's first

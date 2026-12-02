@@ -167,6 +167,8 @@ test("the browser session carries no Clan switch: Clan is part of Elixir", async
       discord_login: false,
       comments: false,
       posts: false,
+      // The sign-in form's Turnstile mode (2026-12-02), observe unless set.
+      turnstile: "observe",
     });
     assert.equal(data(result).authenticated, signedIn);
   }

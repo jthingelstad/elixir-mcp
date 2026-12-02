@@ -36,9 +36,8 @@ export const TURNSTILE_HOSTNAME = "elixir.poapkings.com";
  *  apps/web/src/turnstile.js draws "signin"; the OAuth email step's
  *  inline script (services/mcp oauth-routes.mjs) draws "oauth-signin". */
 /** Cloudflare's own retry after a widget error, in ms (`retry-interval`;
- *  its default is 8000, longer than the pages' five-second wait, so a
- *  retry would rarely land in time). Both renders pass it with
- *  `retry: "auto"`; apps/web/src/turnstile.js holds the same. */
+ *  its default is 8000). Both renders pass it with `retry: "auto"`;
+ *  apps/web/src/turnstile.js holds the same. */
 export const TURNSTILE_RETRY_INTERVAL_MS = 2000;
 export const TURNSTILE_ACTIONS = Object.freeze({
   web: "signin",
@@ -73,17 +72,21 @@ export function turnstileTokenFrom(body) {
   return raw.trim().slice(0, TURNSTILE_TOKEN_MAX);
 }
 
-/** The longest wait a page reports: its two-minute challenge window,
- *  with room for a slow tab. Anything larger is not believed. */
+/** The longest wait a page reports that is believed: ten minutes. Since
+ *  2026-12-02 a widget can hold the button longer (a checkbox left
+ *  unanswered); such a wait is left out of the line. */
 const WAIT_MS_MAX = 600_000;
 
 /**
  * What the page says about its token, for the door's log only
  * (2026-11-28): `turnstile_reason`, why it sent none (`script-blocked`,
  * `script-empty`, `error:<code>`, `loading-timeout`, `solving-timeout`,
- * `interactive-timeout`, `no-widget`; the OAuth form's `no-script` when
- * its script never ran), and `turnstile_wait_ms`, how long the send
- * waited for Cloudflare. Never trusted: a reason outside a small charset
+ * `unsupported`, `no-widget`; `interactive-timeout` from pages before
+ * 2026-12-02; the OAuth form's `no-script` when its script never ran),
+ * and `turnstile_wait_ms`. Since 2026-12-02 the wait is how long the
+ * widget held the page's button, from the form being drawn until it first
+ * came free (a token, or a reason where nobody is refused); before then it
+ * was how long a press waited for a token. Never trusted: a reason outside a small charset
  * is `invalid`, a wait that is not a sane whole number is left out, and
  * a reason beside a token is dropped. Neither decides anything.
  */
@@ -137,6 +140,40 @@ export function turnstileAtDoor(body, surface, env = process.env) {
     carry: { surface, token },
   };
 }
+
+/*
+ * The sign-in pages' own words for the widget (2026-12-02), the same on
+ * every site of Jamie's (Road Sign Math's first; Jamie: "This is a way
+ * better experience!"), and changing them is Jamie's call. The OAuth email
+ * step draws them from here; apps/web/src/turnstile.js holds the same.
+ * Under the widget while it works, and while it asks:
+ */
+export const TURNSTILE_CHECKING = "Checking your browser…";
+export const TURNSTILE_ASKING = "Check the box above to continue.";
+/** Cloudflare's script didn't load, came empty or never arrived. */
+export const TURNSTILE_BLOCKED =
+  "Your browser didn’t load the check that confirms you’re not a bot. If you use a content or ad blocker, turn it off for this site and reload the page, or try another browser.";
+/** Cloudflare's unsupported-callback. */
+export const TURNSTILE_UNSUPPORTED =
+  "This browser can’t run the check that confirms you’re not a bot. Try another browser.";
+/** A code Cloudflare never retries, or no token in TURNSTILE_GIVE_UP_MS. */
+export const TURNSTILE_STUCK =
+  "The check that confirms you’re not a bot didn’t finish. Reload the page to try again, or try another browser.";
+/** Added in observe, where the button comes free anyway. */
+export const TURNSTILE_STILL = " You can still sign in.";
+/** How long a widget with no token, no final error and no checkbox
+ *  showing holds the button before the page says it didn't finish. */
+export const TURNSTILE_GIVE_UP_MS = 15000;
+/** Error codes Cloudflare's client-side error table marks "Retry: No". */
+export const TURNSTILE_FINAL_ERRORS = Object.freeze([
+  "110100",
+  "110110",
+  "110200",
+  "200100",
+  "400020",
+  "400021",
+  "400070",
+]);
 
 /** What a refused person is told, at either door: one sentence, the same
  *  on every site of Jamie's (2026-11-28). apps/web/src/turnstile.js holds
