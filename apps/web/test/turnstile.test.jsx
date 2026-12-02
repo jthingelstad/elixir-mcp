@@ -199,6 +199,59 @@ test("a retryable error keeps the button held, and is forgotten once the retry b
   expect(ts.fields()).toEqual({ token: "after-retry", waitedMs: 2_500 });
 });
 
+test("a retryable error after a token gets a wait of its own, so a retry that stalls is said", async () => {
+  const { page, ts } = form();
+  page.load();
+  await settle();
+  page.last().callback("first");
+  await vi.advanceTimersByTimeAsync(2 * GIVE_UP_MS);
+  expect(ts.view().free).toBe(true);
+  page.last()["error-callback"]("600010");
+  expect(ts.view()).toMatchObject({
+    free: false,
+    note: { kind: "wait", text: CHECKING },
+  });
+  await vi.advanceTimersByTimeAsync(GIVE_UP_MS);
+  // Not "Checking your browser…" for ever.
+  expect(ts.view()).toMatchObject({
+    free: true,
+    note: { kind: "wait", text: STUCK + STILL },
+  });
+});
+
+test("errors that keep coming do not push the end away: the first wait still runs out", async () => {
+  const { page, ts } = form();
+  page.load();
+  await settle();
+  for (
+    let waited = 0;
+    waited < GIVE_UP_MS + TURNSTILE_RETRY_INTERVAL_MS;
+    waited += TURNSTILE_RETRY_INTERVAL_MS
+  ) {
+    page.last()["error-callback"]("600010");
+    await vi.advanceTimersByTimeAsync(TURNSTILE_RETRY_INTERVAL_MS);
+  }
+  expect(ts.view().note.text).toBe(STUCK + STILL);
+});
+
+test("a checkbox that shows after the wait ran out is asked for, not called a failure", async () => {
+  const { page, ts } = form();
+  page.load();
+  await vi.advanceTimersByTimeAsync(GIVE_UP_MS);
+  expect(ts.view().note.text).toBe(STUCK + STILL);
+  page.last()["before-interactive-callback"]();
+  expect(ts.view()).toMatchObject({
+    free: false,
+    note: { kind: "wait", text: ASKING },
+  });
+  await vi.advanceTimersByTimeAsync(10 * GIVE_UP_MS);
+  expect(ts.view().note.text).toBe(ASKING);
+  page.last()["after-interactive-callback"]();
+  await vi.advanceTimersByTimeAsync(GIVE_UP_MS);
+  // And the wait runs again once the checkbox is gone.
+  expect(ts.view().note.text).toBe(STUCK + STILL);
+});
+
 test("while a checkbox shows the page asks for it, and never gives up on the person", async () => {
   const { page, ts } = form();
   page.load();
