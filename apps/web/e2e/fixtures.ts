@@ -47,7 +47,8 @@ export const ME = {
 
 export const SIGNED_OUT = {
   authenticated: false,
-  features: {},
+  // The sign-in form's Turnstile mode, as production runs it.
+  features: { turnstile: "observe" },
 };
 
 type Answer =
@@ -57,9 +58,10 @@ type Answer =
 export const TURNSTILE_TOKEN = "e2e-turnstile-token";
 
 /** Cloudflare's Turnstile script, never fetched: a stand-in that renders
- *  nothing and answers every widget with TURNSTILE_TOKEN, then calls the
- *  page's onload as the real one does (src/turnstile.js). */
-async function stubTurnstile(page: Page) {
+ *  nothing and answers every widget (and every reset, after a send spent
+ *  the token) with TURNSTILE_TOKEN, then calls the page's onload as the
+ *  real one does (src/turnstile.js). */
+export async function stubTurnstile(page: Page) {
   await page.route(
     "https://challenges.cloudflare.com/turnstile/v0/api.js*",
     async (route) => {
@@ -68,8 +70,9 @@ async function stubTurnstile(page: Page) {
         status: 200,
         contentType: "text/javascript",
         body: `window.turnstile = {
-  render(el, o) { setTimeout(() => o.callback(${JSON.stringify(TURNSTILE_TOKEN)}), 0); return "e2e"; },
-  reset() {}, remove() {},
+  render(el, o) { this.o = o; setTimeout(() => o.callback(${JSON.stringify(TURNSTILE_TOKEN)}), 0); return "e2e"; },
+  reset() { const o = this.o; if (o) setTimeout(() => o.callback(${JSON.stringify(TURNSTILE_TOKEN)}), 0); },
+  remove() { this.o = null; },
 };
 ${onload ? `window[${JSON.stringify(onload)}]();` : ""}`,
       });

@@ -27,7 +27,12 @@ import {
   OAUTH_SCOPES,
   OAUTH_SCOPE_DETAILS,
 } from "@elixir-mcp/contracts";
-import { accountZone, checkRateLimit, normalizeScope } from "@elixir-mcp/auth";
+import {
+  accountZone,
+  checkRateLimit,
+  normalizeScope,
+  turnstileMode,
+} from "@elixir-mcp/auth";
 import { discordLinkOf } from "@elixir-mcp/auth/discord";
 import { enqueueJob } from "@elixir-mcp/ledger";
 import { makeLive, requestFirstRead } from "@elixir-mcp/tools/live";
@@ -257,6 +262,17 @@ export function accountRoutes({
     }
   }
 
+  /** What the app may offer. `turnstile` is the sign-in form's Turnstile
+   *  mode, the doors' own (auth turnstile.mjs, read per request like the
+   *  doors read it): the form holds its button in enforce and frees it
+   *  with a reason in observe (apps/web/src/turnstile.js, 2026-12-02). */
+  const features = () => ({
+    discord_login: discordLogin,
+    comments,
+    posts,
+    turnstile: turnstileMode(),
+  });
+
   /** What a follow costs, on the wire: Infinity is null (unlimited). */
   function slotWire(slot) {
     return {
@@ -275,7 +291,7 @@ export function accountRoutes({
       if (!account)
         return json(200, {
           authenticated: false,
-          features: { discord_login: discordLogin, comments, posts },
+          features: features(),
         });
       // One client is one connection: pg queues concurrent queries on it
       // anyway, so Promise.all bought no parallelism and only tripped the
@@ -455,7 +471,7 @@ export function accountRoutes({
       );
       return json(200, {
         authenticated: true,
-        features: { discord_login: discordLogin, comments, posts },
+        features: features(),
         claim_notice: notice[0]
           ? {
               kind:

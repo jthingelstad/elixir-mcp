@@ -99,6 +99,13 @@ waiting page signs in as well. Tap **No, just this device** and only the
 device you opened the link on is signed in. If you didn't ask for the
 email yourself, or you're not sure, tap No.
 
+Above the send button, the sign-in page and the email step of
+connecting an app show Cloudflare's check that you're not a bot. The
+button waits for it; most browsers pass on their own in a moment, and
+if Cloudflare shows a box, tick it. If the check can't run in your
+browser (a content or ad blocker is the usual cause), the page says so
+and what to try before you press anything.
+
 If a player or clan record, or an email's feedback link, brought you to
 sign-in, that screen returns to what you opened after your code or approved
 handoff. A link opened in another tab also keeps that context; it does not

@@ -142,7 +142,8 @@ test("a double submission while delivery is pending sends one email request", as
   const form = screen.getByLabelText("Email").closest("form");
   fireEvent.submit(form);
   fireEvent.submit(form);
-  // The send first waits for the page's Turnstile token.
+  // The page's Turnstile token is there as the form is drawn
+  // (test/setup-turnstile.js), so the first press sends at once.
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
   fireEvent.submit(form);
   expect(global.fetch).toHaveBeenCalledTimes(1);
@@ -228,7 +229,7 @@ test("an unchecked new-account choice survives interruption, remount and resend;
       ...(zone ? { timezone: zone } : {}),
       // One page token serves the resend (test/setup-turnstile.js).
       turnstile_token: "test-turnstile-token",
-      // How long each send waited for it, for the door's log.
+      // How long the widget held the button, for the door's log.
       turnstile_wait_ms: expect.any(Number),
     }),
   );
@@ -335,9 +336,7 @@ test("a no to the 13-or-older question sends nothing and says so", async () => {
   const send = screen.getByRole("button", { name: "Send sign-in email" });
   expect(send.disabled).toBe(true);
   fireEvent.submit(send.closest("form"));
-  // A send would wait out Turnstile's bound before it fetched, so a real
-  // 20 ms could never have seen one: run the faked clock past every
-  // bound, then look.
+  // Run the faked clock past every Turnstile bound, then look.
   await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
   expect(global.fetch).not.toHaveBeenCalled();
 });

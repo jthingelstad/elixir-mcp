@@ -77,11 +77,20 @@ import {
   sessionSeenFrom,
   ABSOLUTE_CAP_DAYS,
   turnstileAtDoor,
+  turnstileMode,
   TURNSTILE_ACTIONS,
+  TURNSTILE_ASKING,
+  TURNSTILE_BLOCKED,
+  TURNSTILE_CHECKING,
+  TURNSTILE_FINAL_ERRORS,
+  TURNSTILE_GIVE_UP_MS,
   TURNSTILE_ORIGIN,
   TURNSTILE_REFUSED_MESSAGE,
   TURNSTILE_RETRY_INTERVAL_MS,
   TURNSTILE_SITE_KEY,
+  TURNSTILE_STILL,
+  TURNSTILE_STUCK,
+  TURNSTILE_UNSUPPORTED,
   foreignRequest,
 } from "@elixir-mcp/auth";
 import {
@@ -162,6 +171,9 @@ ul{list-style:none;padding:0;margin:.5rem 0;color:#bdb4e2}
 li{margin:0;padding:10px 0;border-bottom:1px solid #241d4e;font-size:13.5px}
 li strong{color:#faf8ff;font-weight:600}
 label{display:flex;align-items:flex-start;cursor:pointer}
+button:disabled{background:#2d2560;color:#a29ad0;cursor:default}
+#turnstile-slot[data-turnstile=on]{min-height:65px}
+#turnstile-note[data-kind=stop]{color:#fb7185;font-weight:600}
 </style></head><body><main>${body}
 <small>This material is unofficial and is not endorsed by Supercell. For more information see Supercell&rsquo;s Fan Content Policy: www.supercell.com/fan-content-policy.</small>
 </main></body></html>`;
@@ -202,71 +214,117 @@ const html = (statusCode, body) => ({
 
 /**
  * Turnstile on the email step (2026-10-14, auth turnstile.mjs). The page
- * works without script; this one inline script, allowed by its hash and
- * nothing else, loads Cloudflare's only once the address field is
- * focused or typed in (it has autofocus, so in practice on arrival here,
- * and never on any other door page). The widget shows itself only when
- * Cloudflare wants a click, and puts its token in the form as
- * `cf-turnstile-response`. Sending waits for the token a few seconds (as
- * long as a shown challenge needs); a script that cannot load, or an
- * error Cloudflare never retries, sends without one and the relay records
- * it as missing. A retryable error (2026-11-28) is Cloudflare's to retry
- * (retry "auto", every TURNSTILE_RETRY_INTERVAL_MS, two seconds, so a
- * retry fits the five-second wait): the wait keeps the window it had, and the callback
- * returns nothing so Cloudflare keeps its own handling.
+ * works without script: the form carries `turnstile_reason` as
+ * `no-script` and its button is drawn pressable, so a browser without
+ * scripts posts it as drawn. This one inline script, allowed by its hash
+ * and nothing else, does what Cloudflare's own guide for a sign-in form
+ * does, as Road Sign Math's and the website's do (2026-12-02; until then
+ * the widget was hidden unless Cloudflare wanted a click, the button
+ * always worked and a press waited five seconds for a token, then sent
+ * without one):
  *
- * The form says why it sent no token, for the door's log only
- * (`turnstile_reason`, auth turnstile.mjs `turnstileWhyFrom`): `no-script`
- * as the page is served, which this script replaces with
- * `script-blocked`, `script-empty`, `error:<code>`, `loading-timeout`,
- * `solving-timeout`, `interactive-timeout` or `no-widget`, and how long it
- * waited (`turnstile_wait_ms`). Both are hidden fields.
+ * - **The widget is always shown** (`appearance: "always"`, Cloudflare's
+ *   default), managed, as wide as the form (`size: "flexible"`), drawn as
+ *   the page loads.
+ * - **The button follows the widget, not a clock.** The script holds it
+ *   (disabled, TURNSTILE_CHECKING under the widget, TURNSTILE_ASKING while
+ *   a checkbox shows) until the widget gives a token; a press then posts
+ *   at once, the token in `turnstile_token`. A token that expires holds it
+ *   again until the widget's own refresh. No timer posts without a token.
+ * - **A check that can't run is said before any press**
+ *   (`#turnstile-note`): TURNSTILE_BLOCKED when Cloudflare's script didn't
+ *   load (`script-blocked`), came without its API (`script-empty`) or
+ *   never arrived (`loading-timeout`); TURNSTILE_UNSUPPORTED for its
+ *   unsupported-callback; TURNSTILE_STUCK for a code it never retries, a
+ *   widget that would not draw (`no-widget`) and no token in
+ *   TURNSTILE_GIVE_UP_MS (`solving-timeout`, or the last `error:<code>`;
+ *   never while a checkbox shows). The mode is the door's own, drawn on
+ *   the slot: in observe the button comes free, the sentence ends with
+ *   TURNSTILE_STILL and the post says why; in enforce (`data-hold`) it
+ *   stays held and the sentence is an error, since that post would only
+ *   be refused. A token that comes later frees it either way. In off the
+ *   page draws no widget and no script.
+ *
+ * A Cloudflare error is not the end: the widget retries on its own (retry
+ * "auto", every TURNSTILE_RETRY_INTERVAL_MS) and the button stays held;
+ * the callback returns false, leaving the retry to Turnstile. One press is
+ * one post: the browser's own post is always stopped and the form goes by
+ * form.submit(); back from the browser's cache, the spent token is
+ * replaced (the widget reset) before the button is free again.
+ *
+ * For the door's log only (auth turnstile.mjs `turnstileWhyFrom`), the
+ * post says why it has no token (`turnstile_reason`, the words above) and
+ * `turnstile_wait_ms`. Its meaning changed on 2026-12-02: it was how long
+ * a press waited for a token; it is now how long the widget held the
+ * button, from the page being drawn (or the widget's reset) until the
+ * button first came free. All three are hidden fields.
  */
 const TURNSTILE_SCRIPT = `(function(){
 var f=document.getElementById("signin-email-form");
-var e=f&&f.elements.email;
 var slot=document.getElementById("turnstile-slot");
-if(!f||!e||!slot)return;
-var r=f.elements.turnstile_reason,w=f.elements.turnstile_wait_ms;
-var state="idle",token="",shown=false,held=false,why="",lastErr="";
-function fields(reason,ms){if(r)r.value=reason;if(w)w.value=String(ms);}
-function load(){
-if(state!=="idle")return;
-state="loading";
+if(!f||!slot)return;
+var tf=f.elements.turnstile_token,rf=f.elements.turnstile_reason,wf=f.elements.turnstile_wait_ms;
+var b=f.querySelector("button"),note=document.getElementById("turnstile-note");
+var hold=slot.hasAttribute("data-hold");
+var W=${JSON.stringify({
+  checking: TURNSTILE_CHECKING,
+  asking: TURNSTILE_ASKING,
+  blocked: TURNSTILE_BLOCKED,
+  unsupported: TURNSTILE_UNSUPPORTED,
+  stuck: TURNSTILE_STUCK,
+  still: TURNSTILE_STILL,
+})};
+var notLoaded=["script-blocked","script-empty","loading-timeout"],finals=${JSON.stringify(TURNSTILE_FINAL_ERRORS)};
+var drawn=Date.now(),token="",fin="",lastErr="",asking=false,loaded=false,freed=-1,widget=null,sending=false,timer=0;
+rf.value="no-widget";
+function say(kind,text){if(!note)return;note.setAttribute("data-kind",kind);note.setAttribute("role",kind==="stop"?"alert":"status");note.textContent=text;note.hidden=!text;}
+function show(){
+var free=!!token||(!!fin&&!hold);
+if(free&&freed<0)freed=Date.now()-drawn;
+if(b)b.disabled=!free;
+slot.setAttribute("data-turnstile",notLoaded.indexOf(fin)!==-1?"none":"on");
+if(token)return say("","");
+if(!fin)return say("wait",asking?W.asking:W.checking);
+var why=fin==="unsupported"?W.unsupported:notLoaded.indexOf(fin)!==-1?W.blocked:W.stuck;
+say(hold?"stop":"wait",hold?why:why+W.still);
+}
+function stop(r){token="";fin=r;show();}
+function giveUp(){timer=0;if(token||fin)return;if(asking)return arm();stop(lastErr||(loaded?"solving-timeout":"loading-timeout"));}
+function arm(){if(timer)clearTimeout(timer);timer=setTimeout(giveUp,${TURNSTILE_GIVE_UP_MS});}
+show();
+arm();
 window.elixirTurnstileLoaded=function(){
-if(!window.turnstile){state="failed";why="script-empty";return;}
-try{window.turnstile.render(slot,{sitekey:"${TURNSTILE_SITE_KEY}",action:"${TURNSTILE_ACTIONS.oauth}",appearance:"interaction-only","refresh-expired":"auto",retry:"auto","retry-interval":${TURNSTILE_RETRY_INTERVAL_MS},
-callback:function(t){token=t;shown=false;state="ready";lastErr="";},
-"expired-callback":function(){token="";},
-"before-interactive-callback":function(){shown=true;},
-"error-callback":function(c){token="";c=String(c||"").replace(/[^a-z0-9]/gi,"").slice(0,12).toLowerCase()||"unknown";lastErr="error:"+c;
-if(/^(110100|110110|110200|200100|400020|400021|400070)$/.test(c)){state="failed";why=lastErr;}}});
-if(state==="loading")state="rendered";}catch(x){state="failed";why="no-widget";}
+loaded=true;
+var api=window.turnstile;
+if(!api||typeof api.render!=="function")return stop("script-empty");
+try{widget=api.render(slot,{sitekey:"${TURNSTILE_SITE_KEY}",action:"${TURNSTILE_ACTIONS.oauth}",appearance:"always",size:"flexible","refresh-expired":"auto",retry:"auto","retry-interval":${TURNSTILE_RETRY_INTERVAL_MS},"response-field":false,
+callback:function(t){token=t;fin="";lastErr="";asking=false;show();},
+"expired-callback":function(){token="";show();arm();},
+"before-interactive-callback":function(){asking=true;show();},
+"after-interactive-callback":function(){asking=false;show();},
+"unsupported-callback":function(){stop("unsupported");},
+"error-callback":function(c){token="";c=String(c||"").replace(/[^a-z0-9]/gi,"").slice(0,12).toLowerCase()||"unknown";lastErr="error:"+c;asking=false;if(finals.indexOf(c)!==-1)fin=lastErr;show();return false;}});
+}catch(x){stop("no-widget");}
 };
 var s=document.createElement("script");
 s.src="${TURNSTILE_ORIGIN}/turnstile/v0/api.js?render=explicit&onload=elixirTurnstileLoaded";
 s.async=true;
-s.onerror=function(){state="failed";why="script-blocked";};
+s.onerror=function(){stop("script-blocked");};
 document.head.appendChild(s);
-}
-e.addEventListener("focus",load);
-e.addEventListener("input",load);
-if(document.activeElement===e)load();
+window.addEventListener("pageshow",function(e){
+if(!e.persisted)return;
+sending=false;
+if(token){token="";try{window.turnstile.reset(widget);}catch(x){}drawn=Date.now();freed=-1;arm();}
+show();
+});
 f.addEventListener("submit",function(ev){
-if(held){ev.preventDefault();return;}
-if(token)return fields("",0);
-if(state==="idle")return fields("no-widget",0);
-if(state==="failed")return fields(why||lastErr||"no-widget",0);
 ev.preventDefault();
-held=true;
-var started=Date.now();
-(function wait(){
-var ms=Date.now()-started;
-if(token){fields("",ms);return f.submit();}
-if(state==="failed"){fields(why||lastErr||"no-widget",ms);return f.submit();}
-if(ms>=(shown?120000:5000)){fields(lastErr||(shown?"interactive-timeout":state==="loading"?"loading-timeout":"solving-timeout"),ms);return f.submit();}
-setTimeout(wait,250);
-})();
+if(sending||!(token||(fin&&!hold)))return;
+sending=true;
+tf.value=token;
+wf.value=String(freed<0?0:freed);
+rf.value=token?"":fin;
+f.submit();
 });
 })();`;
 const TURNSTILE_SCRIPT_HASH = createHash("sha256")
@@ -589,9 +647,18 @@ export function makeOauthRoutes({
   const ageBox = `<label><input type="checkbox" name="age_13" value="1"> I am 13 or older</label>
        <p><small>Needed to create an account. Elixir accounts are for people 13 or older.</small></p>`;
 
-  /** The email step's page, shared by the GET and by a session that lapsed. */
-  const emailStepPage = (q, v, lead = "") =>
-    page(
+  /** The email step's page, shared by the GET and by a session that lapsed.
+   *  The Turnstile widget's slot carries the door's mode (`data-hold` in
+   *  enforce) for the page's script; in off there is neither. */
+  const emailStepPage = (q, v, lead = "") => {
+    const mode = turnstileMode();
+    const widget =
+      mode === "off"
+        ? ""
+        : `<input type="hidden" name="turnstile_token" value=""><input type="hidden" name="turnstile_reason" value="no-script"><input type="hidden" name="turnstile_wait_ms" value="">
+         <div id="turnstile-slot"${mode === "enforce" ? " data-hold" : ""}></div>
+         <p id="turnstile-note" hidden></p>`;
+    return page(
       signsInOnly(v) ? "Sign in with Elixir" : "Connect to Elixir",
       `<h1>${signsInOnly(v) ? "Sign in to" : "Connect"} ${esc(v.client.clientName)}</h1>
        ${lead}
@@ -602,12 +669,16 @@ export function makeOauthRoutes({
          <input type="email" name="email" placeholder="you@example.com" required autofocus>
          ${ageBox}
          ${productNewsBox}
-         <input type="hidden" name="turnstile_reason" value="no-script"><input type="hidden" name="turnstile_wait_ms" value="">
-         <div id="turnstile-slot"></div>
+         ${widget}
          <button>Send code</button>
-       </form>
-       <script>${TURNSTILE_SCRIPT}</script>`,
+       </form>${
+         mode === "off"
+           ? ""
+           : `
+       <script>${TURNSTILE_SCRIPT}</script>`
+       }`,
     );
+  };
 
   /**
    * Who is asking, in words the client did not choose. The

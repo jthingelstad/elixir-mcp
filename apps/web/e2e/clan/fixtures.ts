@@ -1,4 +1,8 @@
-import { ME as ACCOUNT, signedIn as accountSignedIn } from "../fixtures.ts";
+import {
+  ME as ACCOUNT,
+  signedIn as accountSignedIn,
+  stubTurnstile,
+} from "../fixtures.ts";
 import type { Page, Route } from "@playwright/test";
 
 const FIRST = {
@@ -173,8 +177,11 @@ type Answer =
 
 /** Route every /api/* call (Clan's are /api/clan/*, sign-in included)
  *  to a fixture. An unlisted call answers 404 JSON so a page can say
- *  "could not load" rather than hang. */
+ *  "could not load" rather than hang. Turnstile's script is stubbed with
+ *  it, as the app's own fixtures do: the sign-in button waits for a token
+ *  (2026-12-02). */
 export async function mockApi(page: Page, routes: Record<string, Answer>) {
+  await stubTurnstile(page);
   await page.route("**/api/**", async (route) => {
     const req = route.request();
     const url = new URL(req.url());

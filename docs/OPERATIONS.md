@@ -607,15 +607,20 @@ The doors log the same requests as `signin_code_issued` (web, in
 Since 2026-11-28 the page says why it sent no token, and those lines
 carry it as `turnstile_reason`: `script-blocked` (Cloudflare's script did
 not load: a content blocker or the network), `script-empty` (it loaded
-without the API), `error:<code>` (Cloudflare's error-callback, the last
-code it gave; Cloudflare retries every 2 s inside the wait, so this is an
-error its retries did not clear), `loading-timeout` / `solving-timeout` (five seconds ran
-out before the script loaded / before it answered), `interactive-timeout`
-(two minutes on a shown box), `no-widget`, `no-script` (the OAuth page
-posted with its script never run) and `invalid` (a value outside the
-charset, never repeated). `turnstile_wait_ms` is how long the send
-waited for Cloudflare, token or not. Both are the page's word, logged
-and never trusted:
+without the API), `unsupported` (Cloudflare said the browser can't run
+it), `error:<code>` (a code Cloudflare never retries, or the last code it
+gave when nothing came in time; it retries every 2 s meanwhile),
+`loading-timeout` / `solving-timeout` (15 seconds ran out before the
+script loaded / before it answered), `no-widget`, `no-script` (the OAuth
+page posted with its script never run) and `invalid` (a value outside
+the charset, never repeated); `interactive-timeout` came only from pages
+before 2026-12-02. Since 2026-12-02 a send with no token happens only in
+observe (the pages hold the button in enforce), and only after the page
+said why. `turnstile_wait_ms` changed meaning on 2026-12-02: it was how
+long a press waited for a token; it is now how long the widget held the
+button, from the form being drawn (or the widget's reset after a send)
+until it first came free (0 for a resend that reused a token). Both are
+the page's word, logged and never trusted:
 
     filter message like /_code_issued/ and message like /"turnstile":"missing"/
     | parse message '"auth":"*"' as door
@@ -626,9 +631,13 @@ Enforce is ready when real people's mail is `pass` (a `missing` share
 near zero outside an attack, `fail` only on fingerprints that were being
 bombed) for a week or two. Before flipping it, weigh what enforce costs:
 a person whose browser cannot load Cloudflare's script, or a Cloudflare
-script outage, is refused at the door with "We couldn’t confirm you’re
-not a bot. Reload the page and try again." (the OAuth email step
-redirects to its GET first, so a reload keeps the request). A `fail` is dropped at the relay without a word to the page,
+script outage, cannot send: since 2026-12-02 the page holds its button
+and says why before any press (docs/EMAIL.md, "Pages"), and a post that
+reaches a door with no token anyway (a browser without scripts, a stale
+page) is refused with "We couldn’t confirm you’re not a bot. Reload the
+page and try again." (the OAuth email step redirects to its GET first,
+so a reload keeps the request). The pages learn the mode from the same
+`TurnstileMode`, so a flip reaches them with the deploy. A `fail` is dropped at the relay without a word to the page,
 which still says to check your email. Flip it with
 `--param=TurnstileMode=enforce` on a deploy, and back with
 `--param=TurnstileMode=observe`; `turnstile_refused` lines at the doors

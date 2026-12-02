@@ -17,15 +17,19 @@ const PRODUCT_NEWS_DRAFT = "elixir.signup_product_news";
 const AGE_NOTICE =
   "There’s no Elixir account for that address yet. To create one, answer the question below and we’ll send a new email.";
 
-/** What a send is waiting for while Cloudflare's box is on screen: the form
- *  says so beside the box, never a bare "Sending…" (turnstile.js, 2026-11-09). */
-function ChallengeWait({ waiting }) {
-  return waiting === "challenge" ? (
-    <p className="footnote mt-2 mb-3" role="status">
-      Cloudflare is asking for one click to check that a person is sending this.
-      Answer the box above and the email goes.
+/** The words under the widget (turnstile.js, 2026-12-02): quiet while it
+ *  works or asks, and an error's look when the button is held for good. */
+function TurnstileNote({ note }) {
+  if (!note) return null;
+  return note.kind === "stop" ? (
+    <p className="field-error" role="alert">
+      {note.text}
     </p>
-  ) : null;
+  ) : (
+    <p className="footnote mt-2 mb-3" role="status">
+      {note.text}
+    </p>
+  );
 }
 /** `newAccount` is the server's word that this proof opened the account
  *  ({ player_tag } or null otherwise): App lands a new person on it. */
@@ -95,6 +99,9 @@ export function SignIn({
   onAuthed,
   /** Sign-in with Discord is configured (/api/me features, #531). */
   discordLogin = false,
+  /** The server's Turnstile mode (/api/me features.turnstile): "observe",
+   *  "enforce" or "off"; unknown is held as enforce (turnstile.js). */
+  turnstileMode,
 }) {
   // What a Discord round trip that came back here says (#531).
   const fromDiscord = discordOutcome(search, "signin");
@@ -111,13 +118,9 @@ export function SignIn({
   }, []);
   // email | code | redeeming | expired | pending | handoff
   const [step, setStep] = useState("email");
-  // Asks Cloudflare whether a person is sending the email (turnstile.js).
-  const {
-    slot: turnstileSlot,
-    warm: warmTurnstile,
-    fieldsFor: turnstileFields,
-    waiting: turnstileWaiting,
-  } = useTurnstile();
+  // Asks Cloudflare whether a person is sending the email (turnstile.js):
+  // the widget is drawn with the form and the button follows it.
+  const turnstile = useTurnstile(turnstileMode);
   const submitting = useRef(false);
   // The signup form: `?signup` (and the retired `?request`), or "New
   // here?" from plain sign-in. Only it asks for a player tag.
@@ -226,20 +229,44 @@ export function SignIn({
     setStep("email");
   }
 
-  async function sendEmail(e) {
+  /** The email form's send: only once the widget frees the button (a
+   *  press of Return while it is held sends nothing), and at once. */
+  function sendEmail(e) {
     e?.preventDefault();
+    if (!turnstile.free) return;
+    return send(turnstile.fields(), true);
+  }
+
+  /** "Send another email": the token the last send carried, while the
+   *  relay still takes it; otherwise back to the form, address kept, whose
+   *  widget gives a new one. */
+  function sendAgain() {
+    if (submitting.current) return;
+    const again = turnstile.off ? null : turnstile.reuse(email);
+    if (!again && !turnstile.off) {
+      setError("");
+      return setStep("email");
+    }
+    return send(again);
+  }
+
+  /** `fresh`: the fields are the widget's own, not a reused token's. */
+  async function send(fields, fresh = false) {
     if (submitting.current) return;
     // The signup form sends nothing until the question has a yes.
     if (creating && age !== "yes") return;
     submitting.current = true;
     setError("");
     setBusy(true);
+    // One press, one request: the token is spent now, and the widget asked
+    // for a new one, whatever the answer.
+    if (fresh) turnstile.sent(email, fields);
     const res = await api.sendLoginEmail(
       email,
       productNews,
       browserZone(),
       creating ? playerTag : "",
-      await turnstileFields(email),
+      fields,
       creating && age === "yes",
     );
     submitting.current = false;
@@ -505,12 +532,10 @@ export function SignIn({
           >
             Use a different address
           </button>
-          <button type="button" className="link" onClick={sendEmail}>
+          <button type="button" className="link" onClick={sendAgain}>
             Send another email
           </button>
         </div>
-        <div ref={turnstileSlot} />
-        <ChallengeWait waiting={turnstileWaiting} />
         <p className="footnote mt-3.5 mb-0">
           The code allows five attempts. After that, request another email.
         </p>
@@ -549,8 +574,6 @@ export function SignIn({
           autoFocus
           placeholder="you@example.com"
           value={email}
-          onFocus={warmTurnstile}
-          onInput={warmTurnstile}
           onChange={(e) => setEmail(e.target.value)}
           className="kit-door__input"
         />
@@ -643,18 +666,24 @@ export function SignIn({
             {error}
           </p>
         )}
-        <div ref={turnstileSlot} />
-        <ChallengeWait waiting={turnstileWaiting} />
+        {!turnstile.off && (
+          <>
+            {/* Keeps the widget's height while it draws, so the form
+                doesn't jump; none once Cloudflare's script is known not
+                to have come. */}
+            <div
+              ref={turnstile.slot}
+              className={turnstile.slotOn ? "min-h-[65px]" : undefined}
+            />
+            <TurnstileNote note={turnstile.note} />
+          </>
+        )}
         <button
           className="btn btn--primary kit-door__go"
           type="submit"
-          disabled={busy || (creating && age === "no")}
+          disabled={busy || (creating && age === "no") || !turnstile.free}
         >
-          {!busy
-            ? "Send sign-in email"
-            : turnstileWaiting === "challenge"
-              ? "Waiting for the check…"
-              : "Sending…"}
+          {busy ? "Sending…" : "Send sign-in email"}
         </button>
       </form>
       {/* On the signup form, only once the question has a yes. */}

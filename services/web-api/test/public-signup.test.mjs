@@ -1023,6 +1023,28 @@ test("Turnstile: observe carries the page's token to the relay and refuses nobod
   assert.equal(mail.turnstile, null, "off carries nothing to check");
 });
 
+// The sign-in form learns the mode from /api/me (2026-12-02): it holds its
+// button in enforce and frees it with a reason in observe, so it must be
+// the doors' own mode, read per request as they read it.
+test("/api/me tells the sign-in form the doors' Turnstile mode", async (t) => {
+  const was = process.env.TURNSTILE_MODE;
+  t.after(() => {
+    if (was === undefined) delete process.env.TURNSTILE_MODE;
+    else process.env.TURNSTILE_MODE = was;
+  });
+  const mode = async () =>
+    parse(await handler({ path: "/api/me", method: "GET", headers: {} }))
+      .features.turnstile;
+  delete process.env.TURNSTILE_MODE;
+  assert.equal(await mode(), "observe", "observe is the default");
+  for (const set of ["enforce", "off", "observe"]) {
+    process.env.TURNSTILE_MODE = set;
+    assert.equal(await mode(), set);
+  }
+  process.env.TURNSTILE_MODE = "nonsense";
+  assert.equal(await mode(), "observe", "as the doors read it");
+});
+
 // Social slice 5 (#763): signup asks the person to attest they are 13 or
 // older (VISION; DECISIONS "Free public signup"). A "no" stores nothing;
 // plain sign-in, which does not ask, opens no new account.

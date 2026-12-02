@@ -109,7 +109,8 @@ internet, calls siteverify before it sends.
   `off`. `error` and `unconfigured` always send.
 - **One token, one address, five minutes, three sends.** Tokens are
   single-use at Cloudflare and "Send another email" resends with the
-  token the page holds, so the first verdict is kept at
+  token the page last sent (past the page's 270 seconds or three sends
+  it goes back to the form, whose widget gives a new one), so the first verdict is kept at
   `mail-delivery/turnstile/<sha256 of token>.json` in the outbox bucket
   with the address's hash and its sends (conditional writes; a lost
   race takes the first verdict). A queue retry of one outbox object is
@@ -124,18 +125,36 @@ internet, calls siteverify before it sends.
   `hostname-mismatch` or `action-mismatch` (2026-11-28). The kept
   verdict holds the result after that check and the action, so a resend
   through the other door fails too.
-- **Pages.** The website's form loads Cloudflare's script on the email
-  field's first focus or input (`apps/web/src/turnstile.js`); the OAuth
-  page does the same from one inline script allowed by its hash in that
-  page's own CSP. Both render explicitly, `interaction-only`, wait five
-  seconds for a token (two minutes while a challenge shows) and send
-  without one when Cloudflare cannot be had. A retryable error from
-  Cloudflare's error-callback leaves its own retry (`retry: "auto"`,
-  `retry-interval` 2000 ms, `TURNSTILE_RETRY_INTERVAL_MS`) to run inside that
-  wait; only an error its docs mark never retried ends it at once.
-  A send without a token says why (`turnstile_reason`) and every send
-  how long it waited (`turnstile_wait_ms`), for the door's log only
-  (docs/OPERATIONS.md, "Sign-in Turnstile"). The edge CSP allows
+- **Pages** (since 2026-12-02, Cloudflare's own guide for a sign-in
+  form, as Road Sign Math's): the website's form
+  (`apps/web/src/turnstile.js`) and the OAuth email step (one inline
+  script allowed by its hash in that page's own CSP) draw the widget as
+  the form is drawn, explicitly, managed, **always shown**
+  (`appearance: "always"`, `size: "flexible"`). **The button follows the
+  widget, not a clock:** held, with "Checking your browser…" under the
+  widget ("Check the box above to continue." while Cloudflare shows a
+  checkbox), until the widget gives a token; a press then sends at once.
+  An expired token holds it again until the widget's refresh. A retryable
+  error leaves Cloudflare's own retry (`retry: "auto"`, `retry-interval`
+  2000 ms, `TURNSTILE_RETRY_INTERVAL_MS`) to run with the button held.
+  **A check that can't run is said before any press** (the sentences are
+  `TURNSTILE_BLOCKED`, `TURNSTILE_UNSUPPORTED` and `TURNSTILE_STUCK` in
+  `packages/auth/src/turnstile.mjs`; changing them is Jamie's call): a
+  script that didn't load, came empty or never arrived; a browser
+  Cloudflare won't run in; a code Cloudflare never retries; nothing in
+  15 seconds (`TURNSTILE_GIVE_UP_MS`, never while a checkbox shows). Then
+  the mode decides: in `observe` the button comes free ("You can still
+  sign in.") and the send says why; in `enforce` it stays held and the
+  sentence is an error. A token that comes later frees it either way.
+  The website learns the mode from `GET /api/me` (`features.turnstile`);
+  the OAuth page draws it on the widget's slot (`data-hold` in enforce).
+  In `off` neither draws a widget. One press is one request: a send
+  spends its token, so the widget is reset (the OAuth page does it on a
+  return from the browser's cache) and the button held until the next.
+  Without scripts the OAuth form posts as drawn (`no-script`). A send
+  without a token says why (`turnstile_reason`) and every send how long
+  the widget held the button (`turnstile_wait_ms`), for the door's log
+  only (docs/OPERATIONS.md, "Sign-in Turnstile"). The edge CSP allows
   `challenges.cloudflare.com` in `script-src` and `frame-src`.
 - **The record** is `turnstile_checked` in the relay's log, one line per
   sign-in mail; reading it is in docs/OPERATIONS.md, "Sign-in

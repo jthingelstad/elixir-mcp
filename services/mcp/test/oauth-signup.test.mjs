@@ -15,12 +15,21 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import vm from "node:vm";
 import pg from "pg";
 import {
   emailHash,
   registerClient,
   signinMailFromAllowed,
   SIGNIN_MAIL_PER_IP_HOUR,
+  TURNSTILE_ASKING,
+  TURNSTILE_BLOCKED,
+  TURNSTILE_CHECKING,
+  TURNSTILE_FINAL_ERRORS,
+  TURNSTILE_GIVE_UP_MS,
+  TURNSTILE_STILL,
+  TURNSTILE_STUCK,
+  TURNSTILE_UNSUPPORTED,
 } from "../../../packages/auth/src/index.mjs";
 import { familyClientsOn } from "../../migrate/src/ops-family-clients.mjs";
 import { makeHandler } from "../src/handler.mjs";
@@ -409,32 +418,28 @@ test("Turnstile on the email step: the page loads Cloudflare only by its hashed 
     page.body,
     /<form method="post" action="\/oauth\/authorize" id="signin-email-form">/,
   );
-  assert.match(page.body, /<div id="turnstile-slot"><\/div>/);
-  // Cloudflare's script is loaded by that script on first focus or input,
-  // explicitly rendered, shown only when Cloudflare wants a click.
-  assert.doesNotMatch(page.body, /<script src=/);
-  assert.match(script, /render=explicit&onload=elixirTurnstileLoaded/);
-  assert.match(script, /appearance:"interaction-only"/);
-  assert.match(script, /sitekey:"0x4AAAAAAFW0ZICrZblLsqht"/);
-  assert.match(script, /addEventListener\("focus",load\)/);
-  assert.match(script, /action:"oauth-signin"/);
-  // Cloudflare retries an error every two seconds, inside the five-second
-  // wait (its 8000 ms default is not); the hash above is of this script.
-  assert.match(script, /retry:"auto","retry-interval":2000,/);
-  // Why a send had no token: "no-script" as served, which the script
-  // replaces; hidden fields, so the page looks as it did.
+  // Observe: the slot carries no hold, and the words have a place.
   assert.match(
     page.body,
-    /<input type="hidden" name="turnstile_reason" value="no-script"><input type="hidden" name="turnstile_wait_ms" value="">/,
+    /<div id="turnstile-slot"><\/div>\s*<p id="turnstile-note" hidden><\/p>/,
   );
-  // Cloudflare's error-callback returns nothing and ends the wait only
-  // for an error its docs say it never retries.
-  assert.ok(
-    script.includes(
-      'if(/^(110100|110110|110200|200100|400020|400021|400070)$/.test(c)){state="failed";why=lastErr;}}});',
-    ),
+  // Cloudflare's script is loaded by that script as the page loads,
+  // explicitly rendered and always shown (2026-12-02).
+  assert.doesNotMatch(page.body, /<script src=/);
+  assert.match(script, /render=explicit&onload=elixirTurnstileLoaded/);
+  assert.match(script, /appearance:"always",size:"flexible"/);
+  assert.match(script, /sitekey:"0x4AAAAAAFW0ZICrZblLsqht"/);
+  assert.match(script, /action:"oauth-signin"/);
+  // Cloudflare retries an error every two seconds; the hash above is of
+  // this script.
+  assert.match(script, /retry:"auto","retry-interval":2000,/);
+  // Without scripts the form is as it was: hidden fields that say
+  // "no-script", and a button drawn pressable.
+  assert.match(
+    page.body,
+    /<input type="hidden" name="turnstile_token" value=""><input type="hidden" name="turnstile_reason" value="no-script"><input type="hidden" name="turnstile_wait_ms" value="">/,
   );
-  assert.doesNotMatch(script, /return true/);
+  assert.match(page.body, /<button>Send code<\/button>/);
 
   // Observe: the widget's form field rides to the relay; none still sends.
   const ip = nextIp();
@@ -543,7 +548,8 @@ test("Turnstile on the email step: the page loads Cloudflare only by its hashed 
         ),
       visit,
     );
-    assert.match(got.body, /<div id="turnstile-slot"><\/div>/);
+    // Enforce draws the hold on the slot for the page's script.
+    assert.match(got.body, /<div id="turnstile-slot" data-hold><\/div>/);
     assert.doesNotMatch(got.body, /ts-victim/);
     assert.equal(got.headers["cache-control"], "no-store");
     const script = got.body.match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -581,4 +587,361 @@ test("Turnstile on the email step: the page loads Cloudflare only by its hashed 
   }));
   assert.deepEqual(mail?.turnstile, { surface: "oauth", token: "a-person" });
   assert.ok(await signinMailFromAllowed(db, victimIp), "the hour is intact");
+});
+
+// The email step's page script (2026-12-02), run against a stand-in page
+// and a stand-in Turnstile: the widget is always shown, the button follows
+// it rather than a clock, a check that can't run is said before any
+// press, and the door's mode decides whether the button then comes free.
+
+async function emailStepScript(mode) {
+  const was = process.env.TURNSTILE_MODE;
+  if (mode) process.env.TURNSTILE_MODE = mode;
+  else delete process.env.TURNSTILE_MODE;
+  try {
+    const page = await handler(
+      event({ method: "GET", query: ask(), ip: nextIp() }),
+    );
+    return {
+      body: page.body,
+      script: /<script>([\s\S]*?)<\/script>/.exec(page.body)?.[1] ?? null,
+      hold: /<div id="turnstile-slot" data-hold>/.test(page.body),
+    };
+  } finally {
+    if (was === undefined) delete process.env.TURNSTILE_MODE;
+    else process.env.TURNSTILE_MODE = was;
+  }
+}
+
+function runEmailStep({ script, hold }) {
+  let now = 1_000_000;
+  let timers = [];
+  let nextId = 1;
+  const fields = {
+    turnstile_token: { value: "" },
+    turnstile_reason: { value: "no-script" },
+    turnstile_wait_ms: { value: "" },
+  };
+  const posts = [];
+  let onSubmit;
+  const slotAttrs = hold ? { "data-hold": "" } : {};
+  const slot = {
+    attrs: slotAttrs,
+    hasAttribute: (name) => name in slotAttrs,
+    setAttribute: (name, value) => void (slotAttrs[name] = value),
+  };
+  const button = { disabled: false };
+  const noteAttrs = {};
+  const note = {
+    attrs: noteAttrs,
+    textContent: "",
+    hidden: true,
+    setAttribute: (name, value) => void (noteAttrs[name] = value),
+  };
+  const form = {
+    elements: fields,
+    querySelector: (selector) => (selector === "button" ? button : null),
+    addEventListener: (type, listener) =>
+      void (type === "submit" && (onSubmit = listener)),
+    submit: () =>
+      void posts.push(
+        Object.fromEntries(
+          Object.entries(fields).map(([k, v]) => [k, v.value]),
+        ),
+      ),
+  };
+  const tag = {};
+  let options;
+  const resets = [];
+  const shown = [];
+  const window = {
+    addEventListener: (type, listener) =>
+      void (type === "pageshow" && shown.push(listener)),
+  };
+  vm.runInNewContext(script, {
+    window,
+    document: {
+      getElementById: (id) =>
+        ({
+          "signin-email-form": form,
+          "turnstile-slot": slot,
+          "turnstile-note": note,
+        })[id] ?? null,
+      createElement: () => tag,
+      head: { appendChild: () => {} },
+    },
+    setTimeout: (run, ms) => {
+      const id = nextId++;
+      timers.push({ id, at: now + ms, run });
+      return id;
+    },
+    clearTimeout: (id) => void (timers = timers.filter((t) => t.id !== id)),
+    Date: { now: () => now },
+  });
+  return {
+    posts,
+    slot,
+    button,
+    note,
+    resets,
+    tag,
+    options: () => options,
+    load(api = true) {
+      if (api)
+        window.turnstile = {
+          render: (_slot, given) => ((options = given), "widget-1"),
+          reset: (id) => void resets.push(id),
+        };
+      window.elixirTurnstileLoaded();
+    },
+    blocked: () => tag.onerror(),
+    restored: () => shown.forEach((listener) => listener({ persisted: true })),
+    /** A press of the button or of Return; says whether the browser's own
+     *  post was stopped. */
+    press() {
+      let stopped = false;
+      onSubmit({ preventDefault: () => void (stopped = true) });
+      return stopped;
+    },
+    wait(ms) {
+      const until = now + ms;
+      for (;;) {
+        const due = timers
+          .filter((t) => t.at <= until)
+          .sort((a, b) => a.at - b.at)[0];
+        if (!due) break;
+        timers = timers.filter((t) => t !== due);
+        now = due.at;
+        due.run();
+      }
+      now = until;
+    },
+  };
+}
+
+test("email step: the widget is always shown and the button is held until it gives a token; no clock posts without one", async () => {
+  const drawn = await emailStepScript("observe");
+  assert.equal(drawn.hold, false);
+  const page = runEmailStep(drawn);
+  assert.equal(
+    page.tag.src.endsWith("render=explicit&onload=elixirTurnstileLoaded"),
+    true,
+  );
+  assert.equal(
+    page.button.disabled,
+    true,
+    "held from the moment the script runs",
+  );
+  assert.deepEqual(
+    [page.note.textContent, page.note.hidden, page.note.attrs["data-kind"]],
+    [TURNSTILE_CHECKING, false, "wait"],
+  );
+  assert.equal(page.slot.attrs["data-turnstile"], "on");
+  page.load();
+  const options = page.options();
+  assert.equal(options.appearance, "always");
+  assert.equal(options.size, "flexible");
+  assert.equal(options["response-field"], false);
+  assert.ok(!options["error-callback"]("600010"), "falsy: Cloudflare retries");
+  // A fresh page: no press posts while held, however long it waits.
+  const fresh = runEmailStep(drawn);
+  fresh.load();
+  assert.ok(fresh.press());
+  fresh.wait(4300);
+  assert.equal(fresh.posts.length, 0);
+  fresh.options().callback("a-token");
+  assert.equal(fresh.button.disabled, false);
+  assert.equal(fresh.note.hidden, true, "the widget says Success itself");
+  fresh.wait(700);
+  assert.ok(fresh.press(), "the browser's own post is always stopped");
+  assert.deepEqual(fresh.posts, [
+    {
+      turnstile_token: "a-token",
+      turnstile_reason: "",
+      turnstile_wait_ms: "4300",
+    },
+  ]);
+});
+
+test("email step: a retryable error keeps the button held; a checkbox is asked for and never given up on", async () => {
+  const drawn = await emailStepScript("observe");
+  const retry = runEmailStep(drawn);
+  retry.load();
+  retry.options()["error-callback"]("600010");
+  assert.equal(retry.button.disabled, true);
+  assert.equal(retry.note.textContent, TURNSTILE_CHECKING);
+  retry.wait(2500);
+  retry.options().callback("after-retry");
+  retry.press();
+  assert.equal(retry.posts[0].turnstile_token, "after-retry");
+
+  const box = runEmailStep(drawn);
+  box.load();
+  box.options()["before-interactive-callback"]();
+  assert.equal(box.note.textContent, TURNSTILE_ASKING);
+  box.wait(10 * TURNSTILE_GIVE_UP_MS);
+  assert.equal(box.note.textContent, TURNSTILE_ASKING);
+  assert.equal(box.button.disabled, true);
+  box.options()["after-interactive-callback"]();
+  assert.equal(box.note.textContent, TURNSTILE_CHECKING);
+  box.options().callback("clicked");
+  assert.equal(box.button.disabled, false);
+});
+
+test("email step, observe: a check that can't run is said before any press, and the button comes free with the reason", async () => {
+  const drawn = await emailStepScript();
+  assert.equal(drawn.hold, false, "observe is the default");
+  const blocked = runEmailStep(drawn);
+  blocked.wait(3500);
+  blocked.blocked();
+  assert.deepEqual(
+    [
+      blocked.note.textContent,
+      blocked.note.attrs["data-kind"],
+      blocked.note.attrs.role,
+    ],
+    [TURNSTILE_BLOCKED + TURNSTILE_STILL, "wait", "status"],
+  );
+  assert.equal(blocked.button.disabled, false, "observe refuses nobody");
+  assert.equal(blocked.slot.attrs["data-turnstile"], "none");
+  blocked.press();
+  assert.deepEqual(blocked.posts, [
+    {
+      turnstile_token: "",
+      turnstile_reason: "script-blocked",
+      turnstile_wait_ms: "3500",
+    },
+  ]);
+
+  const empty = runEmailStep(drawn);
+  empty.load(false);
+  assert.equal(empty.note.textContent, TURNSTILE_BLOCKED + TURNSTILE_STILL);
+  empty.press();
+  assert.equal(empty.posts[0].turnstile_reason, "script-empty");
+
+  const unsupported = runEmailStep(drawn);
+  unsupported.load();
+  unsupported.options()["unsupported-callback"]();
+  assert.equal(
+    unsupported.note.textContent,
+    TURNSTILE_UNSUPPORTED + TURNSTILE_STILL,
+  );
+  unsupported.press();
+  assert.equal(unsupported.posts[0].turnstile_reason, "unsupported");
+
+  for (const code of TURNSTILE_FINAL_ERRORS) {
+    const page = runEmailStep(drawn);
+    page.load();
+    page.options()["error-callback"](code);
+    assert.equal(
+      page.note.textContent,
+      TURNSTILE_STUCK + TURNSTILE_STILL,
+      code,
+    );
+    page.press();
+    assert.equal(page.posts[0].turnstile_reason, `error:${code}`);
+  }
+
+  const never = runEmailStep(drawn);
+  never.wait(TURNSTILE_GIVE_UP_MS - 1);
+  assert.equal(never.button.disabled, true, "not before fifteen seconds");
+  never.wait(1);
+  assert.equal(never.note.textContent, TURNSTILE_BLOCKED + TURNSTILE_STILL);
+  never.press();
+  assert.deepEqual(never.posts[0], {
+    turnstile_token: "",
+    turnstile_reason: "loading-timeout",
+    turnstile_wait_ms: String(TURNSTILE_GIVE_UP_MS),
+  });
+
+  const quiet = runEmailStep(drawn);
+  quiet.load();
+  quiet.wait(TURNSTILE_GIVE_UP_MS);
+  assert.equal(quiet.note.textContent, TURNSTILE_STUCK + TURNSTILE_STILL);
+  quiet.options().callback("a-late-token");
+  assert.equal(
+    quiet.note.hidden,
+    true,
+    "a token that comes after all is taken",
+  );
+  quiet.press();
+  assert.equal(quiet.posts[0].turnstile_token, "a-late-token");
+  assert.equal(quiet.posts[0].turnstile_reason, "");
+});
+
+test("email step, enforce: with no token the button stays held and the page says what to do, as an error", async () => {
+  const drawn = await emailStepScript("enforce");
+  assert.equal(drawn.hold, true);
+  const blocked = runEmailStep(drawn);
+  blocked.blocked();
+  assert.deepEqual(
+    [
+      blocked.note.textContent,
+      blocked.note.attrs["data-kind"],
+      blocked.note.attrs.role,
+    ],
+    [TURNSTILE_BLOCKED, "stop", "alert"],
+  );
+  assert.equal(blocked.button.disabled, true);
+  assert.ok(blocked.press());
+  assert.equal(blocked.posts.length, 0, "that post would only be refused");
+
+  const stuck = runEmailStep(drawn);
+  stuck.load();
+  stuck.wait(TURNSTILE_GIVE_UP_MS);
+  assert.equal(stuck.note.textContent, TURNSTILE_STUCK);
+  assert.equal(stuck.button.disabled, true);
+  stuck.options().callback("a-late-token");
+  assert.equal(
+    stuck.button.disabled,
+    false,
+    "a token that comes later frees it",
+  );
+  stuck.press();
+  assert.equal(stuck.posts[0].turnstile_token, "a-late-token");
+});
+
+test("email step: an expired token holds the button until the refresh; one press is one post, and Back replaces the spent token", async () => {
+  const drawn = await emailStepScript("observe");
+  const expiring = runEmailStep(drawn);
+  expiring.load();
+  expiring.options().callback("a-token");
+  expiring.wait(300_000);
+  expiring.options()["expired-callback"]();
+  assert.equal(expiring.button.disabled, true);
+  assert.equal(expiring.note.textContent, TURNSTILE_CHECKING);
+  expiring.options().callback("a-new-token");
+  expiring.press();
+  assert.equal(expiring.posts[0].turnstile_token, "a-new-token");
+
+  const page = runEmailStep(drawn);
+  page.load();
+  page.options().callback("a-token");
+  page.press();
+  assert.ok(page.press(), "a second press is stopped");
+  assert.equal(page.posts.length, 1);
+  page.restored();
+  assert.deepEqual(
+    page.resets,
+    ["widget-1"],
+    "the widget is asked for a new token",
+  );
+  assert.equal(page.button.disabled, true, "held until it comes");
+  page.press();
+  assert.equal(page.posts.length, 1, "the spent token is not posted again");
+  page.wait(1200);
+  page.options().callback("a-new-token");
+  page.press();
+  assert.deepEqual(page.posts[1], {
+    turnstile_token: "a-new-token",
+    turnstile_reason: "",
+    turnstile_wait_ms: "1200",
+  });
+});
+
+test("email step, off: no widget, no script, the form as drawn", async () => {
+  const drawn = await emailStepScript("off");
+  assert.equal(drawn.script, null);
+  assert.doesNotMatch(drawn.body, /<script|id="turnstile-|name="turnstile_/);
+  assert.match(drawn.body, /<button>Send code<\/button>/);
 });
