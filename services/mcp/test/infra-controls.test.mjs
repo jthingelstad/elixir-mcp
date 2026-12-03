@@ -985,6 +985,16 @@ test("checkpoints every fifteen minutes, on the parameter group the database alr
   assert.doesNotMatch(group, /DBParameterGroupName:/);
 });
 
+test("the micro's shared buffers are pinned at 128 MB, under RDS's quarter of memory (2026-12-02, #1285)", async () => {
+  const template = await readFile(templateUrl, "utf8");
+  const group = resource(template, "DbParameterGroup", "DbPostgresLogGroup");
+  // 16,384 pages of 8 kB. RDS's own value on the micro is 23,081 (180
+  // MB), which left too little for six to ten new backends at once.
+  assert.match(group, /^        shared_buffers: 16384$/m);
+  // The pin is sized for the micro's 1 GB; a larger class drops it.
+  assert.match(template, /^      DBInstanceClass: db\.t4g\.micro$/m);
+});
+
 test("CloudFront access logs reach CloudWatch for 24 months, without IP or query (2026-10-28)", async () => {
   const template = await readFile(templateUrl, "utf8");
   const group = resource(template, "WebAccessLogGroup", "WebAccessLogSource");

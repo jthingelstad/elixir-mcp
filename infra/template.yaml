@@ -399,10 +399,16 @@ Resources:
         # day) is RDS's archive_timeout of 300 s switching segments, a
         # system value this cannot change.
         checkpoint_timeout: 900
-        # shared_buffers is the engine default (a quarter of memory). The
-        # 88 MB pin (11264 pages, 2026-09-12) was the old micro's squeeze
-        # under a record five times today's size; it was not restored
-        # with the micro on 2026-10-08.
+        # 128 MB, in 8 kB pages (2026-12-02, Jamie). RDS's own setting is
+        # a quarter of the class's memory, 23,081 pages (180 MB) on the
+        # micro, and at that size the 1 GB instance swapped for about a
+        # minute whenever a cold open of the app brought six to ten new
+        # backends at once, so connections timed out (#1285). The number
+        # is fixed, not a share of memory: on a larger class it is a
+        # small cache, so take the line out with any move off the micro.
+        # It is static: a deploy only queues it, and it applies at the
+        # next reboot (docs/notes/2026-12-02-shared-buffers-128.md).
+        shared_buffers: 16384
 
   # Declared so retention is set before RDS starts writing; left to RDS
   # the group is created with never-expire.

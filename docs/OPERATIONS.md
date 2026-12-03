@@ -180,6 +180,17 @@ ledger should drain, and both doors should serve.
   2026-09-23 a full gate on every deploy drained it in an afternoon, and
   on 2026-11-12/13 again (above). It refills only a few points an hour
   at idle. The small has the same kind of balance; read it the same way.
+  Its other limit is memory. `shared_buffers` is pinned at 128 MB in
+  the stack's parameter group since 2026-12-02 (RDS's own value on the
+  micro is 180 MB), after the 1 GB instance swapped for about a minute
+  whenever a cold open of the app brought six to ten new backends at
+  once. The sign is `db_connect_failed` on the web door and 503s on the
+  collector's lease in the same seconds, with the data volume idle; the
+  proof is Enhanced Monitoring's swap in and out for that minute
+  (`RDSOSMetrics`); CloudWatch's `SwapUsage` shows it only as a rise
+  of 4 to 25 MB on about 55 MB, and `FreeableMemory` not at all
+  (`docs/notes/2026-12-02-shared-buffers-128.md`). The parameter is
+  static: a deploy queues a change to it and a reboot applies it.
   Also `FreeableMemory`, `SwapUsage`, the Enhanced
   Monitoring OS split (on since 2026-09-11) and storage headroom
   (autoscaling from 20 GB to 100 GB). What spends its time and reads is
