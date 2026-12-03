@@ -242,7 +242,11 @@ failure, and never delete what you have not read.
   `clan_activity_synced` (its `editor`, `rounds`, `lookups`, `merged`,
   `model_skips`, `refused` and `rewrite_code`) first, and
   `timeline_sync_retry <kind> <message>` for a wake that threw (five
-  throws and it is a dead letter; fix the cause before any redrive). `timeline-discord/`
+  throws and it is a dead letter; fix the cause before any redrive). A
+  wake whose object is already gone was run by an earlier delivery and
+  is done, not a throw (#1244); `timeline_db_lost <class>` is a
+  connection the database ended mid-run, after which the wake in hand
+  retries. `timeline-discord/`
   is the Discord sends themselves (a person's cross-post and a clan's
   channel), drained by the VPC-less `elixir-mcp-email-relay`, with
   `elixir-mcp-timeline-discord-dlq` (no alarm since 2026-11-03): its
