@@ -6,11 +6,10 @@
 import pg from "pg";
 import {
   S3Client,
-  GetObjectCommand,
   DeleteObjectCommand,
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
-import { makeOutbox } from "@elixir-mcp/outbox";
+import { makeOutbox, makeOutboxReader } from "@elixir-mcp/outbox";
 import {
   makeHistoryReader,
   makeStatusReader,
@@ -32,6 +31,7 @@ import { modelStorage } from "@elixir-mcp/clan/model-storage.mjs";
 import { applyPushReceipt } from "@elixir-mcp/tools/activity/push";
 import { refreshSubjectStories } from "@elixir-mcp/tools/activity/story-store";
 import { refreshClanStories } from "@elixir-mcp/tools/activity/story-clans";
+import { makeConnect } from "./connect.mjs";
 import { makeHandler } from "./handler.mjs";
 
 const s3 = new S3Client({});
@@ -56,11 +56,7 @@ const captureRun = archive
       )
   : null;
 
-async function connect() {
-  const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
-  await db.connect();
-  return db;
-}
+const connect = makeConnect(pg.Client, process.env.DATABASE_URL);
 
 const LEADERS = new Set(["leader", "coLeader"]);
 /** Does the player lead the clan, by the recorded roster? */
@@ -170,18 +166,9 @@ export const handler = makeHandler({
     refreshSubjectStories(db, "player", playerTag, opts),
   // A clan's stored stories.
   clanStories: (db, clanTag, opts) => refreshClanStories(db, clanTag, opts),
-  async readObject(obj) {
-    if (obj.bucket !== bucket) throw new Error("unknown bucket");
-    try {
-      const out = await s3.send(
-        new GetObjectCommand({ Bucket: obj.bucket, Key: obj.key }),
-      );
-      return await out.Body.transformToString();
-    } catch (err) {
-      if (err?.name === "NoSuchKey") return null;
-      throw err;
-    }
-  },
+  // Null for a wake whose object is already gone, which this role's
+  // S3 answers AccessDenied (#1244).
+  readObject: makeOutboxReader(bucket, s3),
   deleteObject: (obj) =>
     s3.send(new DeleteObjectCommand({ Bucket: obj.bucket, Key: obj.key })),
 });

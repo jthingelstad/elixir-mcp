@@ -989,6 +989,23 @@ Resources:
               - Effect: Allow
                 Action: [s3:GetObject, s3:DeleteObject]
                 Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-${AWS::AccountId}/push-receipt/*
+              # A wake delivered again after its object was deleted
+              # (#1244): S3 answers a missing key 403 to a role that
+              # cannot list, so the reader confirms the absence with an
+              # exact-key, one-result list inside the lanes it reads.
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-${AWS::AccountId}
+                Condition:
+                  StringLike:
+                    s3:prefix:
+                      - timeline-sync/*
+                      - timeline-hold/*
+                      - timeline-editor/*
+                      - discord-receipt/*
+                      - push-receipt/*
+                  NumericLessThanEquals:
+                    s3:max-keys: "1"
               # A clan model's run, raw, for the quality ledger: written
               # once, kept 30 days by the archive's lifecycle.
               - Effect: Allow

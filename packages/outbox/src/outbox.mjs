@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import {
   S3Client,
+  GetObjectCommand,
   PutObjectCommand,
   ListObjectsV2Command,
 } from "@aws-sdk/client-s3";
@@ -60,4 +61,47 @@ export async function countStuck(
     token = page.IsTruncated ? page.NextContinuationToken : undefined;
   } while (token);
   return stuck;
+}
+
+/**
+ * The receiving half: `read({ bucket, key })` is a lane object's text,
+ * or null once the object is gone (its wake was already run, by an
+ * earlier copy of the notification or by a run that ended before it
+ * answered the queue). A worker's role lists only its own lanes, one
+ * exact key at a time, so S3 answers a missing key AccessDenied, never
+ * NoSuchKey (#1244: such a wake threw five times and dead-lettered).
+ * An exact-key list that comes back empty proves the absence; a denied
+ * list, or anything listed, keeps the first error.
+ */
+export function makeOutboxReader(bucket, s3 = new S3Client({})) {
+  return async function read(obj) {
+    if (!bucket || obj.bucket !== bucket) throw new Error("unknown bucket");
+    try {
+      const out = await s3.send(
+        new GetObjectCommand({ Bucket: bucket, Key: obj.key }),
+      );
+      return await out.Body.transformToString();
+    } catch (err) {
+      if (["NoSuchKey", "NotFound"].includes(err?.name)) return null;
+      if (err?.name !== "AccessDenied") throw err;
+      let listed;
+      try {
+        listed = await s3.send(
+          new ListObjectsV2Command({
+            Bucket: bucket,
+            Prefix: obj.key,
+            MaxKeys: 1,
+          }),
+        );
+      } catch {
+        throw err;
+      }
+      if (
+        (listed.KeyCount ?? listed.Contents?.length) === 0 &&
+        !listed.IsTruncated
+      )
+        return null;
+      throw err;
+    }
+  };
 }
