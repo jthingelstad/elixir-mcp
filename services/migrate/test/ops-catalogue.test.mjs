@@ -13,17 +13,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { MIGRATE_OP_NAMES as dispatched, selectedOp } from "../src/lambda.mjs";
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../../..");
 const LAMBDA = "services/migrate/src/lambda.mjs";
 const CATALOGUE = ".claude/skills/ops/ops.md";
-
-// Every `if (event?.<key>)` in the handler is one op.
-const dispatched = [
-  ...readFileSync(path.join(repoRoot, LAMBDA), "utf8").matchAll(
-    /\bif\s*\(\s*event\?\.([a-z_]+)\s*\)/g,
-  ),
-].map((m) => m[1]);
 
 // Every table row whose first cell is `{name}` is one catalogued op.
 const catalogued = [
@@ -31,13 +26,6 @@ const catalogued = [
     /^\|\s*`\{([a-z_]+)\}`\s*\|/gm,
   ),
 ].map((m) => m[1]);
-
-test("the dispatcher's ops are found", () => {
-  assert.ok(
-    dispatched.includes("stats") && dispatched.includes("vacuum"),
-    `no ops parsed from ${LAMBDA}: the dispatch shape changed, so change this test's pattern with it`,
-  );
-});
 
 test("every dispatched op has a row in the catalogue", () => {
   const rows = new Set(catalogued);
@@ -66,4 +54,11 @@ test("each op has one row", () => {
     [],
     `catalogued more than once in ${CATALOGUE}: ${twice.join(", ")}`,
   );
+});
+
+test("dispatch priority follows the existing operation order, independent of payload order", () => {
+  assert.equal(selectedOp({ seed: true, stats: true }), "stats");
+  assert.equal(selectedOp({ stats: false, seed: true }), "seed");
+  assert.equal(selectedOp({ unknown: true }), undefined);
+  assert.equal(selectedOp({}), undefined);
 });

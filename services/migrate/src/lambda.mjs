@@ -107,6 +107,144 @@ export async function handler(event, context) {
  *  answer and the connection close after its vacuums. */
 const LAMBDA_MARGIN_MS = 30_000;
 
+// Some ops accept true as a shorthand for their default options.
+const withOptions = (run) => (url, value) =>
+  run(url, value === true ? {} : value);
+
+// Order is the dispatch priority when a payload names multiple operations.
+const OPERATIONS = {
+  reference_seed_preview: (url, options) =>
+    cardRolesImport(url, { ...options, preview: true }),
+  clan_maintenance: clanMaintenance,
+  inspect: (url) => inspect(url),
+  account_follow: accountFollowOp,
+  stats: (url) => stats(url),
+  // Counts and sizes per declared table; deletes nothing.
+  retention_dry_run: (url) => retentionDryRunOp(url),
+  // Read only: what the read facts do not cover yet.
+  read_facts_check: (url) => readFactsCheckOp(url),
+  // Writes admitted_read_day and battlelog_read_gap only (0259).
+  read_facts_backfill: withOptions(readFactsBackfillOp),
+  // Sizes only - no payloads - so the whole answer is loggable.
+  tables: (url) => tables(url),
+  // Normalized statement text and counters only, no parameter values,
+  // so the whole answer is loggable.
+  statements: withOptions(statements),
+  poll_state: pollStateOp,
+  ledger,
+  sessions: (url) => sessions(url),
+  probe: (url) => probe(url),
+  vacuum,
+  // Read only: the tables whose visibility map or statistics are
+  // behind, each with the {vacuum} that fixes it (vacuum.mjs).
+  visibility_check: (url) => visibilityCheck(url),
+  // Report by default; a rebuild or a leftover's drop is named
+  // (ops-reindex.mjs). Sizes and names only, so the answer is loggable.
+  reindex,
+  explain_standings: withOptions(explainStandings),
+  explain_participation: explainParticipation,
+  profile_tool: profileTool,
+  profile_read: withOptions(profileRead),
+  feedback_pending: feedbackPending,
+  discord_review: discordReview,
+  feedback_read: feedbackRead,
+  collector_token: collectorTokenOp,
+  service_token_limits: serviceTokenLimitsOp,
+  test_account: testAccountOp,
+  collector_release: collectorReleaseOp,
+  gateway_drain: gatewayDrainOp,
+  gateway_recover: gatewayRecoverOp,
+  poll_replay: withOptions(pollReplay),
+  account_email: accountEmailOp,
+  account_enroll: accountEnrollOp,
+  account_remove: async (url, options) => {
+    const { accountRemoveOp } = await import("./ops-account-remove.mjs");
+    return accountRemoveOp(url, options);
+  },
+  avatar_import: async (url, options) => {
+    const { avatarImportOp } = await import("./ops-avatar-import.mjs");
+    return avatarImportOp(url, options);
+  },
+  // Legacy Stamps for accounts made before launch (#1015, 0272):
+  // account_stamp_earned, account_stamp_fact, account_passport only.
+  passport_backfill: async (url, options) => {
+    const { passportBackfillOp } = await import("./ops-passport-backfill.mjs");
+    return passportBackfillOp(url, options);
+  },
+  // The stored Timeline's 35 days (0314, stage 1): timeline_story only.
+  timeline_story_backfill: async (url, options) => {
+    const { timelineStoryBackfillOp } =
+      await import("./ops-timeline-story.mjs");
+    return timelineStoryBackfillOp(url, options);
+  },
+  // How fresh the stored Timeline is (stage 2): counts, read only.
+  timeline_story_staleness: async (url, options) => {
+    const { timelineStoryStalenessOp } =
+      await import("./ops-timeline-story-staleness.mjs");
+    return timelineStoryStalenessOp(url, options);
+  },
+  // Existing follows to linked follows (2026-11-15): account_follow,
+  // friend claims and their account_event lines; the dry run reads.
+  linked_follow_convert: async (url, options) => {
+    const { linkedFollowConvertOp } =
+      await import("./ops-linked-follow-convert.mjs");
+    return linkedFollowConvertOp(url, options);
+  },
+  tier_census: async (url, options) => {
+    const { tierCensusOp } = await import("./ops-tier-census.mjs");
+    return tierCensusOp(url, options);
+  },
+  verified_tag_census: async (url, options) => {
+    const { verifiedTagCensusOp } =
+      await import("./ops-verified-tag-census.mjs");
+    return verifiedTagCensusOp(url, options);
+  },
+  comment_delivery: async (url, options) => {
+    const { commentDeliveryOp } = await import("./ops-comment-delivery.mjs");
+    return commentDeliveryOp(url, options);
+  },
+  funnel: async (url, options) => {
+    const { funnelOp } = await import("./ops-funnel.mjs");
+    return funnelOp(url, options);
+  },
+  account_role: accountRoleOp,
+  card_roles_import: cardRolesImport,
+  archetype_stamp: (url) => archetypeStamp(url),
+  feedback_respond: feedbackRespond,
+  tag_footprint: withOptions(tagFootprintCensus),
+  war_drift: (url) => warDrift(url),
+  capture_audit: captureAudit,
+  backends: withOptions(listBackends),
+  // No `true` shorthand: the op ends backends, so it names them
+  // (DECISIONS, incident authority: "named, never `true`"). `true`
+  // reaches the op as itself and is refused there.
+  terminate_backends: terminateBackends,
+  rewrite_table: rewriteTable,
+  audit_census: auditCensus,
+  acceptance_catalogue: acceptanceCatalogue,
+  call_sequence_census: withOptions(callSequenceCensus),
+  args_census: argsCensus,
+  refusal_census: withOptions(refusalCensus),
+  controls_census: withOptions(controlsCensus),
+  explain_timeline: withOptions(explainTimeline),
+  family_clients: async (url, options) => {
+    const { familyClients } = await import("./ops-family-clients.mjs");
+    return familyClients(url, options);
+  },
+  oauth_grants: async (url, options) => {
+    const { oauthGrants } = await import("./ops-grants.mjs");
+    return oauthGrants(url, options);
+  },
+  series_status: withOptions(seriesStatus),
+  seed,
+};
+
+export const MIGRATE_OP_NAMES = Object.freeze(Object.keys(OPERATIONS));
+
+export function selectedOp(event) {
+  return MIGRATE_OP_NAMES.find((name) => event?.[name]);
+}
+
 async function dispatch(event, context) {
   if (Object.hasOwn(event?.card_roles_import ?? {}, "preview"))
     return {
@@ -128,518 +266,21 @@ async function dispatch(event, context) {
       error: "invalid_reference_preview",
       reason: "exclusive_preview_required",
     };
-  if (event?.reference_seed_preview) {
-    const result = await cardRolesImport(process.env.DATABASE_URL, {
-      ...event.reference_seed_preview,
-      preview: true,
-    });
-    console.log(
-      JSON.stringify({
-        op: "reference_seed_preview",
-        identical: result.identical,
-        changed_rows: result.changed_rows,
-        error: result.error,
-      }),
-    );
-    return result;
-  }
-  if (event?.clan_maintenance) {
-    const result = await clanMaintenance(
-      process.env.DATABASE_URL,
-      event.clan_maintenance,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-
-  if (event?.inspect) {
-    const result = await inspect(process.env.DATABASE_URL);
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.account_follow) {
-    const result = await accountFollowOp(
-      process.env.DATABASE_URL,
-      event.account_follow,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-
-  if (event?.stats) {
-    const result = await stats(process.env.DATABASE_URL);
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.retention_dry_run) {
-    // Counts and sizes per declared table; deletes nothing.
-    const result = await retentionDryRunOp(process.env.DATABASE_URL);
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.read_facts_check) {
-    // Read only: what the read facts do not cover yet.
-    const result = await readFactsCheckOp(process.env.DATABASE_URL);
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.read_facts_backfill) {
-    // Writes admitted_read_day and battlelog_read_gap only (0259).
-    const result = await readFactsBackfillOp(
-      process.env.DATABASE_URL,
-      event.read_facts_backfill === true ? {} : event.read_facts_backfill,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.tables) {
-    // Sizes only - no payloads - so the whole answer is loggable.
-    const result = await tables(process.env.DATABASE_URL);
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.statements) {
-    // Normalized statement text and counters only, no parameter values,
-    // so the whole answer is loggable.
-    const result = await statements(
-      process.env.DATABASE_URL,
-      event.statements === true ? {} : event.statements,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.poll_state) {
-    const result = await pollStateOp(
-      process.env.DATABASE_URL,
-      event.poll_state,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.ledger) {
-    const result = await ledger(process.env.DATABASE_URL, event.ledger);
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.sessions) {
-    const result = await sessions(process.env.DATABASE_URL);
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.probe) {
-    const result = await probe(process.env.DATABASE_URL);
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.vacuum) {
-    const result = await vacuum(process.env.DATABASE_URL, event.vacuum);
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.visibility_check) {
-    // Read only: the tables whose visibility map or statistics are
-    // behind, each with the {vacuum} that fixes it (vacuum.mjs).
-    const result = await visibilityCheck(process.env.DATABASE_URL);
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.reindex) {
-    // Report by default; a rebuild or a leftover's drop is named
-    // (ops-reindex.mjs). Sizes and names only, so the answer is loggable.
-    const result = await reindex(process.env.DATABASE_URL, event.reindex);
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.explain_standings) {
-    const result = await explainStandings(
-      process.env.DATABASE_URL,
-      event.explain_standings === true ? {} : event.explain_standings,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.explain_participation) {
-    const result = await explainParticipation(
-      process.env.DATABASE_URL,
-      event.explain_participation,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.profile_tool) {
-    const result = await profileTool(
-      process.env.DATABASE_URL,
-      event.profile_tool,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.profile_read) {
-    const result = await profileRead(
-      process.env.DATABASE_URL,
-      event.profile_read === true ? {} : event.profile_read,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.feedback_pending) {
-    const result = await feedbackPending(
-      process.env.DATABASE_URL,
-      event.feedback_pending,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.discord_review) {
-    const result = await discordReview(
-      process.env.DATABASE_URL,
-      event.discord_review,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.feedback_read) {
-    const result = await feedbackRead(
-      process.env.DATABASE_URL,
-      event.feedback_read,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.collector_token) {
-    const result = await collectorTokenOp(
-      process.env.DATABASE_URL,
-      event.collector_token,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.service_token_limits) {
-    const result = await serviceTokenLimitsOp(
-      process.env.DATABASE_URL,
-      event.service_token_limits,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.test_account) {
-    const result = await testAccountOp(
-      process.env.DATABASE_URL,
-      event.test_account,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.collector_release) {
-    const result = await collectorReleaseOp(
-      process.env.DATABASE_URL,
-      event.collector_release,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.gateway_drain) {
-    const result = await gatewayDrainOp(
-      process.env.DATABASE_URL,
-      event.gateway_drain,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.gateway_recover) {
-    const result = await gatewayRecoverOp(
-      process.env.DATABASE_URL,
-      event.gateway_recover,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.poll_replay) {
-    const result = await pollReplay(
-      process.env.DATABASE_URL,
-      event.poll_replay === true ? {} : event.poll_replay,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.account_email) {
-    const result = await accountEmailOp(
-      process.env.DATABASE_URL,
-      event.account_email,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.account_enroll) {
-    const result = await accountEnrollOp(
-      process.env.DATABASE_URL,
-      event.account_enroll,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.account_remove) {
-    const { accountRemoveOp } = await import("./ops-account-remove.mjs");
-    const result = await accountRemoveOp(
-      process.env.DATABASE_URL,
-      event.account_remove,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.avatar_import) {
-    const { avatarImportOp } = await import("./ops-avatar-import.mjs");
-    const result = await avatarImportOp(
-      process.env.DATABASE_URL,
-      event.avatar_import,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.passport_backfill) {
-    // Legacy Stamps for accounts made before launch (#1015, 0272):
-    // account_stamp_earned, account_stamp_fact, account_passport only.
-    const { passportBackfillOp } = await import("./ops-passport-backfill.mjs");
-    const result = await passportBackfillOp(
-      process.env.DATABASE_URL,
-      event.passport_backfill,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.timeline_story_backfill) {
-    // The stored Timeline's 35 days (0314, stage 1): timeline_story only.
-    const { timelineStoryBackfillOp } =
-      await import("./ops-timeline-story.mjs");
-    const result = await timelineStoryBackfillOp(
-      process.env.DATABASE_URL,
-      event.timeline_story_backfill,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.timeline_story_staleness) {
-    // How fresh the stored Timeline is (stage 2): counts, read only.
-    const { timelineStoryStalenessOp } =
-      await import("./ops-timeline-story-staleness.mjs");
-    const result = await timelineStoryStalenessOp(
-      process.env.DATABASE_URL,
-      event.timeline_story_staleness,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.linked_follow_convert) {
-    // Existing follows to linked follows (2026-11-15): account_follow,
-    // friend claims and their account_event lines; the dry run reads.
-    const { linkedFollowConvertOp } =
-      await import("./ops-linked-follow-convert.mjs");
-    const result = await linkedFollowConvertOp(
-      process.env.DATABASE_URL,
-      event.linked_follow_convert,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.tier_census) {
-    const { tierCensusOp } = await import("./ops-tier-census.mjs");
-    const result = await tierCensusOp(
-      process.env.DATABASE_URL,
-      event.tier_census,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.verified_tag_census) {
-    const { verifiedTagCensusOp } =
-      await import("./ops-verified-tag-census.mjs");
-    const result = await verifiedTagCensusOp(
-      process.env.DATABASE_URL,
-      event.verified_tag_census,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.comment_delivery) {
-    const { commentDeliveryOp } = await import("./ops-comment-delivery.mjs");
-    const result = await commentDeliveryOp(
-      process.env.DATABASE_URL,
-      event.comment_delivery,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.funnel) {
-    const { funnelOp } = await import("./ops-funnel.mjs");
-    const result = await funnelOp(process.env.DATABASE_URL, event.funnel);
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.account_role) {
-    const result = await accountRoleOp(
-      process.env.DATABASE_URL,
-      event.account_role,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-
-  if (event?.card_roles_import) {
-    const result = await cardRolesImport(
-      process.env.DATABASE_URL,
-      event.card_roles_import,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.archetype_stamp) {
-    const result = await archetypeStamp(process.env.DATABASE_URL);
-    console.log(JSON.stringify(result));
-    return result;
-  }
-
-  if (event?.feedback_respond) {
-    const result = await feedbackRespond(
-      process.env.DATABASE_URL,
-      event.feedback_respond,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.tag_footprint) {
-    const result = await tagFootprintCensus(
-      process.env.DATABASE_URL,
-      event.tag_footprint === true ? {} : event.tag_footprint,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.war_drift) {
-    const result = await warDrift(process.env.DATABASE_URL);
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.capture_audit) {
-    const result = await captureAudit(
-      process.env.DATABASE_URL,
-      event.capture_audit,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.backends) {
-    const result = await listBackends(
-      process.env.DATABASE_URL,
-      event.backends === true ? {} : event.backends,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.terminate_backends) {
-    // No `true` shorthand: the op ends backends, so it names them
-    // (DECISIONS, incident authority: "named, never `true`"). `true`
-    // reaches the op as itself and is refused there.
-    const result = await terminateBackends(
-      process.env.DATABASE_URL,
-      event.terminate_backends,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.rewrite_table) {
-    const result = await rewriteTable(
-      process.env.DATABASE_URL,
-      event.rewrite_table,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-
-  if (event?.audit_census) {
-    const result = await auditCensus(
-      process.env.DATABASE_URL,
-      event.audit_census,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.acceptance_catalogue) {
-    const result = await acceptanceCatalogue(
-      process.env.DATABASE_URL,
-      event.acceptance_catalogue,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.call_sequence_census) {
-    const result = await callSequenceCensus(
-      process.env.DATABASE_URL,
-      event.call_sequence_census === true ? {} : event.call_sequence_census,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.args_census) {
-    const result = await argsCensus(
-      process.env.DATABASE_URL,
-      event.args_census,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.refusal_census) {
-    const result = await refusalCensus(
-      process.env.DATABASE_URL,
-      event.refusal_census === true ? {} : event.refusal_census,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.controls_census) {
-    const result = await controlsCensus(
-      process.env.DATABASE_URL,
-      event.controls_census === true ? {} : event.controls_census,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.explain_timeline) {
-    const result = await explainTimeline(
-      process.env.DATABASE_URL,
-      event.explain_timeline === true ? {} : event.explain_timeline,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.family_clients) {
-    const { familyClients } = await import("./ops-family-clients.mjs");
-    const result = await familyClients(
-      process.env.DATABASE_URL,
-      event.family_clients,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.oauth_grants) {
-    const { oauthGrants } = await import("./ops-grants.mjs");
-    const result = await oauthGrants(
-      process.env.DATABASE_URL,
-      event.oauth_grants,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.series_status) {
-    const result = await seriesStatus(
-      process.env.DATABASE_URL,
-      event.series_status === true ? {} : event.series_status,
-    );
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.seed) {
-    const result = await seed(process.env.DATABASE_URL, event.seed);
-    console.log(JSON.stringify(result));
+  const op = selectedOp(event);
+  if (op) {
+    const result = await OPERATIONS[op](process.env.DATABASE_URL, event[op]);
+    if (op === "reference_seed_preview") {
+      console.log(
+        JSON.stringify({
+          op,
+          identical: result.identical,
+          changed_rows: result.changed_rows,
+          error: result.error,
+        }),
+      );
+    } else {
+      console.log(JSON.stringify(result));
+    }
     return result;
   }
   // Only an empty payload migrates: {} is the deploy's call
