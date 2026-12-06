@@ -77,7 +77,15 @@ const day = (v) =>
   v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
 const month = (v) => day(v).slice(0, 7);
 const num = (v) => (v == null ? null : Number(v));
-const weekAt = (w) => w.closed_at;
+/** When a war week counts: when it closed, else when it was seen finished,
+ *  else started, as the player's recap dates it (year-recap WAR_SQL), so a
+ *  clan's weeks and a member's agree. `closed_at` is null for every week
+ *  older than the log the API served when the column arrived (0105). */
+export const weekAt = (w) =>
+  w.closed_at ?? w.finished_observed_at ?? w.started_observed_at ?? null;
+/** The same dating in SQL, over `war_week w`. */
+const WEEK_AT_SQL =
+  "coalesce(w.closed_at, w.finished_observed_at, w.started_observed_at)";
 
 /** The war part: closed weeks the clan raced in, first places, Colosseum
  *  weeks and the war trophies going in at the first and out of the last. */
@@ -109,6 +117,33 @@ function warOf(weeks) {
   return out;
 }
 
+/** Consecutive daily readings at 50 that make a clan full: a week. */
+export const FULL_RUN_DAYS = 7;
+
+/** The first day of the first run of FULL_RUN_DAYS consecutive recorded
+ *  daily readings at 50 (a week actually full), or null: one stray
+ *  reading at 50 is not the clan filling up. `members` are the year's
+ *  readings with a member count, oldest first; a day with no reading
+ *  breaks a run. */
+export function fullFrom(members) {
+  let start = null;
+  let prev = null;
+  let run = 0;
+  for (const s of members) {
+    const d = Date.parse(day(s.day));
+    if (s.members >= CLAN_FULL) {
+      if (run > 0 && d - prev === DAY_MS) run += 1;
+      else {
+        run = 1;
+        start = day(s.day);
+      }
+      if (run >= FULL_RUN_DAYS) return start;
+    } else run = 0;
+    prev = d;
+  }
+  return null;
+}
+
 /** The growth part, from the daily clan readings in the year. */
 function growthOf(snaps) {
   if (snaps.length < CLAN_FLOORS.growth_days) return null;
@@ -117,8 +152,8 @@ function growthOf(snaps) {
   const members = set("members");
   if (members.length >= 2) {
     out.members = { from: members[0].members, to: members.at(-1).members };
-    const full = members.find((s) => s.members >= CLAN_FULL);
-    if (full) out.members.full_from = day(full.day);
+    const full = fullFrom(members);
+    if (full) out.members.full_from = full;
   }
   const score = set("clan_score");
   if (score.length >= 2) {
@@ -164,8 +199,8 @@ function milestonesOf(war, snaps, weeks) {
       out.push({ day: day(weekAt(w)), kind: "colosseum_won" });
   const members = snaps.filter((s) => s.members != null);
   if (members.length && members[0].members < CLAN_FULL) {
-    const full = members.find((s) => s.members >= CLAN_FULL);
-    if (full) out.push({ day: day(full.day), kind: "full", value: CLAN_FULL });
+    const full = fullFrom(members);
+    if (full) out.push({ day: full, kind: "full", value: CLAN_FULL });
   }
   const score = snaps.filter((s) => s.clan_score != null);
   if (score.length) {
@@ -525,13 +560,14 @@ export function clanRecapFacts(input) {
 // ---------------------------------------------------------------- SQL
 
 const WEEKS_SQL = `select w.season_id, w.section_index, w.is_colosseum,
-          w.started_observed_at, w.closed_at, c.rank, c.clan_score, c.trophy_change
+          w.started_observed_at, w.finished_observed_at, w.closed_at,
+          c.rank, c.clan_score, c.trophy_change
      from war_week w
      left join war_week_clan c
        on c.clan_tag = w.clan_tag and c.season_id = w.season_id
       and c.section_index = w.section_index and c.participant_clan_tag = w.clan_tag
-    where w.clan_tag = $1 and w.closed_at >= $2::timestamptz and w.closed_at < $3::timestamptz
-    order by w.closed_at, w.season_id, w.section_index`;
+    where w.clan_tag = $1 and ${WEEK_AT_SQL} >= $2::timestamptz and ${WEEK_AT_SQL} < $3::timestamptz
+    order by ${WEEK_AT_SQL}, w.season_id, w.section_index`;
 
 const SNAPS_SQL = `select day, clan_score, members, required_trophies, donations_per_week
      from clan_snapshot_daily
@@ -570,7 +606,7 @@ const PARTICIPATION_SQL = `select wp.player_tag, wp.season_id, wp.section_index,
      join war_week w on w.clan_tag = wp.clan_tag and w.season_id = wp.season_id
                     and w.section_index = wp.section_index
     where wp.clan_tag = $1 and wp.player_tag = any($4::text[])
-      and w.closed_at >= $2::timestamptz and w.closed_at < $3::timestamptz`;
+      and ${WEEK_AT_SQL} >= $2::timestamptz and ${WEEK_AT_SQL} < $3::timestamptz`;
 
 const ROLES_SQL = `select player_tag, role_before, role_after,
           coalesce(occurred_at, window_end) as at
@@ -693,7 +729,7 @@ export async function yourPartInClan(
        join war_week w on w.clan_tag = wp.clan_tag and w.season_id = wp.season_id
                       and w.section_index = wp.section_index
       where wp.clan_tag = $1 and wp.player_tag = $2
-        and w.closed_at >= $3::timestamptz and w.closed_at < $4::timestamptz`,
+        and ${WEEK_AT_SQL} >= $3::timestamptz and ${WEEK_AT_SQL} < $4::timestamptz`,
     [clanTag, playerTag, from, to],
   );
   const { rows: reads } = await db.query(
