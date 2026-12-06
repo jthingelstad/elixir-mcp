@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { eventOps } from "../../jobs/src/job-plan.mjs";
 import {
   FUNCTIONS,
   READ_KEYS,
@@ -32,24 +33,17 @@ test("op: the allowlist names only keys the dispatchers still have", () => {
       ).matchAll(/\bif\s*\(\s*event\?\.([a-z_]+)\s*\)/g),
     ].map((m) => m[1]),
   );
-  const jobs = new Set(
-    [
-      ...readFileSync(
-        path.join(repoRoot, "services/jobs/src/index.mjs"),
-        "utf8",
-      ).matchAll(/\bevent\?\.([a-z_]+)/g),
-    ].map((m) => m[1]),
-  );
-  assert.ok(migrate.has("stats") && jobs.has("shape_census"));
+  const isJob = (key) => eventOps({ [key]: true }).includes(key);
+  assert.ok(migrate.has("stats") && isJob("shape_census"));
   // Retired 2026-11-13: the jobs dispatcher no longer answers it.
-  assert.equal(jobs.has("series_metrics"), false);
+  assert.equal(isJob("series_metrics"), false);
   assert.deepEqual(
     READ_KEYS.migrate.filter((k) => !migrate.has(k)),
     [],
     "a read op the migrate dispatcher no longer has",
   );
   assert.deepEqual(
-    READ_KEYS.jobs.filter((k) => !jobs.has(k)),
+    READ_KEYS.jobs.filter((k) => !isJob(k)),
     [],
     "a read op the jobs dispatcher no longer has",
   );

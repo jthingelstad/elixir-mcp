@@ -30,6 +30,9 @@
  *  docs/notes/2026-11-14-jobs-fail-fast.md says how each was chosen. */
 import { AsyncLocalStorage } from "node:async_hooks";
 import pg from "pg";
+import { limitsFor } from "./job-plan.mjs";
+
+export { JOB_LIMITS, limitsFor } from "./job-plan.mjs";
 
 /** A new connection that has not finished TLS and auth by now is not
  *  coming: the micro answers in well under a second when it is up. */
@@ -45,60 +48,6 @@ const END_MS = 2_000;
 const LAMBDA_MARGIN_MS = 30_000;
 
 const S = 1000;
-const TICK = { statementMs: 30 * S, runMs: 240 * S };
-const LIGHT = { statementMs: 60 * S, runMs: 300 * S };
-const MAIL = { statementMs: 60 * S, runMs: 600 * S };
-const HEAVY = { statementMs: 300 * S, runMs: 600 * S };
-
-/** Per op: the server's statement_timeout and the run's deadline. */
-export const JOB_LIMITS = Object.freeze({
-  // Every minute or five: a few rows each.
-  collector_upgrades: TICK,
-  feedback_answers: TICK,
-  web_push: TICK,
-  discord_sittings: TICK,
-  story_sweep: TICK,
-  // Hourly and by hand: indexed deletes and small reads. The record
-  // reader in the Clan run budgets its own reads at 15 s.
-  sweep_operational: LIGHT,
-  sweep_fleet: LIGHT,
-  newsletter_sync: LIGHT,
-  clan_evaluate: LIGHT,
-  // Retention batches set their own 20 s and 60 s locally, and the run
-  // stops itself at 120 s; the session limit sits above both.
-  retention_trim: { statementMs: 90 * S, runMs: 300 * S },
-  // A week's form (0311): one counting statement per 50 players, each a
-  // few index reads a player; the run stops 60 s before its deadline and
-  // the async retry runs the week again (idempotent).
-  week_form: { statementMs: 90 * S, runMs: 300 * S },
-  // A mail run is many short statements; it stops taking recipients
-  // 90 s before its deadline and the async retry carries on.
-  email: MAIL,
-  // The activity mail builds each due person's bell week (a few each
-  // hour), so it takes a mail run's budget.
-  activity_mail: MAIL,
-  // Whole-table analytics and the payload sweep's anti-join: unchanged
-  // from the function's 300 s ceiling until the jobs log shows them
-  // shorter.
-  sweep_payloads: HEAVY,
-  public_stats: HEAVY,
-  capture_efficiency: HEAVY,
-  shape_census: HEAVY,
-  archetype_stamp: HEAVY,
-});
-
-/** Limits for a run's ops: the widest of each, so a combined event
- *  (the hourly sweeps, the upgrade drain with feedback answers) never
- *  cuts the heavier op short. Unknown ops take the light limits. */
-export function limitsFor(ops) {
-  const list = (Array.isArray(ops) ? ops : [ops]).map(
-    (op) => JOB_LIMITS[op] ?? LIGHT,
-  );
-  return {
-    statementMs: Math.max(...list.map((l) => l.statementMs)),
-    runMs: Math.max(...list.map((l) => l.runMs)),
-  };
-}
 
 /** The error a run fails with when it is cut off. */
 export class JobAbortedError extends Error {
