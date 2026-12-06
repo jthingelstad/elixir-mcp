@@ -211,6 +211,18 @@ export function analyticsLocation(
     url.searchParams.set("id", decodeURIComponent(segments[4]));
     return { path: "/home/session", url: url.toString() };
   }
+  // A year recap (2026-12-06) is one page, /home/year; the year is its
+  // record, and the player's tag rides in the path only.
+  if (
+    segments[0] === "home" &&
+    segments[1] === "player" &&
+    /^20[0-9]{2}$/.test(segments[3] ?? "") &&
+    segments.length === 4
+  ) {
+    const url = new URL("/home/year", origin);
+    url.searchParams.set("id", segments[3]);
+    return { path: "/home/year", url: url.toString() };
+  }
   // Capability tokens never enter measurement URLs or referrers.
   if (segments[0] === "share")
     return { path: "/share", url: new URL("/share", origin).toString() };

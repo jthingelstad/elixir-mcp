@@ -257,6 +257,16 @@ export const usePlayerPage = (tag) =>
     staleTime: 30_000,
   });
 
+/** A player's year recap (2026-12-06): one read, kept a while, since the
+ *  nightly run is the only writer. The page reads its status for a 404. */
+export const useYearRecap = (tag, year) =>
+  useQuery({
+    queryKey: ["me", "year-recap", tag ?? "", year ?? null],
+    queryFn: answered(() => api.yearRecap(tag, year)),
+    enabled: Boolean(tag) && Number.isInteger(year),
+    staleTime: 10 * 60_000,
+  });
+
 export const PLAYER_PAIR_KEY = ["me", "player-pair"];
 export const usePlayerPair = (tag, as) =>
   useQuery({

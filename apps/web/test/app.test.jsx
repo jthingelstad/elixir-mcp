@@ -613,6 +613,7 @@ test("the route table has no page under /console: the Console folded", async () 
     "home/item/$id",
     "home/passport",
     "home/player/$tag",
+    "home/player/$tag/$year",
     "home/player/$tag/session/$id",
     "home/post/$id",
     "home/you",

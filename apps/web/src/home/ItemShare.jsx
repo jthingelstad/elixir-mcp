@@ -19,8 +19,34 @@ export function ItemShare({ it, battle, onReady, compact = false }) {
   );
 }
 
-/** A target owns its cached capability and every pending side effect. */
-function ShareAction({ it, battle, onReady, compact }) {
+/** A player's year recap (2026-12-06): the same opaque link, minted for
+ *  the recap by subject and year. The link carries the recap's game facts
+ *  and the player's game name, nothing else, and no invite code. */
+export function RecapShare({ tag, year, onReady }) {
+  return (
+    <ShareAction
+      primary
+      key={`recap:${tag}:${year}`}
+      request={{ source: "recap", subject: { kind: "player", tag }, year }}
+      alt={`A ${year} year in Clash Royale, shared on Elixir`}
+      label="Share"
+      onReady={onReady}
+    />
+  );
+}
+
+/** A target owns its cached capability and every pending side effect.
+ *  `request` is the mint's body when the target is not a Timeline item. */
+function ShareAction({
+  it,
+  battle,
+  onReady,
+  compact = false,
+  request = null,
+  alt = "A Timeline item shared on Elixir",
+  label = null,
+  primary = false,
+}) {
   const [state, setState] = useState("idle");
   const [url, setUrl] = useState(null);
   const busy = useRef(false);
@@ -42,22 +68,23 @@ function ShareAction({ it, battle, onReady, compact }) {
           it?.subjects?.find((s) => s.tag === it.subject_tag) ??
           it?.subjects?.[0];
         const out = await api.shareItem(
-          battle
-            ? { source: "battle", battle_ref: battle.id }
-            : {
-                item_id: it.id,
-                kind: it.kind,
-                source:
-                  it.kind === "post"
-                    ? "post"
-                    : it.section === "people"
-                      ? "people"
-                      : "game",
-                post_id: it.post?.id,
-                subject,
-                account: it.facts?.account_id,
-                at: it.facts?.started_at ?? it.sort_at ?? it.at,
-              },
+          request ??
+            (battle
+              ? { source: "battle", battle_ref: battle.id }
+              : {
+                  item_id: it.id,
+                  kind: it.kind,
+                  source:
+                    it.kind === "post"
+                      ? "post"
+                      : it.section === "people"
+                        ? "people"
+                        : "game",
+                  post_id: it.post?.id,
+                  subject,
+                  account: it.facts?.account_id,
+                  at: it.facts?.started_at ?? it.sort_at ?? it.at,
+                }),
         );
         if (!active.current) return;
         if (!out.ok || !out.data?.url) throw new Error("unavailable");
@@ -103,9 +130,19 @@ function ShareAction({ it, battle, onReady, compact }) {
     <span className="kit-item-share">
       <button
         type="button"
-        className="btn btn--quiet btn--sm kit-item-share__action"
+        className={
+          primary
+            ? "btn btn--primary kit-item-share__action"
+            : label
+              ? "btn btn--sm kit-item-share__action"
+              : "btn btn--quiet btn--sm kit-item-share__action"
+        }
         aria-label={
-          compact ? (feedback ?? "Share") : feedback ? undefined : "Share"
+          compact
+            ? (feedback ?? "Share")
+            : feedback || label
+              ? undefined
+              : "Share"
         }
         title={feedback ?? "Share"}
         disabled={state === "pending"}
@@ -115,7 +152,11 @@ function ShareAction({ it, battle, onReady, compact }) {
           name={state === "copied" || state === "shared" ? "check" : "share-2"}
           size={20}
         />
-        {compact ? <span className="sr-only">{feedback}</span> : feedback}
+        {compact ? (
+          <span className="sr-only">{feedback}</span>
+        ) : (
+          (feedback ?? label)
+        )}
       </button>
       <span className="kit-item-share__details">
         {state === "error" ? (
@@ -140,7 +181,7 @@ function ShareAction({ it, battle, onReady, compact }) {
             </a>
             <CopyButton
               label="Copy for a post"
-              text={`<a href="${url}"><img src="${url}.png" alt="A Timeline item shared on Elixir" width="1200" height="630"></a>`}
+              text={`<a href="${url}"><img src="${url}.png" alt="${alt}" width="1200" height="630"></a>`}
             />
           </>
         ) : null}

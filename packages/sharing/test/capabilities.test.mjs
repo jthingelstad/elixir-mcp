@@ -156,3 +156,45 @@ test("a capability read rejects malformed ids without querying and bounds retain
     null,
   );
 });
+
+test("a recap id is a recap share's alone, and a recap share takes no other (0325)", async () => {
+  const db = { query: () => assert.fail("an invalid target queried storage") };
+  const recap = {
+    itemId: "yr_player_0QU8VGV_2026",
+    kind: "year_recap",
+    source: "recap",
+    subjectKind: "player",
+    subjectTag: "#0QU8VGV",
+    anchorAt: "2026-01-01T00:00:00.000Z",
+  };
+  await assert.rejects(
+    ensureShare(db, { ...target, itemId: recap.itemId }),
+    /invalid shared item/,
+  );
+  await assert.rejects(
+    ensureShare(db, { ...recap, itemId: ID }),
+    /invalid shared item/,
+  );
+  const stored = [];
+  const ok = await ensureShare(
+    {
+      async query(sql, params) {
+        stored.push(params);
+        return { rows: [{ share_id: TOKEN }] };
+      },
+    },
+    recap,
+  );
+  assert.equal(ok.id, TOKEN);
+  assert.deepEqual(stored[0].slice(1), [
+    "yr_player_0QU8VGV_2026",
+    "year_recap",
+    "recap",
+    "player",
+    "#0QU8VGV",
+    null,
+    null,
+    null,
+    "2026-01-01T00:00:00.000Z",
+  ]);
+});

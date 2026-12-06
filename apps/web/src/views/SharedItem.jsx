@@ -8,6 +8,7 @@ import { useMe } from "../App.jsx";
 import { followMeHref } from "../lib/player.js";
 import { BattleView } from "./Battle.jsx";
 import { FeedItem } from "../home/FeedItem.jsx";
+import { recapFromShared, YearRecapView } from "../home/YearRecap.jsx";
 import { memberPostKey, useMemberPost } from "../lib/queries.js";
 
 export function SharedItemPage() {
@@ -88,8 +89,14 @@ export function SharedItem({
         </Panel>
       ) : (
         <>
-          <p className="kit-tiny">{when(read.item.at)}</p>
-          {read.item.kind === "battle" ? (
+          {read.item.at ? (
+            <p className="kit-tiny">{when(read.item.at)}</p>
+          ) : null}
+          {read.item.kind === "year_recap" ? (
+            // A player's year (0325): the summary and every card, with
+            // their game name and game facts alone.
+            <YearRecapView recap={recapFromShared(read.item)} publicView />
+          ) : read.item.kind === "battle" ? (
             <BattleView
               read={read.item}
               me={{ authenticated: false }}
@@ -126,7 +133,9 @@ export function SharedItem({
                   <Link className="btn btn--primary" to={read.member_url}>
                     {read.item?.kind === "battle"
                       ? "Open battle"
-                      : "Open item and comments"}
+                      : read.item?.kind === "year_recap"
+                        ? "Open their year"
+                        : "Open item and comments"}
                   </Link>
                 ) : null}
                 <SharedFollow item={read?.item} claims={me.claims} />

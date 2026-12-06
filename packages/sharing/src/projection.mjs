@@ -5,9 +5,10 @@
 import { readPostMoment } from "@elixir-mcp/posts/moment";
 import { ATTESTED_FACT_TYPES } from "@elixir-mcp/contracts";
 import { TIMELINE_KIND_SCHEMAS } from "@elixir-mcp/tools/activity/schemas";
+import { recapItemId } from "./paths.mjs";
 
 const PEOPLE = new Set(["player_verified", "stamp_earned", "place_set"]);
-const PRIVATE =
+export const PRIVATE =
   /nickname|email|account|passport|comment|cheer|following|location|latitude|longitude|hold|note|secret|token|report|moderation|can_/i;
 const pick = (value, keys) =>
   Object.fromEntries(
@@ -108,4 +109,39 @@ export function publicItem(it) {
     out.facts = pick(it.facts, [...schema.facts, ...(schema.optional ?? [])]);
   }
   return out;
+}
+
+/**
+ * A player's year recap, shared (0325; Jamie, 2026-12-06: "we're fine
+ * sharing all this... It's the intention"): the stored recap's game facts
+ * and the player's game name, with the catalog's names and the mirror's
+ * art paths for the cards and badges it shows. Never an account fact, a
+ * nickname or an email: the reader (services/web-api year-recap-view)
+ * reads none, and the same key filter as every shared item runs over the
+ * facts all the same. Null without a subject, a year or facts.
+ */
+export function publicRecap(recap) {
+  const id = recapItemId("player", recap?.player_tag, recap?.year);
+  if (!id || !recap.facts || typeof recap.facts !== "object") return null;
+  return {
+    id,
+    kind: "year_recap",
+    year: recap.year,
+    subject_tag: recap.player_tag,
+    subjects: [
+      {
+        kind: "player",
+        tag: recap.player_tag,
+        ...(recap.name ? { name: recap.name } : {}),
+      },
+    ],
+    recap: clean(recap.facts),
+    cards: (recap.cards ?? []).map((c) => pick(c, ["id", "name"])),
+    badge_art: (recap.badge_art ?? []).map((b) =>
+      pick(b, ["name", "level", "art"]),
+    ),
+    mastery_cards: (recap.mastery_cards ?? []).map((m) =>
+      pick(m, ["badge", "card_id"]),
+    ),
+  };
 }

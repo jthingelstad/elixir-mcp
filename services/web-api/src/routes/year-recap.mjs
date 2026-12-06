@@ -3,14 +3,13 @@
  *  Signed in, like the player page: game facts are open to every member,
  *  and a recap is a player's game facts only (no account facts in this
  *  version). No row is a 404: the player was below the floor, or nobody
- *  has computed theirs yet. One charge on the website's hourly bucket. */
+ *  has computed theirs yet. One charge on the website's hourly bucket.
+ *  With the facts: the player's game name and the cards' and badges'
+ *  names and art the page draws (year-recap-view.mjs). */
 import { DISCLAIMER, normalizeTag } from "@elixir-mcp/contracts";
-import {
-  RECAP_VERSION,
-  RECAP_YEAR,
-  readYearRecap,
-} from "@elixir-mcp/record/year-recap";
+import { RECAP_YEAR } from "@elixir-mcp/record/year-recap";
 import { json } from "../http.mjs";
+import { readRecapView } from "../year-recap-view.mjs";
 import { webRate } from "../web-reads.mjs";
 
 const tagOf = (raw) => {
@@ -34,22 +33,14 @@ export function yearRecapRoutes({ resolveAccount }) {
         return json(400, { error: "invalid_year" });
       if (!(await webRate(db, account)))
         return json(429, { error: "rate_limited" });
-      const row = await readYearRecap(db, { kind: "player", tag, year });
       // A row of a shape this build does not know is not served.
-      if (!row || row.version !== RECAP_VERSION)
+      const view = await readRecapView(db, { tag, year });
+      if (!view)
         return json(404, {
           error: "not_found",
           message: "Elixir has no recap of that player's year.",
         });
-      return json(200, {
-        player_tag: row.subject_tag,
-        year: row.year,
-        version: row.version,
-        computed_at: row.computed_at.toISOString(),
-        frozen_at: row.frozen_at?.toISOString() ?? null,
-        facts: row.facts,
-        disclaimer: DISCLAIMER,
-      });
+      return json(200, { ...view, disclaimer: DISCLAIMER });
     },
   };
 }

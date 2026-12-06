@@ -8,6 +8,7 @@ import { withCheers } from "../cheers.mjs";
 import { withComments } from "../comments.mjs";
 import { json } from "../http.mjs";
 import { namedShell } from "./battle.mjs";
+import { recapLine } from "@elixir-mcp/ui/year-recap";
 
 const PRIVATE = { "cache-control": "private, no-store" };
 const PUBLIC = {
@@ -103,14 +104,20 @@ export function itemSharingRoutes({
       }
       const who = shared.item.subjects?.find((s) => s.kind === "player")?.name;
       const title =
-        shared.item.kind === "post"
-          ? `${who ?? "A player"} ${shared.item.post.question ? "asked a question" : "posted"}`
-          : who
-            ? `${who} on Elixir`
-            : "A Timeline update on Elixir";
-      const description = String(
-        shared.item.post?.text ?? shared.item.text ?? "",
-      ).slice(0, 240);
+        shared.item.kind === "year_recap"
+          ? `${who ?? "A player"}'s ${shared.item.year} in Elixir`
+          : shared.item.kind === "post"
+            ? `${who ?? "A player"} ${shared.item.post.question ? "asked a question" : "posted"}`
+            : who
+              ? `${who} on Elixir`
+              : "A Timeline update on Elixir";
+      const description =
+        shared.item.kind === "year_recap"
+          ? recapLine(shared.item.year, shared.item.recap)
+          : String(shared.item.post?.text ?? shared.item.text ?? "").slice(
+              0,
+              240,
+            );
       const html = namedShell(
         await siteShell(),
         {},
