@@ -177,6 +177,12 @@ const OPERATIONS = {
       await import("./ops-timeline-story.mjs");
     return timelineStoryBackfillOp(url, options);
   },
+  // One player's stored year recap and the run's last attempt (2026-12-06):
+  // read only.
+  year_recap_read: async (url, options) => {
+    const { yearRecapRead } = await import("./ops-year-recap.mjs");
+    return yearRecapRead(url, options);
+  },
   // How fresh the stored Timeline is (stage 2): counts, read only.
   timeline_story_staleness: async (url, options) => {
     const { timelineStoryStalenessOp } =

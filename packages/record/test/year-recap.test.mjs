@@ -399,3 +399,54 @@ test("a session splits at exactly thirty minutes", () => {
     started_at: iso(t0),
   });
 });
+
+test("a reading counts by when it was observed, never by its game day's date", () => {
+  // Snapshot rows are keyed by game day (10:00Z to 10:00Z), so the row of
+  // 2026-12-31 can hold a read of 2027-01-01 06:00Z, and the row of
+  // 2025-12-31 one of 2026-01-01 06:00Z.
+  const battles = play({ start: "2026-02-01", days: 40, perDay: 2 });
+  const read = (date, from, to, extra) => ({
+    ...snap(date, extra),
+    read_from: from,
+    read_to: to ?? from,
+  });
+  const facts = playerRecapFacts({
+    year: 2026,
+    battles,
+    snapshots: [
+      // Wholly in 2025: never read.
+      read("2025-12-30", "2025-12-30T20:00:00Z", null, { wins: 1 }),
+      // Its profile was read in 2025, its roster numbers in 2026: part
+      // of it is last year's, so it is not this year's first reading.
+      read("2025-12-31", "2025-12-31T23:00:00Z", "2026-01-01T02:00:00Z", {
+        wins: 2,
+      }),
+      // The 2025-12-31 game day, observed on the year's first morning.
+      read("2025-12-31", "2026-01-01T06:00:00Z", null, { wins: 900 }),
+      read("2026-06-01", "2026-06-01T12:00:00Z", null, { wins: 1000 }),
+      read("2026-12-30", "2026-12-31T08:00:00Z", null, { wins: 1200 }),
+      // The 2026-12-31 game day, observed on 2027's first morning.
+      read("2026-12-31", "2027-01-01T06:00:00Z", null, { wins: 5000 }),
+      // No stamps at all: its game day runs into 2027, so it may be 2027's.
+      snap("2026-12-31", { wins: 6000 }),
+    ],
+  });
+  assert.deepEqual(facts.activity.wins, {
+    count: 300,
+    from: 900,
+    to: 1200,
+    since: "2026-01-01",
+  });
+  assert.equal(facts.since.reads, "2026-01-01");
+  // An unstamped row wholly inside the year still counts, by its game day.
+  const old = playerRecapFacts({
+    year: 2026,
+    battles,
+    snapshots: [
+      snap("2026-03-01", { wins: 10 }),
+      snap("2026-12-30", { wins: 20 }),
+    ],
+  });
+  assert.equal(old.activity.wins.count, 10);
+  assert.equal(old.activity.wins.since, "2026-03-01");
+});

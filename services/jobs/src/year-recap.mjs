@@ -3,20 +3,19 @@
  *  the floor, frozen rows never rewritten (0323,
  *  @elixir-mcp/record/year-recap). By hand, {year_recap: {player_tag}}
  *  computes one named player's now (a player added later gets theirs
- *  then), {year_recap: {after}} carries a run on from a tag, and
- *  {year_recap: {year}} names a year (2026 at the earliest, never one
- *  that has not started).
+ *  then), and {year_recap: {year}} names a year (2026 at the earliest,
+ *  never one that has not started).
  *
  *  Idempotent: a second run computes the same facts and writes nothing.
- *  A run that stops short (the deadline) fails the invocation, and the
- *  async retry runs again from the start, which rewrites nothing it
- *  already wrote. */
+ *  Players are taken stalest first (never computed, then by their last
+ *  computation, 0324), so a run that stops short at its deadline is a
+ *  normal partial result, not a failure: it says how many are left, and
+ *  the next run starts with them. */
 import { normalizeTag } from "@elixir-mcp/contracts";
 import { RECAP_YEAR, storeYearRecaps } from "@elixir-mcp/record/year-recap";
 import { openJobsClient } from "./db.mjs";
 
-/** The run's arguments from its payload: `true`, or {year?, player_tag?,
- *  after?}. */
+/** The run's arguments from its payload: `true`, or {year?, player_tag?}. */
 export function yearRecapSpec(spec, nowMs = Date.now()) {
   const value = spec === true || spec == null ? {} : spec;
   const year = value.year ?? RECAP_YEAR;
@@ -30,7 +29,6 @@ export function yearRecapSpec(spec, nowMs = Date.now()) {
     year,
     playerTag:
       value.player_tag == null ? null : normalizeTag(String(value.player_tag)),
-    after: typeof value.after === "string" ? value.after : "",
   };
 }
 

@@ -67,8 +67,11 @@ ledger should drain, and both doors should serve.
   into `player_week_form`; idempotent, so a by-hand
   `{week_form: {week_start}}` rerun of a closed week is safe), and the
   nightly year recap (06:35Z, `{year_recap}`, every followed player's
-  recap of the year into `year_recap`, frozen rows untouched; idempotent,
-  and `{year_recap: {player_tag}}` computes one player's now). The stamp's log carries `archetype_stamp`, the decks
+  recap of the year into `year_recap`, frozen rows untouched; idempotent;
+  never-computed players first, then the oldest attempt in
+  `year_recap_attempt`, so a run out of time logs `year_recap_incomplete`
+  with how many remain and the next night carries on; and
+  `{year_recap: {player_tag}}` computes one player's now). The stamp's log carries `archetype_stamp`, the decks
   re-stamped after a vocabulary
   or grammar change: a non-zero `written` on a day with neither, and no
   deploy, needs a reason. The hourly operational sweep carries the war

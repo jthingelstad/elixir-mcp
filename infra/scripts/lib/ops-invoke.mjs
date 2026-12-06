@@ -100,6 +100,11 @@ const MIGRATE_READS = {
   discord_review: anyArgs,
   poll_state: anyArgs,
   backends: anyArgs,
+  year_recap_read: (v) =>
+    exactly(v, {
+      player_tag: (t) => typeof t === "string",
+      year: Number.isInteger,
+    }),
   retention_dry_run: (v) => v === true,
   visibility_check: (v) => v === true,
   timeline_story_staleness: (v) =>
