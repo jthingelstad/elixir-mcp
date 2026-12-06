@@ -8,7 +8,7 @@
         "infra/scripts/*.mjs",
         "infra/scripts/lib/every-file-reported.mjs"
       ],
-      "project": ["infra/scripts/**/*.mjs"]
+      "project": ["infra/scripts/**/*.mjs", "infra/test-support/**/*.mjs"]
     },
     "apps/site": {
       "entry": ["src/_data/*.js", "test/**/*.test.mjs"],
