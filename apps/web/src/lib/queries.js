@@ -777,8 +777,7 @@ export const useMemberPost = (id) =>
     enabled: Boolean(id),
   });
 
-/** After a post is written, deleted or reported: Home's feed and every
- *  list of posts read again. */
+/** After a post is written, deleted or reported, refresh the query cache. */
 export function usePostsChanged() {
   const queryClient = useQueryClient();
   return useCallback(async () => {
@@ -791,7 +790,7 @@ export function usePostsChanged() {
         queryKey: ["me", "clan", "record"],
         predicate: (q) => q.queryKey[4] === "feed",
       },
-      { queryKey: keys.feed },
+      {}, // The existing cache-wide refresh also covers reads outside the feeds.
       { queryKey: HOME_FEED_KEY },
     ];
     await Promise.all(

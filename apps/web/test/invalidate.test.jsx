@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { useQuery } from "@tanstack/react-query";
 import { act, fireEvent, screen } from "@testing-library/react";
-import { useInvalidate } from "../src/lib/queries.js";
+import { useInvalidate, usePostsChanged } from "../src/lib/queries.js";
 import { renderWithProviders } from "./helpers.jsx";
 
 // A write that lands while the page's first read is still in flight:
@@ -42,4 +42,20 @@ test("invalidate after a write refetches even when the first read is still in fl
     await invalidations[0];
   });
   expect(await screen.findByText("rows: ui-platform")).toBeTruthy();
+});
+
+test("a post change marks cached reads outside the feed stale too", async () => {
+  function PostChange() {
+    const refresh = usePostsChanged();
+    return <button onClick={refresh}>Refresh after post</button>;
+  }
+  const { queryClient } = renderWithProviders(<PostChange />);
+  const key = ["public-status"];
+  queryClient.setQueryData(key, { ok: true });
+
+  await act(async () =>
+    fireEvent.click(screen.getByText("Refresh after post")),
+  );
+
+  expect(queryClient.getQueryState(key).isInvalidated).toBe(true);
 });
