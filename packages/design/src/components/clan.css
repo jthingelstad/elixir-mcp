@@ -1,0 +1,1154 @@
+/* ==================================================================
+   Clan's five tabs (the 2026-11 redesign, step 4): its head, the row a
+   page's own items share, the sub navigation under Members, Run's list
+   beside its section, and a table that reads as rows on a phone. Tokens
+   only.
+   ================================================================== */
+
+.clan-head {
+  display: grid;
+  gap: var(--s-3);
+  margin-bottom: var(--s-5);
+}
+/* The place's name leads in display type; a page inside it is a step down. */
+.clan-head ~ .kit-head .kit-head__title,
+.clan-head ~ * .kit-head__title,
+.clan-head ~ * .page__title {
+  font: 600 var(--t-h2) / 1.25 var(--font);
+  letter-spacing: -0.01em;
+}
+/* The clan's head (flat since 2026-11-13, as Home's page head): the crest,
+   who you are in it, the name in the display face, its line and facts. No
+   card, no gold edge: the name and the crest carry the clan. */
+.clan-head__card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "av who side";
+  gap: var(--s-2) var(--s-4);
+  align-items: center;
+  padding: var(--s-1) 0 0;
+}
+.clan-head__card > .kit-av {
+  grid-area: av;
+}
+.clan-head__role {
+  color: var(--ink-dim);
+  font-size: var(--t-caption);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.clan-head .clan-head__name {
+  overflow-wrap: anywhere;
+}
+.clan-head__who {
+  grid-area: who;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.clan-head__side {
+  grid-area: side;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  align-items: center;
+}
+/* The picker's "Clan" is for screen readers (2026-11-13): shown, it floated
+   above the select beside Follow; the select's own text names the clan. */
+.clan-head__picker .field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The clan's line wraps only between its parts, never inside one ("invite
+   / only"), and the roster's freshness is its quiet last part, as Home's is
+   on its title line (round two, 2026-11-13). Every part carries its "·"
+   in front; the line starts one separator to the left and clips it, so no
+   line, first or wrapped, ever starts with a dot. */
+.clan-head__line {
+  --clan-sep: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-left: calc(-1 * var(--clan-sep));
+  clip-path: inset(-100vh -100vw -100vh var(--clan-sep));
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+  line-height: 1.5;
+}
+.clan-head__part {
+  white-space: nowrap;
+}
+.clan-head__part::before,
+.clan-head__line > .kit-fresh::before {
+  content: "\00b7";
+  display: inline-block;
+  width: var(--clan-sep);
+  color: var(--ink-faint);
+  text-align: center;
+}
+.clan-head__line > .kit-fresh {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--t-body-sm);
+  /* The summary keeps its 44px target; the row does not grow by it. */
+  margin-block: -12px;
+}
+.clan-head__line .kit-fresh > summary {
+  padding: 0;
+  background: none;
+}
+/* The pop starts past the clipped separator strip (Codex on #988): at a
+   row's start the line's clip-path hides the first --clan-sep pixels. */
+.clan-head__line .kit-fresh__pop {
+  left: var(--clan-sep);
+  right: auto;
+  max-width: calc(100vw - 32px);
+}
+.clan-head__chips {
+  margin-top: var(--s-2);
+}
+.clan-head__chips:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+.clan-head__about-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 8px;
+  color: var(--ink-dim);
+}
+.clan-head__about-toggle:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+  border-radius: var(--r-control);
+}
+.clan-head__details {
+  display: grid;
+  gap: var(--s-2);
+  padding-bottom: var(--s-3);
+}
+.clan-head__details[hidden] {
+  display: none;
+}
+/* At phone width the head sits tighter, so a page's own content still
+   starts on the first screen: the crest beside the name, then Follow and
+   the picker in one row on the page's gutter. */
+@media (max-width: 760px) {
+  .clan-head {
+    gap: 6px;
+    margin-bottom: var(--s-3);
+  }
+  /* Home's density (round two, 2026-11-13): the crest beside the role and
+     name only; the clan's line, its chips and the Follow row all start on
+     the page's gutter. */
+  .clan-head__card {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "av role"
+      "av name"
+      "line line"
+      "side side";
+    align-items: center;
+    gap: 0 var(--s-3);
+  }
+  .clan-head__who {
+    display: contents;
+  }
+  .clan-head__role {
+    grid-area: role;
+    align-self: end;
+  }
+  .clan-head__name {
+    grid-area: name;
+    align-self: start;
+  }
+  .clan-head__line {
+    grid-area: line;
+    margin-top: 10px;
+  }
+  .clan-head__chips {
+    /* The chips are one row that scrolls sideways inside the head instead
+       of wrapping to four (2026-11-13); the faded edge says there is more. */
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .clan-head__side {
+    grid-area: side;
+    flex-wrap: wrap;
+    margin-top: var(--s-3);
+  }
+  .clan-head__side .clan-head__picker {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .clan-head__side .scope-select {
+    width: 100%;
+  }
+  .clan-head__card .kit-av--crest {
+    width: 48px;
+    height: 48px;
+    border-radius: var(--r-control);
+    font-size: var(--t-h2);
+  }
+  .clan-head__chips::-webkit-scrollbar {
+    display: none;
+  }
+  .clan-head__chips .kit-fact {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+/* The race bar on top of the Feed: a line, a native progress drawn like
+   .meter, and the race in one sentence, on the panel's tone like Home's
+   cards, no edge. */
+.clan-race {
+  display: grid;
+  gap: var(--s-2);
+  padding: 14px 18px;
+  border-radius: var(--r-control);
+  background: var(--panel);
+}
+.clan-race__top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+.clan-race__head {
+  font-weight: 600;
+}
+.clan-race__decks,
+.clan-race__line {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.clan-race__bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--ground-sunken);
+  color: var(--gold);
+  overflow: hidden;
+  appearance: none;
+}
+.clan-race__bar::-webkit-progress-bar {
+  background: var(--ground-sunken);
+  border-radius: var(--r-pill);
+}
+.clan-race__bar::-webkit-progress-value {
+  background: var(--gold-grad, var(--gold));
+  border-radius: var(--r-pill);
+}
+.clan-race__bar::-moz-progress-bar {
+  background: var(--gold-grad, var(--gold));
+  border-radius: var(--r-pill);
+}
+.clan-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--s-4);
+}
+.clan-subnav__find {
+  width: 200px;
+  max-width: 100%;
+}
+/* Clan ▸ Members since G6 (2026-11-12): one page, no row of pages. The
+   find sits above the roster, a page under it goes back with one link,
+   and its two foot sections are flat: a heading and space, no box and,
+   since 2026-11-13, no rule. */
+.clan-members-find {
+  margin-bottom: var(--s-3);
+}
+.clan-members-find .clan-subnav__find {
+  width: 240px;
+}
+.clan-members-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: var(--s-1);
+  color: var(--ink-dim);
+  text-decoration: none;
+}
+.clan-members-back:hover {
+  color: var(--ink);
+}
+.clan-foot {
+  display: grid;
+  gap: 10px;
+  margin-top: 28px;
+}
+.clan-foot__head {
+  margin: 0;
+  font-size: var(--t-h2);
+  font-weight: 600;
+}
+.roster-table__follow {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+/* Clan ▸ Awards: a race is a short list of place, member and figure.
+   It keeps its three columns on a phone ("fit"), the figure's second
+   line never breaks mid-phrase, and the panel's own padding is the
+   row's edge rather than a second inset (#386). */
+.awards-race .kit-table__num .page-head__note {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .kit-table--fit.awards-race td:first-child {
+    padding-left: 0;
+  }
+  .kit-table--fit.awards-race td:last-child {
+    padding-right: 0;
+  }
+}
+/* Clan > Feed: what waits for you and the clan's timeline in the main
+   column, You here and This week in a side column beside them. On a phone
+   one column in that order: the timeline first, the side cards after it,
+   as Home's (2026-11-13). */
+.clan-today {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--s-6);
+  align-items: start;
+}
+.clan-today__waiting,
+.clan-today__cards {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.clan-today__now:empty {
+  display: none;
+}
+@media (max-width: 760px) {
+  .clan-today {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.clan-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-3) var(--s-4);
+}
+.clan-row--stack {
+  display: grid;
+}
+.clan-row__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.clan-row__title {
+  font-weight: 600;
+}
+.clan-row__meta,
+.clan-row__why {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.clan-row__line {
+  overflow-wrap: anywhere;
+}
+.clan-clock {
+  display: grid;
+  gap: var(--s-1);
+}
+.clan-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--s-3) var(--s-5);
+  margin: 0 0 var(--s-4);
+}
+.clan-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.clan-preset {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: var(--control);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.clan-preset span {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.clan-preset[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.clan-preset:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+/* Run's tabs (2026-11-24): pills under the clan's tabs, wrapping onto a
+   second line on a narrow phone rather than scrolling sideways. */
+.clan-run {
+  display: grid;
+  gap: var(--s-4);
+  align-items: start;
+}
+.clan-run__tabs ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clan-run__tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit);
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--panel);
+  color: var(--ink-dim);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.clan-run__tabs a:hover {
+  color: var(--ink);
+}
+.clan-run__tabs a:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+.clan-run__tabs a[aria-current="page"] {
+  border-color: var(--accent-bright);
+  background: var(--accent-bright);
+  color: var(--ground);
+  font-weight: 600;
+}
+.clan-run__count {
+  margin-left: 6px;
+  font-size: var(--t-caption);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+.clan-run__mark {
+  margin-left: 6px;
+  color: var(--accent);
+  font-style: normal;
+}
+.clan-run__tabs a[aria-current="page"] .clan-run__mark {
+  color: inherit;
+}
+.clan-run__mark--bad {
+  color: var(--bad);
+  font-weight: 700;
+}
+.clan-run__up {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  justify-self: start;
+  min-height: 44px;
+}
+.clan-run__section {
+  display: grid;
+  gap: var(--s-4);
+  align-content: start;
+  min-width: 0;
+}
+/* The policy save bar: one row of status and buttons, raised, kept in view
+   while the draft has changes. The note and the preview sit above it. */
+.clan-save {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px var(--s-4);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--panel);
+}
+.clan-save[data-live="true"] {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  background: var(--panel-raised);
+  box-shadow:
+    inset 3px 0 0 var(--gold),
+    var(--shadow-lift);
+}
+.clan-save__status {
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.clan-save[data-live="true"] .clan-save__status {
+  color: var(--ink);
+  font-weight: 600;
+}
+.clan-save__error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.clan-save__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+/* One policy setting: its name, the box with its unit beside it, what the
+   saved policy had when the draft changed it, then its help. */
+.clan-field {
+  display: grid;
+  gap: 6px;
+}
+.clan-field__label,
+.clan-field__check {
+  font-weight: 600;
+  color: var(--ink);
+}
+.clan-field__check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 32px;
+}
+.clan-field__control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+.clan-field__control select {
+  flex: 0 1 420px;
+  min-width: 0;
+}
+.clan-field__num {
+  width: 112px;
+  font-variant-numeric: tabular-nums;
+}
+.clan-field__unit {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.clan-field__was {
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--gold-wash);
+  color: var(--gold);
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+}
+.clan-field[data-changed="true"] .input {
+  border-color: var(--gold);
+}
+.clan-field__help {
+  max-width: 68ch;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+  line-height: 1.5;
+}
+/* Saved versions, newest first. */
+.clan-versions {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clan-versions__row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: var(--s-3);
+  padding: 10px 0;
+}
+.clan-versions__v {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.clan-versions__what {
+  display: grid;
+  gap: 2px;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.clan-versions__note {
+  color: var(--ink-body);
+}
+.clan-versions__now {
+  margin-left: 6px;
+  color: var(--ok);
+  font-weight: 600;
+}
+/* The kit's switch row: the words, then the switch; the row is one target. */
+.kit-switch {
+  display: flex;
+  gap: var(--s-3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--hit);
+}
+.kit-switch__words {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.kit-switch__label {
+  color: var(--ink);
+  font-weight: 600;
+}
+.kit-switch__hint {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.kit-switch .switch {
+  flex: none;
+  width: 44px;
+  height: 26px;
+}
+.kit-switch .switch::after {
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+}
+.kit-switch .switch[aria-checked="true"]::after {
+  left: 21px;
+}
+/* A number with a 44px − and + either side. */
+.kit-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+}
+.kit-stepper__step {
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--control);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-h2);
+  cursor: pointer;
+}
+.kit-stepper__step:hover:not(:disabled) {
+  background: var(--control-hover);
+}
+.kit-stepper__step:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.kit-stepper__n {
+  width: 4.5ch;
+  min-height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+}
+.kit-stepper__n::-webkit-inner-spin-button,
+.kit-stepper__n::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+.kit-stepper__unit {
+  padding-right: var(--s-1);
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+/* A bar split into shares of a whole, its legend under it. */
+.kit-split {
+  display: grid;
+  gap: var(--s-2);
+}
+.kit-split__bar {
+  display: block;
+  width: 100%;
+  height: 14px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--ground-sunken);
+}
+.kit-split__part[data-part="0"] {
+  fill: var(--series-1);
+}
+.kit-split__part[data-part="1"] {
+  fill: var(--series-2);
+}
+.kit-split__part[data-part="2"] {
+  fill: var(--series-3);
+}
+.kit-split__part[data-part="3"] {
+  fill: var(--series-4);
+}
+.kit-split__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.kit-split__legend li {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.kit-split__legend li::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-round);
+  background: var(--series-1);
+}
+.kit-split__legend li[data-part="1"]::before {
+  background: var(--series-2);
+}
+.kit-split__legend li[data-part="2"]::before {
+  background: var(--series-3);
+}
+.kit-split__legend li[data-part="3"]::before {
+  background: var(--series-4);
+}
+.kit-split__legend b {
+  color: var(--ink);
+}
+
+/* The clan's Rules in Run: the questions, with the clan list preview and
+   the Rules check beside them on a wide screen and on top on a phone. */
+.rules {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--s-6);
+  align-items: start;
+}
+.rules__side {
+  position: sticky;
+  top: 12px;
+  display: grid;
+  gap: var(--s-4);
+}
+.rules__questions {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.rules-q {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--panel);
+  scroll-margin-top: 72px;
+}
+.rules-q[data-wrong="true"] {
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+.rules-q__head {
+  display: flex;
+  gap: var(--s-3);
+  align-items: center;
+  margin: 0;
+  font-size: var(--t-body);
+}
+.rules-q__n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-round);
+  background: var(--accent-deep);
+  color: var(--ink);
+  font-size: var(--t-body-sm);
+  font-weight: 700;
+}
+.rules-q__sub {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.rules-q__more > summary {
+  min-height: var(--hit);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--ink-link);
+  font-size: var(--t-body-sm);
+}
+.rules-q__more[open] > summary {
+  margin-bottom: var(--s-3);
+}
+.rules-q__more > div {
+  display: grid;
+  gap: var(--s-4);
+}
+.rules-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--s-2);
+}
+.rules-pick__opt {
+  display: grid;
+  gap: 2px;
+  min-height: var(--hit);
+  padding: 10px var(--s-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: var(--control);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rules-pick__opt span {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.rules-pick__opt[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-deep);
+}
+.rules-pick__opt[aria-pressed="true"] span {
+  color: var(--ink);
+}
+.rules-pick__opt:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+/* One weekly measure: its switch, then its number when it is on. */
+.rules-measure {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-2) 0;
+  box-shadow: inset 0 -1px 0 var(--line-row);
+}
+.rules-measure:last-of-type {
+  box-shadow: none;
+}
+.rules-measure .kit-switch {
+  flex: 1 1 200px;
+}
+.rules-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  align-items: center;
+  justify-content: space-between;
+}
+.rules-row__label {
+  display: grid;
+  gap: 2px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.rules-row__label span {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+  font-weight: 400;
+}
+.rules-was {
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--gold-wash);
+  color: var(--gold);
+  font-size: var(--t-caption);
+  font-weight: 600;
+}
+.rules-error {
+  margin: 0;
+  color: var(--bad);
+  font-size: var(--t-body-sm);
+}
+.rules-seats {
+  margin: 0;
+  padding: 10px var(--s-3);
+  border-radius: var(--r-control);
+  background: var(--ok-fill);
+  color: var(--ink);
+  font-size: var(--t-body-sm);
+}
+.rules-seats[data-full="true"] {
+  background: var(--warn-fill);
+}
+/* Quiet, warning and kick on one line of days. */
+.rules-days {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rules-days__step {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+  padding: var(--s-3);
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+  box-shadow: inset 0 3px 0 var(--line-strong);
+}
+.rules-days__step[data-step="warning"] {
+  box-shadow: inset 0 3px 0 var(--warn);
+}
+.rules-days__step[data-step="kick"] {
+  box-shadow: inset 0 3px 0 var(--bad);
+}
+.rules-days__name {
+  color: var(--ink-dim);
+  font-size: var(--t-caption);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+/* The Rules check. */
+.rules-check {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rules-check__item {
+  display: grid;
+  gap: var(--s-2);
+  padding: 10px var(--s-3);
+  border-radius: var(--r-control);
+  background: var(--warn-fill);
+  box-shadow: inset 3px 0 0 var(--warn);
+  font-size: var(--t-body-sm);
+}
+.rules-check__item[data-kind="invalid"] {
+  background: var(--bad-fill);
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+.rules-check__ok {
+  margin: 0;
+  color: var(--ok);
+  font-size: var(--t-body-sm);
+}
+.rules-preview {
+  display: grid;
+  gap: var(--s-2);
+}
+.rules-preview .clan-dir__tile {
+  list-style: none;
+}
+.rules-preview ul {
+  margin: 0;
+  padding: 0;
+}
+/* The sticky save bar: what changed, Undo all, Save rules. */
+.rules-save {
+  position: sticky;
+  bottom: 12px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--panel-raised);
+  box-shadow:
+    inset 3px 0 0 var(--gold),
+    var(--shadow-lift);
+}
+.rules-save__what {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: grid;
+  gap: var(--s-1);
+}
+.rules-save__count {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+.rules-save__list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.rules-save__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.rules-save__buttons .btn {
+  min-height: var(--hit);
+}
+/* The members' Rules: the clan's showcase. */
+.rules-show {
+  display: grid;
+  gap: var(--s-4);
+}
+.rules-show__head {
+  display: grid;
+  gap: var(--s-2);
+}
+.rules-show__goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rules-show__goal {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-3);
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+}
+.rules-show__goal b {
+  color: var(--ink);
+  font-size: var(--t-h2);
+  font-variant-numeric: tabular-nums;
+}
+.rules-show__goal span {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.rules-show__you {
+  color: var(--ink-body);
+  font-size: var(--t-caption);
+  font-weight: 600;
+}
+.rules-show__you[data-met="true"] {
+  color: var(--ok);
+}
+.rules-show__share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+@media (max-width: 700px) {
+  .rules {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rules__side {
+    position: static;
+    order: -1;
+  }
+  .rules-days {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rules-save {
+    bottom: 0;
+  }
+  .rules-save__buttons,
+  .rules-save__buttons .btn {
+    flex: 1 1 auto;
+  }
+}
+@media (max-width: 700px) {
+  .clan-run__tabs a {
+    padding: 0 12px;
+    font-size: var(--t-body-sm);
+  }
+  .clan-save,
+  .clan-save[data-live="true"] {
+    position: static;
+    box-shadow: inset 3px 0 0 var(--gold);
+  }
+  .clan-save:not([data-live="true"]) {
+    box-shadow: none;
+  }
+  .clan-save__buttons,
+  .clan-save__buttons .btn {
+    flex: 1 1 auto;
+  }
+  .clan-decide {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--panel-float);
+  }
+  /* A table of members and races reads as rows, each cell naming itself. */
+  .clan-rows thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .clan-rows table,
+  .clan-rows tbody,
+  .clan-rows tr,
+  .clan-rows th,
+  .clan-rows td {
+    display: block;
+    width: 100%;
+  }
+  .clan-rows table {
+    min-width: 0;
+  }
+  .clan-rows tr {
+    padding: 10px var(--s-4);
+    border-top: 1px solid var(--line-soft);
+  }
+  .clan-rows th,
+  .clan-rows td {
+    padding: 2px 0;
+    border: 0;
+    text-align: left;
+  }
+  .clan-rows td[data-label] {
+    display: flex;
+    gap: var(--s-3);
+    justify-content: space-between;
+  }
+  .clan-rows td[data-label]::before {
+    color: var(--ink-faint);
+    content: attr(data-label);
+    font-size: var(--t-body-sm);
+  }
+}

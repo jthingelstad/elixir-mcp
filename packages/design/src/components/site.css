@@ -1,0 +1,2095 @@
+/* ==================================================================
+   Carried forward from the 2026-09-05 sheet — the surfaces the handoff
+   does not redraw yet (site chrome, docs, charts, record browser). These
+   are retargeted onto the tokens above and go as their screens land.
+   ================================================================== */
+
+/* ── Type ─────────────────────────────────────────────────── */
+
+/* Clash Royale has one regular weight. Main titles use that authentic
+   face without synthetic bold or the tight tracking of a text face.
+   Section headings, names in lists and controls use Rubik. */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+h1,
+.page-title {
+  margin: 0;
+  font: 400 var(--t-h2)/1.3 var(--font-display);
+  letter-spacing: 0;
+}
+.hero-title {
+  margin: 0 0 18px;
+  font: 400 var(--t-home-title) / 1.25 var(--font-display);
+  letter-spacing: 0;
+  text-wrap: pretty;
+}
+.panel-title {
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+
+.stat__label {
+  font: 600 var(--t-caption) var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+
+.lede {
+  font-size: var(--t-body);
+  color: var(--ink-body);
+  max-width: 560px;
+  text-wrap: pretty;
+}
+.eyebrow {
+  font: 600 var(--t-caption) var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--ink-link);
+}
+/* CR tags are identifiers, not achievements — lavender mono, not gold.
+   This is a change from the current file. */
+.tag {
+  font-family: var(--font-mono);
+  font-size: var(--t-caption);
+  color: var(--ink-body);
+  font-variant-numeric: slashed-zero;
+}
+/* A tag wherever it sits (the kit's Tag, 2026-10-08): monospace with a
+   slashed zero, at the size and weight of the text around it, so a 0
+   never reads as an O, in a headline, a sentence or a table. The
+   display face and plain Inter draw both as the same round shape. */
+.cr-tag {
+  font-family: var(--font-mono);
+  font-weight: inherit;
+  font-variant-numeric: slashed-zero;
+  font-variant-ligatures: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+/* The mono runs a page writes tags into; the zero is slashed there too. */
+.mono,
+.mono-tag,
+.mono-num,
+.tag-chip,
+.account-menu__tag,
+code {
+  font-variant-numeric: slashed-zero;
+}
+/* The filled star marks what is YOURS: primary player tag, home clan,
+   your row (Lucide's star, filled; docs/design/glyphs.md). */
+.yours {
+  color: var(--gold);
+}
+.yours--star {
+  display: inline-block;
+  fill: currentColor;
+  vertical-align: -2px;
+}
+/* A Lucide chevron inside a link or button's words (back and onward):
+   on the text's line, a hair from the word. */
+:where(a, button) > svg.lucide-chevron-left,
+:where(a, button) > svg.lucide-chevron-right {
+  display: inline-block;
+  vertical-align: -0.2em;
+}
+:where(a, button) > svg.lucide-chevron-left {
+  margin-right: 2px;
+  margin-left: -3px;
+}
+
+/* ── Layout ───────────────────────────────────────────────── */
+
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.wrap {
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 var(--s-6);
+}
+main.wrap {
+  flex: 1;
+  padding: var(--s-6) var(--s-6) var(--s-12);
+}
+.wrap--prose {
+  max-width: var(--prose-max);
+}
+
+/* Page head: title, one line of context, freshness pushed right */
+.page-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: var(--s-5);
+}
+.page-head__note {
+  font-size: var(--t-body-sm);
+  color: var(--ink-faint);
+  text-wrap: pretty;
+}
+.page-head .freshness {
+  margin-left: auto;
+}
+
+/* Two-column app page: content + rail. Reflows at narrow widths —
+   do not use fixed pixel widths. */
+.cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-5);
+  align-items: flex-start;
+}
+
+/* In-page tabs — a segmented control sunk in a well. Third distinct
+   shape; used for tab sets inside a page (Activity's three tabs, meta
+   filters). */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--ground-sunken);
+  border-radius: var(--r-control);
+  max-width: 100%;
+  overflow-x: auto;
+}
+.segmented button {
+  padding: 5px var(--s-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: var(--t-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.segmented button[aria-selected="true"],
+.segmented button[aria-checked="true"] {
+  background: var(--control);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Breadcrumb trail — the record browser's navigation. On record pages
+   the tier-2 row is hidden and this replaces it. */
+.trail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--s-4);
+  font: var(--t-caption) var(--font-mono);
+  flex-wrap: wrap;
+}
+.trail a[aria-current] {
+  color: var(--ink);
+  cursor: default;
+}
+
+/* ── Panel ────────────────────────────────────────────────── */
+
+/* The honesty footnote. Every panel that shows a derived number gets
+   one. 12px, --dim, keyed with † to the value it qualifies. Never a
+   tooltip — a caveat you have to hover for is a caveat you hid. */
+.panel__note {
+  padding: 10px var(--s-4);
+  font-size: var(--t-caption);
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+
+/* ── Stat strip ───────────────────────────────────────────── */
+
+/* Corpus totals, player summary. 1px gaps over --edge-soft give hairline
+   dividers without per-cell border bookkeeping. */
+.stats > * {
+  padding: var(--s-4);
+  background: var(--panel);
+}
+
+/* ── Table ────────────────────────────────────────────────── */
+
+.tablewrap {
+  overflow-x: auto;
+}
+th {
+  text-align: left;
+  padding: var(--s-2) var(--s-3);
+  font: 600 var(--t-caption) var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+td {
+  padding: 9px var(--s-3);
+  border-top: 1px solid var(--line-row);
+}
+tbody tr:hover td {
+  background: var(--hover-row);
+}
+.num {
+  text-align: right;
+}
+/* Your row (your clan in war standings, your player in a roster) */
+tr.yours td {
+  color: var(--gold-light);
+}
+/* Empty weeks and null values stay in the table so gaps are visible */
+.nil {
+  color: var(--ink-quiet-icon);
+}
+
+/* Outcomes are text colour only — a win chip on every battle row is
+   noise. */
+.outcome {
+  font: 600 var(--t-caption) var(--font-mono);
+}
+
+/* Scope, role, kind — neutral square mono tags, no dot */
+.tag-chip {
+  padding: 2px var(--s-2);
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+  font: var(--t-caption) var(--font-mono);
+  color: var(--ink-body);
+}
+.kind-chip {
+  padding: 3px 7px;
+  border-radius: var(--r-control);
+  font: 600 var(--t-micro) var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--ink-faint);
+  background: var(--panel-raised);
+}
+
+/* ── The honesty set ─────────────────────────────────────────
+   Three components carry the product's voice. Use them everywhere the
+   copy already says "recorded battles only", "estimate", "as of". */
+
+/* Sample size — sits immediately after any rate. n<10 variant flags a
+   thin sample without hiding the number. */
+.sample {
+  padding: 1px 6px;
+  border-radius: var(--r-control);
+  font: var(--t-caption) var(--font-mono);
+  color: var(--ink-faint);
+  background: var(--panel-raised);
+}
+
+/* Caveat — dashed edge, always lowercase, in the panel head or a column
+   header. Dashed is the signal: this is a qualification, not a state. */
+.caveat {
+  padding: 1px 7px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-control);
+  font: var(--t-caption) var(--font-mono);
+  color: var(--ink-faint);
+}
+
+/* Freshness — how old is this number. green < 15m, amber < 24h,
+   neutral beyond, and "as of <date>" for snapshots. */
+.freshness--stale::before {
+  background: var(--warn);
+}
+
+/* Disclaimer — the Supercell fan-content note, on every surface. Given
+   a dignified home: its own mono UNOFFICIAL tag, above the fold of the
+   footer, never below 11.5px. */
+.disclaimer {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: var(--s-4) var(--s-6) var(--s-6);
+  flex-wrap: wrap;
+  /* The footer keeps to the same column as the top bar: full-width rule
+     and ground, content centred inside --page-max. It used to run edge to
+     edge on a wide window while the bar above it stopped at 1280px. */
+  padding-left: max(
+    var(--s-6),
+    calc((100% - var(--page-max)) / 2 + var(--s-6))
+  );
+  padding-right: max(
+    var(--s-6),
+    calc((100% - var(--page-max)) / 2 + var(--s-6))
+  );
+}
+.disclaimer__tag {
+  flex: none;
+  margin-top: 1px;
+  padding: 2px 6px;
+  border-radius: var(--r-control);
+  font: 600 var(--t-micro) var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  background: var(--panel-raised);
+}
+.disclaimer__text {
+  flex: 1 1 320px;
+  font-size: var(--t-caption);
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+.disclaimer__maker {
+  font: var(--t-caption) var(--font-mono);
+  color: var(--ink-quiet-icon);
+  white-space: nowrap;
+}
+
+/* ── Buttons ──────────────────────────────────────────────── */
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+.btn--text {
+  padding: var(--s-1) var(--s-2);
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ink-link);
+  font-size: var(--t-caption);
+  font-weight: 400;
+  box-shadow: none;
+}
+.btn--text:hover {
+  background: none;
+  color: var(--ink-link-hover);
+}
+/* The gold weight's older name (the brand moments: Sign in, request
+   access); since the flat kit it is .btn--primary's twin. */
+.btn--gold {
+  background: var(--accent-bright);
+  color: var(--ground);
+  font-weight: 600;
+  box-shadow: none;
+}
+.btn--gold:hover {
+  background: var(--ink-link-hover);
+}
+.btn:disabled {
+  background: var(--line);
+  color: var(--ink-faint);
+  cursor: default;
+  filter: none;
+}
+
+/* ── Forms ────────────────────────────────────────────────── */
+
+label {
+  display: block;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 7px 10px;
+  background: var(--ground-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-body-sm);
+  outline: none;
+}
+/* A box or a dot is its own size: the full width above is a text
+   field's, and on a checkbox it floats the box away from its label. */
+input[type="checkbox"],
+input[type="radio"] {
+  width: auto;
+}
+input.mono,
+input.mono-tag,
+input.mono-num,
+input[data-tag] {
+  font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-quiet-icon);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent-deep);
+  box-shadow: var(--ring);
+}
+textarea {
+  resize: vertical;
+}
+.field-error {
+  font-size: var(--t-caption);
+  color: var(--bad);
+}
+input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
+/* The notify bell becomes a switch — a bell glyph is a notification,
+   not a setting. */
+.switch {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--line);
+  vertical-align: middle;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-round);
+  background: var(--ink-faint);
+  transition: left 0.15s ease;
+}
+.switch[aria-checked="true"] {
+  background: var(--accent-deep);
+}
+.switch[aria-checked="true"]::after {
+  left: 14px;
+  background: var(--ink);
+}
+
+.switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Email preferences and sent records. */
+.mailprefs__head {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-6);
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.mailall {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 10px 14px;
+  border-radius: var(--r-control);
+  background: var(--panel);
+}
+.mailall__label {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.mailall__name {
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+.mailall__note {
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.mailprefs .switch {
+  flex-shrink: 0;
+}
+.mailsent {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--hit);
+  padding: 11px 0;
+  color: var(--ink-faint);
+  text-decoration: none;
+}
+.mailsent__day {
+  width: 96px;
+  flex-shrink: 0;
+  font-size: var(--t-caption);
+}
+.mailsent__subject {
+  flex-grow: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--t-body-sm);
+  color: var(--ink-body);
+}
+.mailsent:hover .mailsent__subject {
+  color: var(--ink);
+}
+/* Quota / slot meters */
+
+/* ── Notices and empty states ─────────────────────────────── */
+
+.notice {
+  display: flex;
+  gap: 10px;
+  padding: 10px var(--s-3);
+  background: var(--panel);
+  border-radius: var(--r-control);
+  font-size: var(--t-caption);
+  color: var(--ink-body);
+}
+.notice::before {
+  content: "";
+  flex: none;
+  width: 3px;
+  border-radius: var(--r-control);
+  background: var(--accent);
+}
+
+/* ── Record browser (Explore) ─────────────────────────────── */
+
+.record__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.record__sub {
+  max-width: 640px;
+  margin-bottom: var(--s-5);
+  font-size: var(--t-body-sm);
+  color: var(--ink-faint);
+  text-wrap: pretty;
+}
+/* Field table: label gutter in --panel-foot, value column with links */
+.fields {
+  display: grid;
+  grid-template-columns: minmax(120px, 150px) 1fr;
+}
+.fields dt {
+  padding: 9px var(--s-3);
+  background: var(--panel-head);
+  font: var(--t-caption) var(--font-mono);
+  color: var(--ink-faint);
+}
+.fields dd {
+  margin: 0;
+  padding: 9px var(--s-3);
+  font-size: var(--t-caption);
+}
+.fields dd .hint {
+  font: var(--t-caption) var(--font-mono);
+  color: var(--ink-faint);
+}
+
+/* "What we have" coverage tiles. Hide the whole panel when a record has
+   none (a battle has no children) rather than rendering an empty card. */
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+  padding: 14px var(--s-4);
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px var(--s-3);
+  border-radius: var(--r-control);
+  color: var(--ink);
+  background: var(--panel);
+}
+.tile[href]:hover {
+  background: var(--hover-row);
+}
+
+/* Tool-call bar: the call that produced this page, plus raw JSON and a
+   deep link. The parity claim — do not render anything the contract
+   does not return. */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px var(--s-4);
+  flex-wrap: wrap;
+}
+.toolbar code {
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.raw {
+  padding: var(--s-3) var(--s-4);
+  background: var(--ground-sunken);
+  font: var(--t-caption)/1.6 var(--font-mono);
+  color: var(--ink-body);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ── Clan directory (#768) ──────────────────────────────────
+   A grid of flat tiles, listed by name. Tone, not outlines: a tile is the
+   panel's fill on the page, its facts quiet chips. One column on a phone. */
+.clan-dir {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.clan-dir__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-3) var(--s-4);
+}
+.clan-dir__field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.clan-dir__field--wide {
+  flex: 1 1 100%;
+  max-width: 520px;
+}
+.clan-dir__field input {
+  min-width: min(100%, 260px);
+}
+.clan-dir__label {
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* On a phone the filters but search fold behind one control (2026-11-13),
+   closed at first, so the tiles start on the first screen. Wider, the
+   control is never drawn and the filters sit in the row as they always
+   did. */
+.clan-dir__toggle {
+  display: none;
+}
+.clan-dir__more {
+  display: contents;
+}
+@media (max-width: 760px) {
+  .clan-dir__toggle {
+    display: inline-flex;
+    min-height: var(--hit);
+  }
+  .clan-dir__more:not([data-open]) {
+    display: none;
+  }
+}
+.clan-dir__count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.clan-dir__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clan-dir__tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--panel);
+}
+.clan-dir__tile:hover {
+  background: color-mix(in srgb, var(--panel) 92%, var(--accent));
+}
+
+.clan-dir__tile--mine {
+  background: var(--edge-mine), var(--panel);
+}
+.clan-dir__tile--mine:hover {
+  background:
+    var(--edge-mine), color-mix(in srgb, var(--panel) 92%, var(--accent));
+}
+.clan-dir__tile:focus-within {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+.clan-dir__top {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.clan-dir__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-2);
+  min-width: 0;
+}
+.clan-dir__name {
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* The name is the tile's one link; it reaches over the whole tile. */
+.clan-dir__link {
+  color: var(--ink);
+  text-decoration: none;
+}
+.clan-dir__link:focus-visible {
+  outline: none;
+}
+.clan-dir__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.clan-dir__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clan-dir__about {
+  margin: 0;
+  color: var(--ink-body);
+  font-size: var(--t-body-sm);
+  overflow-wrap: anywhere;
+}
+.clan-dir__kv {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2) var(--s-3);
+  margin: 0;
+}
+.clan-dir__kv dt {
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+.clan-dir__kv dd {
+  margin: 0;
+  color: var(--ink-body);
+  font-size: var(--t-body-sm);
+}
+/* A tile's foot: members and the removal rule, small, at the bottom of
+   every tile in a row; your own clan named at the right. */
+.clan-dir__tilefoot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--s-2) var(--s-3);
+  margin-top: auto;
+  padding-top: var(--s-2);
+}
+.clan-dir__footkv {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--t-caption);
+}
+.clan-dir__footkv div {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+}
+.clan-dir__footkv dt {
+  color: var(--ink-faint);
+}
+.clan-dir__footkv dt::after {
+  content: ":";
+}
+.clan-dir__footkv dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.clan-dir__mine {
+  color: var(--gold);
+  font-size: var(--t-caption);
+  font-weight: 600;
+}
+.clan-dir__foot {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+
+/* ── Charts (Data section only) ───────────────────────────────
+   Inline SVG, no libraries. Plot bars at --purple-bright 85%; today's
+   partial bar at 35% so an unfinished day never reads as a drop.
+   Baseline solid --edge, two dotted gridlines with mono labels in the
+   right gutter, x ticks at month starts. One hover index drives every
+   small multiple; the hovered value prints in the panel head, not in a
+   floating tooltip (nothing to clip on mobile).
+
+   Rate lines: --gold-lite when the series is YOURS, --purple-bright for
+   corpus-level rates, with battles/week as faint bars behind so the
+   sample size is always visible. 0.500 reference dotted --edge-strong.
+   Table-cell sparklines are 64x18, purple, no axes. */
+
+.chart {
+  padding: 14px var(--s-4) 6px;
+}
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.chart .bar {
+  fill: var(--chart-bar);
+}
+.chart .bar--partial {
+  fill: var(--chart-bar-partial);
+}
+.chart .grid {
+  stroke: var(--line-soft);
+  stroke-dasharray: 2 4;
+}
+.chart .axis {
+  stroke: var(--line);
+}
+.chart .ref {
+  stroke: var(--line-strong);
+  stroke-dasharray: 3 3;
+}
+.chart .rule {
+  stroke: var(--ink-body);
+  stroke-dasharray: 3 3;
+}
+.chart text {
+  font: var(--t-micro) var(--font-mono);
+  fill: var(--ink-faint);
+}
+.chart .seg {
+  /* A 2px surface-coloured gap keeps touching segments legible; it is
+     what makes the stack readable without outlining every rectangle. */
+  stroke: var(--ground-sunken);
+  stroke-width: 2;
+}
+.chart .hit {
+  fill: transparent;
+  cursor: default;
+}
+.chart .hit:hover,
+.chart .hit:focus-visible {
+  fill: var(--chart-hit-focus);
+  outline: none;
+}
+.chart .reject-tick {
+  stroke: var(--bad);
+  stroke-width: 2;
+}
+
+.chartwrap {
+  position: relative;
+}
+/* The bucket still being filled: an outline at the base, never a bar. */
+.chart .pending {
+  fill: none;
+  stroke: var(--ink-faint);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.charttip {
+  position: absolute;
+  bottom: calc(100% - 6px);
+  transform: translateX(-50%);
+  z-index: 5;
+  min-width: 150px;
+  padding: var(--s-2) 10px;
+  border-radius: var(--r-control);
+  background: var(--panel-raised);
+  box-shadow: var(--shadow-tip);
+  pointer-events: none;
+  font-size: var(--t-caption);
+}
+.charttip__head {
+  color: var(--ink-faint);
+  font: var(--t-caption) var(--font-mono);
+  margin-bottom: 5px;
+}
+.charttip__row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 1px 0;
+  color: var(--ink-body);
+}
+.charttip__row .num {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.charttip__sw {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--r-control);
+  flex: none;
+}
+.charttip__foot {
+  margin-top: 5px;
+  padding-top: 5px;
+  color: var(--ink-faint);
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 0 var(--s-4) 10px;
+}
+.chart-legend__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+
+/* ── Docs ─────────────────────────────────────────────────── */
+
+.docs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-6);
+  align-items: flex-start;
+}
+/* The docs outline: a definition list, because that is what it is — a page
+   name and what is in it. Cards made six items look like a product grid and
+   made fourteen look like a wall. */
+.outline {
+  margin: 0 0 var(--s-5);
+}
+.outline dt {
+  margin-top: var(--s-3);
+  font-weight: 500;
+}
+.outline dd {
+  margin: 2px 0 0;
+  color: var(--ink-body);
+  font-size: var(--t-body-sm);
+  line-height: 1.5;
+}
+
+.docs__body {
+  flex: 1 1 420px;
+  min-width: 0;
+  max-width: 720px;
+  line-height: 1.65;
+}
+.docs__body :not(pre) > code {
+  overflow-wrap: anywhere;
+}
+.docs__body pre {
+  padding: var(--s-3);
+  background: var(--ground-sunken);
+  border-radius: var(--r-control);
+  overflow-x: auto;
+}
+/* The agent exchange on Connect a client: the window and its two ways on. */
+.doc-demo {
+  margin-bottom: 40px;
+}
+.doc-demo .transcript {
+  margin-top: 18px;
+}
+.doc-demo .footnote {
+  margin: var(--s-3) 2px 0;
+}
+.doc-demo__links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s-5);
+  row-gap: var(--s-1);
+  font-size: var(--t-body-sm);
+}
+
+/* ── Mobile ───────────────────────────────────────────────────
+   Player-facing pages must work on a phone: stat strips go two-up, tap
+   targets stay >= 44px, tables scroll horizontally inside .tablewrap
+   rather than shrinking type. Settings and staff pages may stay desktop-first. */
+
+@media (max-width: 700px) {
+  .wrap {
+    padding: 0 var(--s-4);
+  }
+  main.wrap {
+    padding: var(--s-4) var(--s-4) var(--s-8);
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .segmented button {
+    padding: var(--s-2) var(--s-3);
+  } /* 44px row */
+  .fields {
+    grid-template-columns: 1fr;
+  }
+  .fields dt {
+    padding-bottom: 0;
+    background: transparent;
+  }
+  .fields dd {
+    padding-top: 2px;
+  }
+  .tiles {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Status: the hourly request-budget gauge. A bar with a pace marker — the
+   marker is the part that makes it mean anything, because spend is bursty by
+   design and a bare fill cannot tell a busy hour from an overspent one. */
+.gauge {
+  position: relative;
+  height: 10px;
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+  overflow: hidden;
+}
+
+/* Feed link. Sits with the page heading rather than in the footer, because a
+   feed is only useful to somebody already reading the thing it feeds. */
+.feed-link {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  background: var(--control);
+  border-radius: var(--r-pill);
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+  text-decoration: none;
+}
+.feed-link:hover {
+  color: var(--gold);
+}
+
+/* A nav-sized gold button. The full-size one is a page CTA; in a navigation
+   bar it has to sit level with the links beside it without shouting over the
+   wordmark. */
+.btn--sm {
+  min-height: var(--hit);
+  padding: var(--s-2) var(--s-3);
+  font-size: var(--t-body-sm);
+  border-radius: var(--r-control);
+}
+
+/* Account onboarding uses the same panels and tokens as the record views. */
+.first-answer .panel-title {
+  margin: 0;
+}
+.first-answer__times {
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+  line-height: 1.7;
+}
+.first-answer__questions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: var(--s-3);
+}
+.first-answer__questions article {
+  border-radius: var(--r-control);
+  padding: var(--s-4);
+  background: var(--panel);
+}
+.first-answer__questions h3 {
+  margin: 0;
+  font-size: var(--t-body-sm);
+}
+.first-answer__questions p {
+  font-size: var(--t-body-sm);
+  line-height: 1.65;
+}
+.first-answer__manual {
+  display: block;
+  margin-top: var(--s-4);
+}
+.first-answer__manual textarea {
+  display: block;
+  width: 100%;
+  min-height: 130px;
+  margin-top: var(--s-2);
+}
+
+.first-answer__questions details {
+  margin: var(--s-3) 0;
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.first-answer summary {
+  cursor: pointer;
+}
+
+/* ==================================================================
+   Site rails (design handoff 2026-09-09, step 7)
+
+   Use cases, Data and Updates each carry a rail on the left:
+   the app's rail idiom — group eyebrow, item, gold rule on the
+   current one — as a SIBLING of the content, never over it. Below the
+   one breakpoint it stacks above the content as a wrapping row.
+   ================================================================== */
+.siterail {
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+}
+.siterail__nav {
+  flex: 0 0 236px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: sticky;
+  top: 16px;
+}
+.siterail__nav .rail__item {
+  min-height: 36px;
+  padding: var(--s-2) 11px;
+  gap: 11px;
+}
+.siterail__nav .rail__group:first-child {
+  padding-top: var(--s-1);
+}
+.siterail__body {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+.siterail__foot {
+  margin-top: 22px;
+  padding: 14px 11px 0;
+  font-size: var(--t-body-sm);
+  color: var(--ink-faint);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.siterail__foot .btn {
+  justify-content: flex-start;
+}
+@media (max-width: 900px) {
+  .siterail {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .siterail__nav {
+    position: static;
+    flex: 0 0 auto;
+    width: 100%;
+    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .siterail__nav .rail__group {
+    flex-basis: 100%;
+    padding: 10px var(--s-1) 2px;
+  }
+  .siterail__nav .rail__item {
+    border-radius: var(--r-control);
+  }
+  .siterail__foot {
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+}
+
+/* The caret while a transcript line is being typed. */
+@keyframes caret {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+.transcript__caret {
+  margin-left: 2px;
+  color: var(--accent-bright);
+  animation: caret 1s step-end infinite;
+}
+
+/* ==================================================================
+   The front door: the gate and the logo, then what Elixir does as three
+   flat rows, Drop as one line, and the call to join (Jamie's trim,
+   2026-11-12). A row describes; it never carries anyone's record,
+   because the front page has nobody's record to show.
+   ================================================================== */
+.home-title {
+  margin: 0;
+  font: 400 var(--t-home-title) / 1.25 var(--font-display);
+  letter-spacing: 0;
+  text-wrap: balance;
+  color: var(--ink);
+}
+.home-lede {
+  margin: 0;
+  max-width: 54ch;
+  font-size: var(--t-body);
+  line-height: 1.6;
+  color: var(--ink-dim);
+}
+.btn--lg {
+  height: 46px;
+  padding: 0 var(--s-5);
+  border-radius: var(--r-control);
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+.btn--primary.btn--lg {
+  font-weight: 700;
+}
+
+/* The existing bottle art leads the same reading column as the promise. */
+.home-art {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  order: -1;
+  height: 112px;
+}
+.home-art img {
+  display: block;
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+}
+
+/* Three rows, no boxes: an icon, a title, a sentence or two and the way
+   in. Space separates them, not a rule (the flat kit, 2026-11-11). */
+.home-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  margin-top: 56px;
+  max-width: 760px;
+}
+.home-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: var(--s-4);
+  row-gap: 6px;
+  align-items: start;
+}
+.home-row > :not(.home-row__icon) {
+  grid-column: 2;
+}
+.home-row__icon {
+  grid-row: 1 / span 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--gold);
+}
+.home-row__title {
+  margin: 0;
+  font-size: var(--t-h2);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.home-row__text {
+  margin: 0;
+  max-width: 62ch;
+  font-size: var(--t-body);
+  line-height: 1.6;
+  color: var(--ink-body);
+}
+.home-row__links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s-5);
+  row-gap: var(--s-1);
+}
+.home-row__link {
+  font-size: var(--t-body-sm);
+  font-weight: 500;
+}
+
+/* Drop, next door: one plain line, the game's own color only on its mark. */
+.home-next {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: 10px;
+  margin: 44px 0 0;
+  max-width: 760px;
+  line-height: 1.55;
+  font-size: var(--t-body-sm);
+  color: var(--ink-body);
+}
+.home-next__mark {
+  display: flex;
+  align-self: start;
+  margin-top: 3px;
+  color: var(--drop-ink);
+}
+.home-next__mark svg {
+  fill: currentColor;
+}
+
+/* The call to join, flat: words and the gold button, nothing around them. */
+.home-join {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 56px;
+}
+.home-join__title {
+  margin: 0;
+  font-size: var(--t-h2);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.home-gate {
+  display: grid;
+  justify-items: stretch;
+  gap: var(--s-2);
+  max-width: 640px;
+  margin: 0 auto;
+  padding-top: var(--s-4);
+  text-align: left;
+}
+.home-gate__col {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-4);
+}
+.home-gate__ways {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: min(100%, 330px);
+}
+/* On a phone the two ways in take the column's width, the lede's edges,
+   not an inset of their own (round three, 2026-11-13). */
+@media (max-width: 520px) {
+  .home-gate__ways {
+    width: 100%;
+  }
+}
+[data-home] .home-rows,
+[data-home] .home-next {
+  max-width: 640px;
+  margin-inline: auto;
+}
+[data-home] .home-join {
+  align-items: stretch;
+  max-width: 640px;
+  margin-inline: auto;
+  text-align: left;
+}
+
+/* The live pieces show when the data arrives, with the hidden
+   attribute, which a class that sets `display` would otherwise beat. */
+[data-home] [hidden] {
+  display: none !important;
+}
+
+@media (min-width: 900px) {
+  .home-join {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--s-6);
+  }
+}
+
+/* The rail's head row: section · where you are · count. On a phone it is
+   the disclosure that opens the list; on a desktop it is a title. */
+.siterail__head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: var(--hit);
+  padding: 0 var(--s-3);
+  margin-bottom: var(--s-2);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: default;
+}
+.siterail__head-title {
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+}
+.siterail__head-here {
+  font-size: var(--t-body-sm);
+  color: var(--ink-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.siterail__head-meta {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: var(--t-caption);
+}
+.siterail__head-chevron {
+  display: none;
+}
+.siterail__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.siterail__nav .rail__item > svg {
+  color: inherit;
+}
+.siterail__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.siterail__chips a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-caption);
+  color: var(--ink-dim);
+  background: var(--control);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  padding: 5px 9px;
+}
+.siterail__chips a:hover {
+  background: var(--control-hover);
+  color: var(--ink);
+}
+/* "gen" on the Tools item: generated from the registry, never hand-edited. */
+.rail__gen {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+  border-radius: var(--r-control);
+  padding: 1px 5px;
+  background: var(--panel-raised);
+}
+.docs-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: var(--hit);
+  padding: 0 var(--s-3);
+  margin-bottom: var(--s-2);
+  background: var(--ground-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  color: var(--ink-faint);
+  font-size: var(--t-body-sm);
+}
+.docs-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--hit);
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ink);
+  font: inherit;
+}
+.docs-search:focus-within {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+.docs-search input:focus {
+  outline: none;
+  box-shadow: none;
+}
+.docs-search kbd {
+  font-family: var(--font-mono);
+  font-size: var(--t-caption);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  padding: 1px 5px;
+}
+/* Docs: article plus the "On this page" outline on the right. */
+.docs-layout {
+  display: flex;
+  gap: 40px;
+  align-items: flex-start;
+}
+.docs-layout .docs__body {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 72ch;
+}
+.docs__onpage {
+  flex: 0 0 172px;
+  position: sticky;
+  top: 24px;
+  font-size: var(--t-body-sm);
+}
+.docs__onpage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-left: var(--s-3);
+}
+.docs__onpage-list a {
+  color: var(--ink-dim);
+}
+.docs__onpage-list a[aria-current] {
+  color: var(--ink);
+  box-shadow: -13px 0 0 -12px var(--accent-bright);
+}
+.docs__onpage-foot {
+  margin-top: var(--s-5);
+  padding-top: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.docs__crumb {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+  margin-bottom: var(--s-3);
+}
+.docs__crumb a {
+  color: var(--ink-faint);
+}
+.docs__crumb span {
+  color: var(--ink-faint);
+}
+.docs__crumb [aria-current] {
+  color: var(--ink-body);
+}
+.docs__lede {
+  font-size: var(--t-body);
+  line-height: 1.6;
+  color: var(--ink-body);
+  margin: 0 0 var(--s-6);
+  text-wrap: pretty;
+}
+.docs__callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px var(--s-3);
+  background: var(--panel);
+  border-radius: var(--r-control);
+  padding: 9px 14px;
+  margin: 0 0 var(--s-4);
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+}
+.docs__guide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 var(--s-4);
+}
+.docs__guide .chip {
+  text-decoration: none;
+}
+.docs__guide .chip--on {
+  background: var(--panel-raised);
+  color: var(--ink);
+  font-weight: 600;
+}
+.docrail__count {
+  margin-left: auto;
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+  font-weight: 400;
+}
+.docrail__sub {
+  padding: 10px 10px 3px;
+  font-size: var(--t-caption);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.docs-tops {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+}
+.examples-row {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr) auto;
+  gap: 3px 14px;
+  padding: 11px var(--s-4);
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+  text-decoration: none;
+}
+.examples-row__title {
+  color: var(--ink);
+  font-weight: 500;
+}
+.examples-row__go {
+  color: var(--accent-bright);
+}
+@media (max-width: 900px) {
+  .docs-tops,
+  .examples-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .docs__guide .chip {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* ── The docs rail, page and home (design 2026-10-01) ────────────────
+   The rail is the apps' rail: each group of the docs is one row (glyph,
+   label, chevron) that opens in place, a <details>, so it works without
+   JavaScript; the open group lists its pages as rail children, the
+   gold rule on the current one. */
+.docrail__group > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.docrail__group > summary::-webkit-details-marker {
+  display: none;
+}
+.docrail__summary {
+  gap: var(--s-3);
+  min-height: 36px;
+  padding: var(--s-2) 11px;
+}
+.docrail__summary > svg {
+  color: var(--ink-faint);
+}
+.docrail__label {
+  flex: 1 1 auto;
+}
+.docrail__summary > svg:last-child {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.docrail__group[open] > .docrail__summary {
+  color: var(--ink);
+  font-weight: 600;
+}
+.docrail__group[open] > .docrail__summary > svg:first-child {
+  color: var(--gold);
+}
+.docrail__group[open] > .docrail__summary > svg:last-child {
+  transform: rotate(90deg);
+}
+.siterail--docs .rail__child {
+  min-height: 32px;
+  padding: 6px 11px 6px 39px;
+}
+.siterail--docs .docrail__family {
+  padding-left: 52px;
+  font-size: var(--t-body-sm);
+}
+.siterail--docs .rail__child--deep {
+  padding-left: 64px;
+}
+/* A search hides what does not match; the rail's classes set `display`,
+   which beats the browser's own [hidden] rule. */
+.siterail--docs .siterail__list [hidden] {
+  display: none;
+}
+.docrail__note {
+  margin: 0 0 10px;
+  font-size: var(--t-caption);
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+.docrail__note code {
+  color: var(--ink-dim);
+}
+/* The rail's head row is the phone's disclosure; on a desktop the
+   search box leads, as drawn. */
+@media (min-width: 901px) {
+  .siterail--docs .siterail__head {
+    display: none;
+  }
+}
+.docs__crumb > svg {
+  color: var(--ink-faint);
+}
+.docs__title {
+  font-size: var(--t-h1-page);
+  margin: 0 0 10px;
+}
+.docs__onpage-label {
+  margin-bottom: 9px;
+}
+.docs__onpage-edit {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-dim);
+}
+/* What to read next, and a way to say the page is wrong. */
+.docs__next {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px var(--s-4);
+  margin-top: var(--s-8);
+  padding-top: 18px;
+  font-size: var(--t-body-sm);
+  color: var(--ink-faint);
+}
+.docs__next-links {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+.docs__next-on {
+  margin-left: auto;
+}
+.docs__wrong {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* The docs home: flat task groups with the same gutter as the prose. */
+.docs-layout .docs__body--home {
+  max-width: none;
+}
+.docs-tasks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 28px 0;
+}
+.docs-task {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.docs-task__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.docs-task__icon {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--accent-bright);
+}
+.docs-task__title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+.docs-task__product {
+  flex: 0 0 auto;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--panel-raised);
+  font-size: var(--t-caption);
+  font-weight: 500;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+.docs-task__text {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--t-body-sm);
+  line-height: 1.55;
+  color: var(--ink-body);
+}
+.docs-task__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--s-4);
+  padding-top: var(--s-3);
+  font-size: var(--t-body-sm);
+}
+.docs-new {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+}
+.docs-new > svg {
+  flex: 0 0 auto;
+  color: var(--accent-bright);
+}
+.docs-new p {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--t-body-sm);
+  line-height: 1.5;
+  color: var(--ink-body);
+}
+.docs-new b {
+  color: var(--ink);
+}
+@media (max-width: 1180px) {
+  .docs-tasks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .docs-tasks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .docs-new {
+    flex-wrap: wrap;
+  }
+}
+/* Rail cards on Examples: "More like this", siblings. */
+.rail-card {
+  flex: 1 1 240px;
+  display: block;
+  text-align: left;
+  background: var(--panel);
+  border-radius: var(--r-control);
+  padding: 15px;
+  color: inherit;
+}
+.rail-card:hover {
+  background: var(--panel-raised);
+  color: inherit;
+}
+.rail-card__title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 6px;
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+.rail-card__title > svg {
+  color: var(--accent-bright);
+}
+.rail-card__lede {
+  display: block;
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+  line-height: 1.55;
+}
+@media (max-width: 900px) {
+  .siterail__head {
+    height: 44px;
+    margin: 0;
+    background: var(--panel);
+    border: 0;
+    border-radius: var(--r-control);
+    cursor: pointer;
+  }
+  .siterail__head-chevron {
+    display: flex;
+  }
+  .siterail__nav[data-open="false"] .siterail__list,
+  .siterail__nav[data-open="false"] .siterail__foot {
+    display: none;
+  }
+  .docs-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .docs__onpage {
+    position: static;
+    flex: 0 0 auto;
+  }
+}
+
+/* A rail item that is a button (the Updates kind filter) dresses like
+   the links beside it: the rail idiom, not the browser's. */
+.siterail__nav button.rail__item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--t-body-sm);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.siterail__nav button.rail__item--on {
+  font-weight: 600;
+}
+
+/* Third level of the docs rail: one tool under its family. */
+.rail__child--deep {
+  padding-left: 60px;
+  font-size: var(--t-caption);
+  min-height: 30px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+/* Narrow: the rail column stretches its children to the viewport (a
+   column flex with align-items: flex-start sized them to their content,
+   and one wide table pushed the whole page out sideways), and a
+   Markdown table scrolls inside its own box instead. */
+@media (max-width: 900px) {
+  .siterail__body {
+    width: 100%;
+    min-width: 0;
+  }
+  .docs__body table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+@media (max-width: 900px) {
+  .docs-layout .docs__body {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+/* An agent's answer is rendered Markdown: paragraphs, lists, a quoted
+   draft, inline code and bold, at the transcript's size. */
+.transcript__md p,
+.transcript__md ul,
+.transcript__md ol,
+.transcript__md blockquote {
+  margin: 0 0 9px;
+}
+.transcript__md > :last-child {
+  margin-bottom: 0;
+}
+.transcript__md ul,
+.transcript__md ol {
+  padding-left: var(--s-5);
+}
+.transcript__md li {
+  margin: 3px 0;
+}
+.transcript__md strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.transcript__md em {
+  color: var(--ink);
+}
+.transcript__md code {
+  font-size: var(--t-caption);
+  color: var(--ink-code);
+  background: var(--ground-sunken);
+  border-radius: var(--r-control);
+  padding: 1px 5px;
+}
+.transcript__md blockquote {
+  padding: var(--s-2) var(--s-3);
+  border-left: 2px solid var(--accent-bright);
+  background: var(--ground-sunken);
+  border-radius: 0 var(--r-control) var(--r-control) 0;
+}
+.transcript__md blockquote p {
+  margin: 0 0 6px;
+}
+
+/* Markdown a person wrote (feedback, a maintainer's reply), at body size. */
+.md {
+  font-size: var(--t-body-sm);
+  line-height: 1.65;
+  color: var(--ink-body);
+  text-wrap: pretty;
+}
+.md p,
+.md ul,
+.md ol,
+.md blockquote,
+.md pre {
+  margin: 0 0 10px;
+}
+.md > :last-child {
+  margin-bottom: 0;
+}
+.md ul,
+.md ol {
+  padding-left: 22px;
+}
+.md li {
+  margin: 3px 0;
+}
+.md strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.md h1,
+.md h2,
+.md h3 {
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: var(--ink);
+  margin: 14px 0 6px;
+}
+.md code {
+  font-size: var(--t-caption);
+  color: var(--ink-code);
+  background: var(--ground-sunken);
+  border-radius: var(--r-control);
+  padding: 1px 5px;
+}
+.md pre {
+  padding: 10px var(--s-3);
+  background: var(--ground-sunken);
+  border-radius: var(--r-control);
+  overflow-x: auto;
+}
+.md pre code {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.md blockquote {
+  padding: 6px var(--s-3);
+  border-left: 2px solid var(--accent-bright);
+  color: var(--ink-dim);
+}

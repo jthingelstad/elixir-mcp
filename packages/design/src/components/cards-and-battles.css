@@ -1,0 +1,877 @@
+/* ---------------------------------------------------------------- cards
+   A card as the game draws it (packages/ui Cards.tsx): the mirrored art in
+   the game's 285:420 frame, an Evo or Hero ribbon, and the level under the
+   card. --card-w is the art's width; one tile for every surface. */
+.card-art {
+  --card-w: 64px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: var(--card-w);
+  color: var(--ink-body);
+  text-decoration: none;
+}
+.card-art__frame {
+  position: relative;
+  display: block;
+  width: var(--card-w);
+  aspect-ratio: 285 / 420;
+}
+/* Art on its way: the frame's tile holds the place, pulsing only where
+   motion is welcome (2026-11-16). */
+.card-art__frame--wait {
+  border-radius: 6px;
+  background: var(--panel-raised);
+}
+/* The tile pulses its own colour, never its opacity: a form ribbon on
+   it keeps full contrast while the art loads. */
+@media (prefers-reduced-motion: no-preference) {
+  .card-art__frame--wait {
+    animation: card-art-wait 1.4s ease-in-out infinite;
+  }
+}
+@keyframes card-art-wait {
+  50% {
+    background-color: var(--panel);
+  }
+}
+.card-art__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.card-art__blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--s-1);
+  border-radius: var(--r-control);
+  border: 1px dashed var(--line-strong);
+  background: var(--panel-raised);
+  font-size: clamp(8px, calc(var(--card-w) / 5), 10.5px);
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--ink-dim);
+}
+/* The form's word stays one word on a small card (round two, 2026-11-13:
+   Stats' 32px cards stacked HERO a letter a line): it never wraps, and its
+   size and padding follow the card's width down to a floor. */
+.card-art__form {
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 clamp(2px, calc(var(--card-w, 60px) / 12), 6px);
+  height: 15px;
+  line-height: 15px;
+  border-radius: var(--r-pill);
+  color: var(--form-ink);
+  font-size: clamp(7px, calc(var(--card-w, 60px) / 5), 9.5px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+.card-art__form--evolution {
+  background: var(--form-evo);
+}
+.card-art__form--hero {
+  background: var(--form-hero);
+}
+.card-art__level {
+  position: relative;
+  margin-top: -9px;
+  padding: 0 6px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: var(--r-control);
+  background: var(--ground);
+  border: 1px solid var(--card-level-edge);
+  font-family: var(--font-mono);
+  font-size: var(--t-micro);
+  font-weight: 700;
+  color: var(--card-label-ink);
+}
+.card-art__name {
+  max-width: calc(var(--card-w) + 10px);
+  font-size: var(--t-caption);
+  line-height: 1.25;
+  text-align: center;
+  color: var(--card-label-ink);
+}
+a.card-art:hover .card-art__img {
+  filter: brightness(1.08);
+}
+.deck-grid {
+  display: grid;
+  gap: var(--s-2) 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  justify-items: center;
+}
+.deck-grid--4 {
+  grid-template-columns: repeat(4, max-content);
+}
+.deck-grid--8 {
+  grid-template-columns: repeat(8, max-content);
+  gap: var(--s-1);
+}
+/* A card that takes its box's width (CardArt size "fill"): a deck row's
+   column. The art is the mirror's file at 100% of the column. */
+.card-art--fill {
+  --card-w: 100%;
+  width: 100%;
+}
+
+.kit-deckrow {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+  max-width: 420px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-deckrow--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 260px;
+}
+.kit-deckrow > li {
+  position: relative;
+  min-width: 0;
+}
+
+.kit-vs__note {
+  display: block;
+  margin-top: var(--s-1);
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+
+.kit-vs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1fr);
+  gap: var(--s-3);
+  align-items: center;
+}
+.kit-vs .kit-deckrow {
+  max-width: none;
+}
+.kit-vs__side .kit-decklabel {
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.kit-vs__mid {
+  text-align: center;
+}
+.kit-vs__score {
+  font: 600 var(--t-h2)/1 var(--font);
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+.kit-vs__said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .kit-deckrow {
+    gap: 3px;
+  }
+  .kit-vs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-2);
+  }
+  .kit-vs__mid {
+    text-align: left;
+  }
+  /* Stacked, each side has the full width: one row of eight. */
+  .kit-vs .kit-deckrow--4 {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+.card-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--panel);
+  color: var(--ink);
+  text-decoration: none;
+}
+.card-tile:hover {
+  background: var(--hover-row);
+}
+.card-tile__art {
+  position: relative;
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 52px;
+}
+.card-tile__art .card-art {
+  --card-w: 43px;
+}
+.card-tile__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.card-tile__head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.card-tile__name {
+  overflow: hidden;
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-tile__kind {
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+/* These pages show their live pieces when the data arrives, with the
+   hidden attribute. A class or a utility that sets `display` beats the
+   browser's own [hidden] rule (and utilities sit a layer above this
+   one), so the rule is restated here, important, for the two pages. */
+[data-cards-index] [hidden],
+[data-card] [hidden] {
+  display: none !important;
+}
+
+.card-figure {
+  position: relative;
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 112px;
+}
+.card-figure .card-art {
+  --card-w: 92px;
+}
+.card-filter {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-pill);
+  background: var(--control);
+  border: 1px solid transparent;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: var(--t-body-sm);
+  cursor: pointer;
+}
+.card-filter--round {
+  padding: 0;
+}
+.card-filter[aria-pressed="true"] {
+  background: var(--accent-deep);
+  color: var(--ink);
+}
+.card-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 280px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+  border: 1px solid var(--line);
+  color: var(--ink-faint);
+}
+.card-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-body-sm);
+  outline: none;
+}
+.card-search:focus-within {
+  border-color: var(--accent);
+}
+
+.battle {
+  container-type: inline-size;
+  container-name: battle;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  min-width: 0;
+}
+.battle__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  flex-wrap: wrap;
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+}
+.battle__bar-spacer {
+  flex-grow: 1;
+}
+.battle__fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.mode-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: var(--r-pill);
+  background: var(--panel);
+  border: 1px solid transparent;
+  font-size: var(--t-body-sm);
+  color: var(--ink-body);
+  white-space: nowrap;
+}
+.mode-chip__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--r-control);
+  background: var(--ink-faint);
+}
+.mode-chip__dot--ladder {
+  background: var(--mode-ladder);
+}
+.mode-chip__dot--ranked {
+  background: var(--mode-ranked);
+}
+.mode-chip__dot--war {
+  background: var(--mode-war);
+}
+.mode-chip__dot--event,
+.mode-chip__dot--challenge,
+.mode-chip__dot--tournament {
+  background: var(--mode-tournament);
+}
+.battle__score {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 300px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-6);
+  padding: 26px var(--s-8);
+  border-radius: var(--r-control);
+  background: radial-gradient(
+    40rem 14rem at 50% 0%,
+    var(--score-glow),
+    var(--panel) 70%
+  );
+}
+.battle__side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.battle__side--right {
+  align-items: flex-end;
+  text-align: right;
+}
+.battle__who {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.battle__side--right .battle__who {
+  flex-direction: row-reverse;
+}
+.battle__name {
+  font: 600 var(--t-h1-page)/1.1 var(--font);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.battle__clan {
+  font-size: var(--t-body);
+  color: var(--ink-faint);
+}
+.battle__note {
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.trophy-pills {
+  display: flex;
+  gap: var(--s-2);
+  margin-top: var(--s-1);
+  flex-wrap: wrap;
+}
+.battle__side--right .trophy-pills {
+  justify-content: flex-end;
+}
+.trophy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-control);
+  box-sizing: border-box;
+  font-family: var(--font-mono);
+  font-size: var(--t-body-sm);
+  background: var(--line-row);
+  color: var(--ink-body);
+}
+.trophy-pill--change {
+  background: var(--line-row);
+  border: 1.5px solid transparent;
+  color: var(--ink-dim);
+}
+.trophy-pill--win {
+  background: var(--win-fill);
+  color: var(--win-ink);
+}
+.trophy-pill--loss {
+  background: var(--bad-fill);
+  color: var(--loss-ink);
+}
+.battle__mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  text-align: center;
+}
+.battle__crowns {
+  display: flex;
+  align-items: flex-end;
+  gap: 22px;
+}
+.battle__crown {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font: 700 var(--t-score)/1 var(--font-mono);
+  color: var(--ink-dim);
+}
+.battle__crown--win {
+  color: var(--win-ink);
+}
+.battle__crown--loss {
+  color: var(--loss-ink);
+}
+.battle__dash {
+  font: var(--t-h1-page)/1.4 var(--font-mono);
+  color: var(--line-strong);
+}
+.battle__sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+}
+.result-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  font-size: var(--t-caption);
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--panel-raised);
+  border: 1px solid transparent;
+  color: var(--ink-body);
+}
+.result-chip--win {
+  background: var(--win-fill);
+  color: var(--win-chip-ink);
+}
+.result-chip--loss {
+  background: var(--bad-fill);
+  color: var(--loss-chip-ink);
+}
+.battle__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-5);
+  align-items: start;
+}
+.battle__grid--wide {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+/* Meetings, the session and the share panel: as many columns as there
+   are panels, since the first two show only when they hold more than
+   this battle. */
+.battle__grid--three {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+.battle-deck__head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-grow: 1;
+  min-width: 0;
+}
+.battle-deck__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-pill);
+  background: var(--win-ink);
+  flex-shrink: 0;
+}
+.battle-deck__dot--loss {
+  background: var(--loss-ink);
+}
+.battle-deck__dot--draw {
+  background: var(--ink-faint);
+}
+.battle-deck__body {
+  display: flex;
+  gap: var(--s-6);
+  align-items: flex-start;
+}
+.battle-deck__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex-grow: 1;
+  min-width: 0;
+}
+.battle-deck__label {
+  font-size: var(--t-body);
+  font-weight: 700;
+  color: var(--ink);
+}
+.battle-deck__stats {
+  display: flex;
+  gap: 10px 22px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.battle-deck__stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.battle-deck__stats dt {
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.battle-deck__stats dd {
+  margin: 0;
+  font: 600 var(--t-body) var(--font-mono);
+  color: var(--ink);
+}
+.tower-troop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--s-2) 10px;
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+  font-size: var(--t-body-sm);
+  color: var(--ink);
+}
+.tower-troop__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tower-troop__label {
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.towers {
+  display: flex;
+  gap: var(--s-2);
+}
+.tower {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: 10px var(--s-3);
+  border-radius: var(--r-control);
+  background: var(--tower);
+}
+.tower--down {
+  background: var(--tower-down);
+}
+/* The King Tower sits in the middle, as in the arena, a touch heavier:
+   a hairline edge and a brighter label, nothing more. */
+.tower--king {
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+.tower--king .tower__kind {
+  color: var(--ink-dim);
+}
+.tower__kind {
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.tower__hp {
+  font: 600 var(--t-body) var(--font-mono);
+  color: var(--ink);
+}
+.tower--down .tower__hp {
+  font: 600 var(--t-body-sm) var(--font);
+  color: var(--tower-down-ink);
+}
+.battle-ended {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.battle-ended p {
+  margin: 0;
+}
+.battle-ended__who {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-body-sm);
+  color: var(--ink-body);
+}
+.battle-ended__left {
+  margin-left: auto;
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.battle-rows {
+  display: flex;
+  flex-direction: column;
+  margin: -4px -6px;
+  padding: 0;
+  list-style: none;
+}
+.battle-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--hit);
+  padding: 10px var(--s-3);
+  color: var(--ink);
+  text-decoration: none;
+}
+.battle-row .chip {
+  white-space: nowrap;
+}
+.battle-row--current {
+  background: var(--row-current);
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+.battle-row__when {
+  width: 70px;
+  flex-shrink: 0;
+  font: var(--t-caption) var(--font-mono);
+  color: var(--ink-dim);
+}
+.battle-row__who {
+  flex-grow: 1;
+  min-width: 0;
+  font-size: var(--t-body-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.battle-row__result {
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.battle-row__result--win {
+  color: var(--win-ink);
+}
+.battle-row__result--loss {
+  color: var(--loss-ink);
+}
+.share-link {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 42px;
+  padding: 0 var(--s-1) 0 var(--s-3);
+  border-radius: var(--r-control);
+  background: var(--ground);
+  border: 1px solid var(--line);
+}
+.share-link__url {
+  flex-grow: 1;
+  min-width: 0;
+  font: var(--t-body-sm) var(--font-mono);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The copy button keeps its words on one line; the address gives way. */
+.share-link .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.share-actions {
+  display: flex;
+  gap: var(--s-2);
+  margin-top: 10px;
+}
+.share-actions .btn {
+  flex: 1 1 0;
+  justify-content: center;
+}
+/* A posted highlight on the battle page (G9, 2026-11-12): the words lead,
+   where they went is a quiet line under them, Share and Edit words are
+   ordinary small buttons, and Delete is a quiet link. */
+.highlight-posted + .highlight-posted {
+  margin-top: 18px;
+}
+.highlight-posted__words {
+  margin: 0;
+  font-size: var(--t-body);
+  line-height: 1.45;
+  color: var(--ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.highlight-posted__words--none {
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+}
+.highlight-posted__where {
+  margin: var(--s-1) 0 10px;
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.highlight-posted__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) 10px;
+  margin-top: 10px;
+}
+.highlight-posted__actions .highlight-posted__delete {
+  margin-left: var(--s-1);
+  padding: 6px var(--s-1);
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.highlight-posted__actions .highlight-posted__delete:hover {
+  color: var(--bad);
+}
+/* A side-by-side row's name wraps; its two values do not. */
+.table td.battle__measure {
+  white-space: normal;
+  color: var(--ink-dim);
+}
+/* On a phone the three columns fit the panel rather than scrolling. */
+@media (max-width: 480px) {
+  .battle__compare .table th,
+  .battle__compare .table td {
+    padding-inline: 6px;
+  }
+  .battle__compare .table td:first-child {
+    padding-left: var(--s-3);
+  }
+}
+/* A signed-out reader's way in, under the score (2026-11-16). */
+.battle__join {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 10px var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--panel-raised);
+  font-size: var(--t-body-sm);
+  color: var(--ink-body);
+}
+@media (max-width: 760px) {
+  .battle__score {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 10px;
+    padding: var(--s-4) 14px;
+  }
+  .battle__name {
+    font-size: var(--t-body);
+  }
+  /* On a phone the scoreboard is names and crowns; the trophies and the
+     length are in Side by side and How it ended below. */
+  .battle__score .trophy-pills,
+  .battle__score .battle__note,
+  .battle__sub--length,
+  .battle__mid .result-chip {
+    display: none;
+  }
+  .battle__clan {
+    font-size: var(--t-caption);
+  }
+  .battle__crown {
+    font-size: var(--t-h1-page);
+  }
+  .battle__dash {
+    font-size: var(--t-title);
+  }
+  .trophy-pill {
+    height: 26px;
+    padding: 0 var(--s-2);
+    font-size: var(--t-caption);
+    gap: 6px;
+  }
+  .battle__grid {
+    gap: 14px;
+  }
+  .battle__grid--wide,
+  .battle__grid--three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .battle-deck__body {
+    flex-direction: column;
+    gap: var(--s-3);
+  }
+  .battle-deck .panel__body {
+    padding: var(--s-3);
+  }
+  /* The phone's copy button is the icon; its name stays on the link. */
+  .battle-deck__copy-text {
+    display: none;
+  }
+  .battle-deck__stats dd {
+    font-size: var(--t-body-sm);
+  }
+}
+
+/* Four cards no longer fit inside each half-width panel on the smallest
+   phone. Keep their played order and two rows of four by stacking the
+   players' panels, rather than shrinking or clipping the cards. */
+@container battle (width < 374px) {
+  .battle__grid--decks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
