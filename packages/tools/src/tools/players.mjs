@@ -76,6 +76,49 @@ function likeLiteral(text) {
 
 const FORMS_DOCS = docsRef("decks-and-war", "deck-identity-and-forms");
 
+/** The same eligible decks and per-deck statistics feed both 30-day rankings. */
+const SUMMARY_DECK_SQL = `select bp.deck_hash, count(*)::int as battles,
+       count(*) filter (where bp.outcome = 'win')::int as wins,
+       count(*) filter (where bp.outcome = 'loss')::int as losses,
+       ${decidedWinsSql("bp.outcome", "bp.type_class")}::int as decided_wins,
+       ${decidedLossesSql("bp.outcome", "bp.type_class")}::int as decided_losses,
+       (select json_agg(json_build_object('type', t.type, 'mode_group', t.mode_group, 'battles', t.n,
+                                          'wins', t.w, 'losses', t.l))
+          from (select x.type, ${DECK_MODE_GROUP} as mode_group,
+                       count(*)::int as n,
+                       count(*) filter (where x.outcome = 'win')::int as w,
+                       count(*) filter (where x.outcome = 'loss')::int as l
+                  from battle_participant x
+                  join battle xb on xb.battle_id = x.battle_id
+                 where x.player_tag = $1 and x.deck_hash = bp.deck_hash
+                   and x.battle_time > now() - interval '30 days'
+                   and not (xb.boat_battle_side is not null
+                            and (xb.boat_battle_side = 'defender') = (x.side = 0))
+                 group by x.type, 2) t) as by_type,
+       round(avg(bp.deck_avg_level - lv.lvl)::numeric, 2) as mean_level_gap,
+       -- Where the deck was played (Gym #132): a starter deck
+       -- at 30-276 trophies is no rival to one at 1,300.
+       min(bp.starting_trophies) filter (where bp.type = 'PvP') as trophies_low,
+       max(bp.starting_trophies) filter (where bp.type = 'PvP') as trophies_high,
+       max(bp.battle_time) as last_played_at
+from battle_participant bp
+cross join lateral (
+  -- The other side's level, stamped at ingest (0156).
+  select case when bp.deck_avg_level is not null
+              then bp.opp_deck_avg_level end as lvl) lv
+where bp.player_tag = $1 and bp.deck_hash is not null
+  and bp.battle_time > now() - interval '30 days'
+  -- A deck the player chose (Gym #130): an event that issues
+  -- the deck is not the player's deck, as the meta rules.
+  -- Looked up by key, one row's battle at a time: as an EXISTS
+  -- the planner could hash every battle in the record (2026-11-13).
+  and coalesce((select (cb.deck_selection is null
+                        or cb.deck_selection in ('collection', 'warDeckPick'))
+                       -- Nor a boat defense (Gym #262.1).
+                       and not (cb.boat_battle_side is not null
+                                and (cb.boat_battle_side = 'defender') = (bp.side = 0))
+                  from battle cb where cb.battle_id = bp.battle_id), false)`;
+
 export const playersTools = {
   players_summary: {
     description:
@@ -145,92 +188,12 @@ export const playersTools = {
       );
       const floor = await trophyFloor(ctx.db, tag, { from: since, to: null });
       const deck = await ctx.db.query(
-        `select bp.deck_hash, count(*)::int as battles,
-                  count(*) filter (where bp.outcome = 'win')::int as wins,
-                  count(*) filter (where bp.outcome = 'loss')::int as losses,
-                  ${decidedWinsSql("bp.outcome", "bp.type_class")}::int as decided_wins,
-                  ${decidedLossesSql("bp.outcome", "bp.type_class")}::int as decided_losses,
-                  (select json_agg(json_build_object('type', t.type, 'mode_group', t.mode_group, 'battles', t.n,
-                                                     'wins', t.w, 'losses', t.l))
-                     from (select x.type, ${DECK_MODE_GROUP} as mode_group,
-                                  count(*)::int as n,
-                                  count(*) filter (where x.outcome = 'win')::int as w,
-                                  count(*) filter (where x.outcome = 'loss')::int as l
-                             from battle_participant x
-                             join battle xb on xb.battle_id = x.battle_id
-                            where x.player_tag = $1 and x.deck_hash = bp.deck_hash
-                              and x.battle_time > now() - interval '30 days'
-                              and not (xb.boat_battle_side is not null
-                                       and (xb.boat_battle_side = 'defender') = (x.side = 0))
-                            group by x.type, 2) t) as by_type,
-                  round(avg(bp.deck_avg_level - lv.lvl)::numeric, 2) as mean_level_gap,
-                  -- Where the deck was played (Gym #132): a starter deck
-                  -- at 30-276 trophies is no rival to one at 1,300.
-                  min(bp.starting_trophies) filter (where bp.type = 'PvP') as trophies_low,
-                  max(bp.starting_trophies) filter (where bp.type = 'PvP') as trophies_high,
-                  max(bp.battle_time) as last_played_at
-           from battle_participant bp
-         cross join lateral (
-             -- The other side's level, stamped at ingest (0156).
-             select case when bp.deck_avg_level is not null
-                         then bp.opp_deck_avg_level end as lvl) lv
-           where bp.player_tag = $1 and bp.deck_hash is not null
-             and bp.battle_time > now() - interval '30 days'
-             -- A deck the player chose (Gym #130): an event that issues
-             -- the deck is not the player's deck, as the meta rules.
-             -- Looked up by key, one row's battle at a time: as an EXISTS
-             -- the planner could hash every battle in the record (2026-11-13).
-             and coalesce((select (cb.deck_selection is null
-                                   or cb.deck_selection in ('collection', 'warDeckPick'))
-                                  -- Nor a boat defense (Gym #262.1).
-                                  and not (cb.boat_battle_side is not null
-                                           and (cb.boat_battle_side = 'defender') = (bp.side = 0))
-                             from battle cb where cb.battle_id = bp.battle_id), false)
+        `${SUMMARY_DECK_SQL}
            group by bp.deck_hash order by count(*) desc limit 2`,
         [tag],
       );
       const best = await ctx.db.query(
-        `select bp.deck_hash, count(*)::int as battles,
-                  count(*) filter (where bp.outcome = 'win')::int as wins,
-                  count(*) filter (where bp.outcome = 'loss')::int as losses,
-                  ${decidedWinsSql("bp.outcome", "bp.type_class")}::int as decided_wins,
-                  ${decidedLossesSql("bp.outcome", "bp.type_class")}::int as decided_losses,
-                  (select json_agg(json_build_object('type', t.type, 'mode_group', t.mode_group, 'battles', t.n,
-                                                     'wins', t.w, 'losses', t.l))
-                     from (select x.type, ${DECK_MODE_GROUP} as mode_group,
-                                  count(*)::int as n,
-                                  count(*) filter (where x.outcome = 'win')::int as w,
-                                  count(*) filter (where x.outcome = 'loss')::int as l
-                             from battle_participant x
-                             join battle xb on xb.battle_id = x.battle_id
-                            where x.player_tag = $1 and x.deck_hash = bp.deck_hash
-                              and x.battle_time > now() - interval '30 days'
-                              and not (xb.boat_battle_side is not null
-                                       and (xb.boat_battle_side = 'defender') = (x.side = 0))
-                            group by x.type, 2) t) as by_type,
-                  round(avg(bp.deck_avg_level - lv.lvl)::numeric, 2) as mean_level_gap,
-                  -- Where the deck was played (Gym #132): a starter deck
-                  -- at 30-276 trophies is no rival to one at 1,300.
-                  min(bp.starting_trophies) filter (where bp.type = 'PvP') as trophies_low,
-                  max(bp.starting_trophies) filter (where bp.type = 'PvP') as trophies_high,
-                  max(bp.battle_time) as last_played_at
-           from battle_participant bp
-         cross join lateral (
-             -- The other side's level, stamped at ingest (0156).
-             select case when bp.deck_avg_level is not null
-                         then bp.opp_deck_avg_level end as lvl) lv
-           where bp.player_tag = $1 and bp.deck_hash is not null
-             and bp.battle_time > now() - interval '30 days'
-             -- A deck the player chose (Gym #130): an event that issues
-             -- the deck is not the player's deck, as the meta rules.
-             -- Looked up by key, one row's battle at a time: as an EXISTS
-             -- the planner could hash every battle in the record (2026-11-13).
-             and coalesce((select (cb.deck_selection is null
-                                   or cb.deck_selection in ('collection', 'warDeckPick'))
-                                  -- Nor a boat defense (Gym #262.1).
-                                  and not (cb.boat_battle_side is not null
-                                           and (cb.boat_battle_side = 'defender') = (bp.side = 0))
-                             from battle cb where cb.battle_id = bp.battle_id), false)
+        `${SUMMARY_DECK_SQL}
            group by bp.deck_hash
            -- The best decided record, by the rate the row serves, over
            -- ten decided battles: nine boat attacks and one win head to
