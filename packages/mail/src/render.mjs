@@ -1134,7 +1134,7 @@ function yearRecapReady(f, c) {
         ? c.box(
             `${c.small("You lead this clan", `margin-top:0;text-transform:uppercase;letter-spacing:.08em;color:${M.faint};`)}
             ${c.p(
-              `Want the whole clan to see it? Its last card has Share: one link anyone can open, to post where your clan talks. Nothing is shared until you say so. ${c.link(clanYearUrl(clan.tag), `Open ${esc(clan.name)}’s ${year}`, "font-weight:600;")}`,
+              `Want the whole clan to see it? Its last card has Share: one link anyone can open, to post where your clan talks. There too: a line to copy into clan chat, and, when the clan’s Discord is connected, a button to post the year there. Nothing is shared until you say so. ${c.link(clanYearUrl(clan.tag), `Open ${esc(clan.name)}’s ${year}`, "font-weight:600;")}`,
               { size: 15, mb: 0, extra: "margin-top:6px;" },
             )}`,
             { mt: 12 },

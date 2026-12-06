@@ -29,6 +29,9 @@ const JOBS = {
   // The year recap reads a year of 20 players per batch and stops 60
   // seconds before its deadline.
   year_recap: { limits: BATCH },
+  // The year's freeze, at 10:00Z on January 1: the same batches, then
+  // 500 rows a statement, stopping 60 seconds before its deadline.
+  year_recap_freeze: { limits: BATCH },
   // "Your 2026 is ready" (0327), by hand once: a mail and a notice per
   // account, stopping 90 seconds before its deadline; a rerun carries on.
   year_recap_mail: { limits: MAIL },

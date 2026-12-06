@@ -36,3 +36,9 @@ export {
   battlePostClanDiscord,
   postBattlePostToClan,
 } from "./battle-post-share.mjs";
+export {
+  clanYearChatLine,
+  clanYearDiscordContent,
+  clanYearDiscordState,
+  postClanYearToDiscord,
+} from "./clan-year-post.mjs";

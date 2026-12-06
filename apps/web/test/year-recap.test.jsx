@@ -190,3 +190,37 @@ test("never a zero or a loss: a lean year leaves out what it did not do", () => 
   expect(text).not.toMatch(/9,400 to 9,100|62 to 62|climbed/i);
   expect(text).not.toMatch(/Cards levelled/);
 });
+
+test("the opener says the year still moves until the freeze, then Final", () => {
+  const { container, unmount } = renderWithProviders(
+    <YearRecapView recap={view(FULL_RECAP)} own />,
+  );
+  const opener = () =>
+    container.querySelector('[data-card="opener"] .kit-recap__status');
+  expect(opener().textContent).toMatch(/Updates nightly until January 1/);
+  expect(opener().textContent).not.toBe("Final");
+  unmount();
+  const frozen = renderWithProviders(
+    <YearRecapView
+      recap={view({ ...FULL_RECAP, frozen_at: "2027-01-01T10:00:00.000Z" })}
+      own
+    />,
+  );
+  const top = frozen.container.querySelector(
+    '[data-card="opener"] .kit-recap__status',
+  );
+  expect(top.textContent).toBe("Final");
+  expect(top.textContent).not.toMatch(/Updates nightly/);
+  cleanup();
+  // A shared link carries only the flag.
+  const shared = renderWithProviders(
+    <SharedItem
+      read={{ ...SHARED_RECAP, item: { ...SHARED_RECAP.item, final: true } }}
+      me={{ authenticated: false }}
+    />,
+  );
+  expect(
+    shared.container.querySelector('[data-card="opener"] .kit-recap__status')
+      .textContent,
+  ).toBe("Final");
+});

@@ -143,8 +143,14 @@ export function publicRecap(recap) {
     mastery_cards: (recap.mastery_cards ?? []).map((m) =>
       pick(m, ["badge", "card_id"]),
     ),
+    ...finalFlag(recap),
   };
 }
+
+/** `final: true` once the year's freeze stamped the row (2026-12-06), so
+ *  a shared page says "Final" as the app does; nothing before. A flag,
+ *  never the stamp. */
+const finalFlag = (recap) => (recap?.frozen_at ? { final: true } : {});
 
 /**
  * A clan's year recap as a shared link shows it (0325, 2026-12-06): the
@@ -181,5 +187,6 @@ export function publicClanRecap(recap) {
     recap: clean(facts),
     players: (recap.players ?? []).map((p) => pick(p, ["tag", "name"])),
     cards: (recap.cards ?? []).map((c) => pick(c, ["id", "name"])),
+    ...finalFlag(recap),
   };
 }

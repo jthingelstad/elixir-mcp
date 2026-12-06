@@ -36,6 +36,7 @@
     "./year-recap": "./src/year-recap.mjs",
     "./clan-year-recap": "./src/clan-year-recap.mjs",
     "./year-recap-ready": "./src/year-recap-ready.mjs",
+    "./year-recap-freeze": "./src/year-recap-freeze.mjs",
     "./sessions": "./src/sessions.mjs",
     "./attested-facts": "./src/attested-facts.mjs",
     "./event-origin": "./src/event-origin.mjs",

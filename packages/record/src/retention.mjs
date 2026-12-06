@@ -167,6 +167,10 @@ export const TRIMMED = Object.freeze([
     ...plain("year_recap_notice", "noticed_at", YEAR),
     note: "the one \"Your year is ready\" an account was told (0327): the year_recap_mail op's sent marker and the bell's line",
   },
+  {
+    ...plain("year_recap_discord", "posted_at", YEAR),
+    note: "when a leader last posted a clan's year to its Discord (0328): the repeat window's marker",
+  },
   // Comments (0282) go at a year like cheers; one an owner or an admin
   // removed goes 30 days after its removal (sweepOperational).
   plain("timeline_comment", "created_at", YEAR),

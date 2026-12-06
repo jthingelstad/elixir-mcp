@@ -200,9 +200,17 @@ test("the send: one mail per shape, a notice for everyone with something to show
     assert.equal(to[off], undefined);
   // The leader's line; nobody else's. No Discord button anywhere.
   assert.match(to["leader@example.com"].text, /You lead this clan/i);
+  // The leader's Discord line points at the clan's year page, where the
+  // button is (2026-12-06).
+  assert.match(to["leader@example.com"].text, /post the year there/);
+  assert.doesNotMatch(to["member@example.com"].text, /post the year there/);
   assert.doesNotMatch(to["member@example.com"].text, /You lead this clan/i);
   for (const m of all) {
-    assert.doesNotMatch(m.html, /discord/i);
+    // Only the leader's mail names Discord, and never links to it: its
+    // line points at the clan's year page (2026-12-06).
+    if (m.to === "leader@example.com")
+      assert.doesNotMatch(m.html, /discord\.(?:com|gg)|discordapp/i);
+    else assert.doesNotMatch(m.html, /discord/i);
     assert.match(m.html, /not endorsed by Supercell/);
     assert.ok(m.unsubscribe?.url, "a one-click unsubscribe");
     assert.ok(m.text.length > 0 && m.html.length > 0);

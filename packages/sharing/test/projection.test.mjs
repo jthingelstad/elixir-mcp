@@ -298,6 +298,15 @@ test("a recap's public projection: its facts, the game name, the art it names, a
     badge_art: [{ name: "Classic12Wins", level: 1, art: "/a.png" }],
     mastery_cards: [{ badge: "MasteryKnight", card_id: 26000000 }],
   });
+  // Frozen (the year's freeze): a flag, never the stamp.
+  const final = publicRecap({
+    player_tag: TAG,
+    year: 2026,
+    facts,
+    frozen_at: "2027-01-01T10:00:00.000Z",
+  });
+  assert.equal(final.final, true);
+  assert.equal(JSON.stringify(final).includes("2027-01-01"), false);
   assert.equal(publicRecap({ player_tag: TAG, year: 2026 }), null);
   assert.equal(publicRecap({ player_tag: "nope", year: 2026, facts }), null);
   // The filter a recap key must never match (services/web-api's
@@ -344,5 +353,11 @@ test("a clan recap's public projection: the clan's facts, members by game name, 
   assert.deepEqual(out.recap.lines, facts.lines);
   assert.deepEqual(out.recap.awards, facts.awards);
   assert.equal(JSON.stringify(out).includes("Ace"), false);
+  assert.equal(out.final, undefined, "not final before the freeze");
+  assert.equal(
+    publicClanRecap({ clan_tag: CLAN, year: 2026, facts, frozen_at: "x" })
+      .final,
+    true,
+  );
   assert.equal(publicClanRecap({ clan_tag: CLAN, year: 2026 }), null);
 });

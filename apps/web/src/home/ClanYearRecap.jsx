@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   CardArt,
   Chips,
@@ -10,7 +11,12 @@ import {
   useClock,
 } from "@elixir-mcp/ui";
 import { clanRecapHeadlines, clanWeeksLegend } from "@elixir-mcp/ui/year-recap";
-import { useClanYearRecap } from "../lib/queries.js";
+import { useClanYearRecap, useYearRecap } from "../lib/queries.js";
+import { useMe } from "../App.jsx";
+import { api } from "../api.js";
+import { playerHref } from "../lib/player.js";
+import { keys, useClanYearShare } from "../clan/lib/queries.js";
+import { manageApi } from "../clan/api.js";
 import { RecapShare } from "./ItemShare.jsx";
 import {
   Figure,
@@ -18,6 +24,7 @@ import {
   Foot,
   Head,
   Hero,
+  RecapStatus,
   RecapStory,
   monthName,
   n,
@@ -36,7 +43,7 @@ import {
  * are grouped by what they celebrate and listed A to Z inside a group.
  * Who has left is a count, never a name.
  */
-export function ClanYearPage({ clanTag, year }) {
+export function ClanYearPage({ clanTag, year, leader = false, pick = null }) {
   const query = useClanYearRecap(clanTag, year);
   if (query.isPending) return <Skeleton rows={4} label="Reading the year" />;
   if (query.isError || (query.data && query.data.status >= 500))
@@ -62,7 +69,223 @@ export function ClanYearPage({ clanTag, year }) {
         A clan’s recap needs four war weeks that Elixir recorded.
       </Empty>
     );
-  return <ClanYearView recap={env.data} share />;
+  return (
+    <ClanYearView
+      recap={env.data}
+      share
+      joined={pick ? <JoinOffer recap={env.data} pick={pick} /> : null}
+      leaderShare={
+        leader ? <LeaderShare clanTag={clanTag} name={env.data.name} /> : null
+      }
+    />
+  );
+}
+
+/** Where a signed-out reader goes from "Which one is you?": the existing
+ *  join and sign-in, carrying the clan's year and the member's tag back
+ *  (no referral id, no invite code). */
+export function whichOneHref(clanTag, year, playerTag) {
+  const bare = (t) => String(t).replace(/^#/, "");
+  const back = `/clan/${bare(clanTag)}/${year}?me=${bare(playerTag)}`;
+  return `/signin?signup&return_to=${encodeURIComponent(back)}`;
+}
+
+/**
+ * After "Which one is you?" (2026-12-06): the person lands on the clan's
+ * year with the member they tapped. Not theirs yet: the existing add-a-
+ * player step, offered for that tag (the same claim, the same rules; a
+ * claimed player's clan is followed once Elixir sees it). Theirs: a line
+ * about their own year, true to what the nightly run will do.
+ */
+export function JoinOffer({ recap, pick }) {
+  const { me, refresh } = useMe();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const tag = `#${String(pick).replace(/^#/, "").toUpperCase()}`;
+  const member = (recap.players ?? []).find((p) => p.tag === tag);
+  const mine = (me?.claims ?? []).some((c) => c.player_tag === tag);
+  if (!member || !me?.authenticated) return null;
+  if (mine)
+    return (
+      <YourYearLine tag={tag} year={recap.year} final={recapFinalOf(recap)} />
+    );
+  const add = async () => {
+    setBusy(true);
+    setErr("");
+    const res = await api.claimAction({
+      player_tag: tag,
+      make_primary: !(me?.claims ?? []).length,
+    });
+    setBusy(false);
+    if (res.ok) return refresh();
+    setErr(res.data?.message ?? "That did not work. Try again.");
+  };
+  return (
+    <div className="kit-recap__leader" data-join-offer>
+      <p className="kit-recap__kicker">Is this you?</p>
+      <p className="kit-recap__note">
+        Add <TagText>{member.name ?? tag}</TagText> ({tag}) as your player, and
+        Elixir tells you when your own {recap.year} is ready.
+      </p>
+      <button
+        type="button"
+        className="btn btn--sm btn--primary"
+        disabled={busy}
+        onClick={add}
+      >
+        Add {member.name ?? tag}
+      </button>
+      <p className="kit-tiny">
+        Not you? Add your own tag in Settings, or skip this.
+      </p>
+      {err ? (
+        <p className="kit-form__err" role="alert">
+          {err}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+const recapFinalOf = (recap) =>
+  Boolean(recap?.frozen_at) || recap?.final === true;
+
+/** A reader's own year, in a line: a link when it is stored; otherwise
+ *  what the nightly run will do, no more. A recap needs 50 battles over
+ *  30 days of the year in Elixir's record (RECAP_MIN_BATTLES,
+ *  RECAP_MIN_DAYS), and the record holds a player's battles from when
+ *  Elixir records them, so a player added late may not reach it. */
+export function YourYearLine({ tag, year, final = false }) {
+  const query = useYearRecap(tag, year);
+  if (query.isPending) return null;
+  const ready = query.data?.status === 200;
+  return (
+    <div className="kit-recap__leader" data-your-year>
+      {ready ? (
+        <Link
+          to={`${playerHref(tag)}/${year}`}
+          className="btn btn--sm btn--primary"
+        >
+          Your {year} is ready
+        </Link>
+      ) : final ? (
+        <p className="kit-recap__note">
+          The {year} recaps are final, so Elixir makes no new one. It records
+          your battles from today.
+        </p>
+      ) : (
+        <p className="kit-recap__note">
+          Elixir records your battles from today. Your {year} shows up once it
+          has enough of them, if that’s before January 1.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A Discord message as plain words, for the confirm's preview. */
+const plainDiscord = (text) =>
+  String(text ?? "")
+    .replace(/\*\*/g, "")
+    .replace(/\\(.)/g, "$1");
+
+/**
+ * A Leader's or Co-Leader's share of the clan's year (2026-12-06): a line
+ * to copy into clan chat (the game's rules applied on the server, no
+ * link), and the year posted to the clan's Discord, after a confirm, when
+ * its activity channel is connected. No channel, no button.
+ */
+export function LeaderShare({ clanTag, name }) {
+  const query = useClanYearShare(clanTag);
+  const client = useQueryClient();
+  const [copied, setCopied] = useState(null);
+  const [step, setStep] = useState("idle");
+  const [answer, setAnswer] = useState(null);
+  const env = query.data;
+  if (!env || env.status !== 200) return null;
+  const { chat_line: line, discord } = env.data;
+  const clan = name ?? clanTag;
+  const copy = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("clipboard");
+      await navigator.clipboard.writeText(line);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  const postIt = async () => {
+    setStep("posting");
+    const res = await manageApi.postYearToDiscord(clanTag);
+    setAnswer(res);
+    setStep(res?.ok ? "posted" : "refused");
+    client.invalidateQueries({ queryKey: keys.yearShare(clanTag) });
+  };
+  return (
+    <div className="kit-recap__leader" data-leader-share>
+      <p className="kit-recap__kicker">For the clan’s leaders</p>
+      <p className="kit-recap__note">Copy for clan chat</p>
+      <p className="kit-recap__chat" data-chat-line>
+        {line}
+      </p>
+      <button type="button" className="btn btn--sm" onClick={copy}>
+        {copied ? "Copied" : "Copy for clan chat"}
+      </button>
+      {copied === false ? (
+        <p className="kit-tiny">
+          Copying is not allowed here: select the line.
+        </p>
+      ) : null}
+      <p className="kit-tiny">
+        Under 200 characters, with no link: the game’s chat filter eats them.
+      </p>
+      {discord?.connected ? (
+        step === "confirm" ? (
+          <div role="group" aria-label="Post to Discord">
+            <p className="kit-recap__note">
+              Post {clan}’s year to Discord? This is what your server will see,
+              once.
+            </p>
+            <p className="kit-recap__chat">{plainDiscord(discord.preview)}</p>
+            <p className="kit-tiny">With a link to the clan’s shared year.</p>
+            <button type="button" className="btn btn--sm" onClick={postIt}>
+              Post it
+            </button>
+            <button
+              type="button"
+              className="btn btn--sm btn--quiet"
+              onClick={() => setStep("idle")}
+            >
+              Not now
+            </button>
+          </div>
+        ) : step === "posted" ? (
+          <p className="kit-recap__note" role="status">
+            Posted to the clan’s Discord.
+          </p>
+        ) : step === "refused" ? (
+          <p className="kit-recap__note" role="status">
+            {answer?.data?.error === "too_soon"
+              ? "It went to Discord within the hour. Try again later."
+              : "It could not be posted just now."}
+          </p>
+        ) : discord.available ? (
+          <button
+            type="button"
+            className="btn btn--sm"
+            disabled={step === "posting"}
+            onClick={() => setStep("confirm")}
+          >
+            Post to the clan’s Discord
+          </button>
+        ) : (
+          <p className="kit-tiny">
+            Posted to the clan’s Discord within the hour.
+          </p>
+        )
+      ) : null}
+    </div>
+  );
 }
 
 /** The public projection (publicClanRecap) in the page's shape. */
@@ -75,6 +298,7 @@ export function clanRecapFromShared(item) {
     facts: item.recap ?? {},
     players: item.players ?? [],
     cards: item.cards ?? [],
+    final: item.final === true,
   };
 }
 
@@ -136,10 +360,10 @@ const MILESTONE_WORDS = {
 const nameOf = (names, tag) => names.get(tag) ?? tag;
 
 /** One member's line: an initial, their game name and what they did. */
-function LineRow({ line, names, clanName, day, you = false }) {
+function LineRow({ line, names, clanName, day, you = false, href = null }) {
   const name = nameOf(names, line.player_tag);
-  return (
-    <li className={you ? "kit-recap__line is-you" : "kit-recap__line"}>
+  const body = (
+    <>
       <span className="kit-recap__initial" aria-hidden="true">
         {String(name).trim().charAt(0).toUpperCase() || "?"}
       </span>
@@ -150,13 +374,36 @@ function LineRow({ line, names, clanName, day, you = false }) {
         </b>
         <span>{lineWords(line, clanName, day)}</span>
       </span>
+    </>
+  );
+  return (
+    <li className={you ? "kit-recap__line is-you" : "kit-recap__line"}>
+      {href ? (
+        <a
+          className="kit-recap__line-link"
+          href={href}
+          aria-label={`This is me: ${name}`}
+        >
+          {body}
+        </a>
+      ) : (
+        body
+      )}
     </li>
   );
 }
 
 /** The everyone card's list: the reader's own line on top, then the
  *  chosen group (or every group), A to Z by game name inside a group. */
-function EveryoneList({ lines, names, clanName, day, mine }) {
+function EveryoneList({
+  lines,
+  names,
+  clanName,
+  day,
+  mine,
+  year,
+  invite = null,
+}) {
   const [group, setGroup] = useState("all");
   const az = (a, b) =>
     nameOf(names, a.player_tag).localeCompare(
@@ -208,6 +455,7 @@ function EveryoneList({ lines, names, clanName, day, mine }) {
                     names={names}
                     clanName={clanName}
                     day={day}
+                    href={invite ? invite(l.player_tag) : null}
                   />
                 ))}
             </ul>
@@ -217,6 +465,12 @@ function EveryoneList({ lines, names, clanName, day, mine }) {
       <p className="kit-recap__note">
         A to Z in every group. Nobody is first and nobody is last.
       </p>
+      {invite ? (
+        <p className="kit-recap__note" data-which-one>
+          <b>Which one is you?</b> Tap your name to add your player, and Elixir
+          makes your own {year}.
+        </p>
+      ) : null}
     </>
   );
 }
@@ -227,10 +481,24 @@ function EveryoneList({ lines, names, clanName, day, mine }) {
  * `publicView` (the shared link) links nowhere in the app and never has
  * a part of the reader's own.
  */
-export function ClanYearView({ recap, share = false, publicView = false }) {
+export function ClanYearView({
+  recap,
+  share = false,
+  publicView = false,
+  leaderShare = null,
+  joined = null,
+  invite = false,
+}) {
   const { whenDay, calendar } = useClock();
   const day = shortDay(whenDay, calendar);
-  const cards = clanRecapCards(recap, { day, share, publicView });
+  const cards = clanRecapCards(recap, {
+    day,
+    share,
+    publicView,
+    leaderShare,
+    joined,
+    invite,
+  });
   const clan = recap.name ?? recap.clan_tag;
   return (
     <RecapStory
@@ -242,7 +510,10 @@ export function ClanYearView({ recap, share = false, publicView = false }) {
 }
 
 /** Every card the clan's recap holds a fact for, in the page's order. */
-export function clanRecapCards(recap, { day, share, publicView }) {
+export function clanRecapCards(
+  recap,
+  { day, share, publicView, leaderShare = null, joined = null, invite = false },
+) {
   const f = recap.facts ?? {};
   const clan = recap.name ?? recap.clan_tag;
   const names = new Map((recap.players ?? []).map((p) => [p.tag, p.name]));
@@ -275,6 +546,8 @@ export function clanRecapCards(recap, { day, share, publicView }) {
             record of the clan.
           </p>
         ) : null}
+        <RecapStatus recap={recap} />
+        {joined}
       </>
     ),
   });
@@ -474,6 +747,13 @@ export function clanRecapCards(recap, { day, share, publicView }) {
             clanName={clan}
             day={day}
             mine={mine?.player_tag ?? null}
+            year={recap.year}
+            invite={
+              invite
+                ? (playerTag) =>
+                    whichOneHref(recap.clan_tag, recap.year, playerTag)
+                : null
+            }
           />
         </>
       ),
@@ -678,6 +958,7 @@ export function clanRecapCards(recap, { day, share, publicView }) {
             </p>
           </div>
         ) : null}
+        {leaderShare}
         {!publicView ? (
           <Link
             to={`/clan/${String(recap.clan_tag).replace(/^#/, "")}/feed`}

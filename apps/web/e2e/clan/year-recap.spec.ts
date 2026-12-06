@@ -285,3 +285,199 @@ for (const [label, width, tag] of [
     await accessible(page);
   });
 }
+
+// The fifth slice (2026-12-06): the invite on a shared year, a leader's
+// share, and Final.
+
+test("signed out: Which one is you? starts sign-up with the tapped tag, and back in the clan's year that player is offered and the line is true", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await mockApi(page, {
+    "GET /api/me": [200, SIGNED_OUT],
+    [`GET /api/public/shared-items/${SHARED_CLAN_RECAP_ID}`]: [
+      200,
+      SHARED_CLAN_RECAP,
+    ],
+  });
+  await page.goto(`/share/${SHARED_CLAN_RECAP_ID}`);
+  const everyone = page.locator('[data-card="everyone"]');
+  await expect(everyone.locator("[data-which-one]")).toContainText(
+    "Which one is you?",
+  );
+  const ada = everyone.getByRole("link", { name: "This is me: Ada" });
+  await expect(ada).toHaveAttribute(
+    "href",
+    "/signin?signup&return_to=%2Fclan%2F0QC8RCGY%2F2026%3Fme%3D098R2R0PUL",
+  );
+  await accessible(page);
+  await ada.click();
+  await expect(page).toHaveURL(/\/signin\?signup&return_to=/);
+
+  // Back from sign-up: a new account with no player yet.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  const routes = signedIn({
+    "GET /api/clan/me": [
+      200,
+      { ...ME, ok: false, reason: "no_clan", clans: [], selected: null },
+    ],
+    "GET /api/clan/year": [200, CLAN_RECAP_TO_ALL],
+    "GET /api/player/year": [404, { error: "not_found" }],
+  });
+  const account = (
+    routes["GET /api/me"] as [number, Record<string, unknown>]
+  )[1];
+  let claimed = false;
+  let body: unknown = null;
+  await mockApi(page, {
+    ...routes,
+    "GET /api/me": () => [200, claimed ? account : { ...account, claims: [] }],
+    "POST /api/claims": (route) => {
+      body = route.request().postDataJSON();
+      claimed = true;
+      return [200, { ok: true }];
+    },
+  });
+  await page.goto(`${PATH}?me=098R2R0PUL`);
+  const offer = page.locator("[data-join-offer]");
+  await offer.getByRole("button", { name: "Add Ada" }).click();
+  await expect(offer).toHaveCount(0);
+  await expect(
+    page.getByText(/shows up once it has enough of them/),
+  ).toBeVisible();
+  expect(body).toEqual({ player_tag: "#098R2R0PUL", make_primary: true });
+  await expect(
+    page.getByRole("link", { name: "Your 2026 is ready" }),
+  ).toHaveCount(0);
+  await accessible(page);
+});
+
+const leaderRoutes = (recap: unknown = CLAN_RECAP) =>
+  signedIn({
+    "GET /api/clan/me": [200, { ...ME, year_recap: 2026 }],
+    "GET /api/clan/year": [200, recap],
+  });
+const SHARE = "GET /api/clan/clans/0QC8RCGY/year/share";
+const CHAT =
+  "Example Clan 2026: first place in 20 of 30 war weeks, 50 members. Your own year is waiting in Elixir.";
+
+test("wide: a Leader copies the chat line and posts the year to Discord once, after a confirm", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  let posts = 0;
+  await mockApi(page, {
+    ...leaderRoutes(),
+    [SHARE]: [
+      200,
+      {
+        year: 2026,
+        chat_line: CHAT,
+        discord: {
+          connected: true,
+          available: true,
+          posted_at: null,
+          again_at: null,
+          preview:
+            "**Example Clan’s 2026** in Elixir\nA line for every member.",
+        },
+      },
+    ],
+    "POST /api/clan/clans/0QC8RCGY/year/discord": () => {
+      posts += 1;
+      return posts === 1
+        ? [200, { posted_at: "2026-12-20T18:00:00.000Z" }]
+        : [
+            429,
+            {
+              error: "too_soon",
+              again_at: "2026-12-20T19:00:00.000Z",
+            },
+          ];
+    },
+  });
+  await page.goto(PATH);
+  const leader = page.locator("[data-leader-share]");
+  await expect(leader.locator("[data-chat-line]")).toHaveText(CHAT);
+  expect(CHAT.length).toBeLessThanOrEqual(200);
+  await expect(
+    leader.getByRole("button", { name: "Copy for clan chat" }),
+  ).toBeVisible();
+  await leader
+    .getByRole("button", { name: "Post to the clan’s Discord" })
+    .click();
+  const confirm = leader.getByRole("group", { name: "Post to Discord" });
+  await expect(confirm).toContainText("This is what your server will see");
+  expect(posts).toBe(0);
+  await accessible(page);
+  await confirm.getByRole("button", { name: "Post it" }).click();
+  await expect(leader.getByRole("status")).toContainText(
+    "Posted to the clan’s Discord.",
+  );
+  expect(posts).toBe(1);
+});
+
+test("wide: no Discord connected, no button; a member sees no leader block", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await mockApi(page, {
+    ...leaderRoutes(),
+    [SHARE]: [
+      200,
+      {
+        year: 2026,
+        chat_line: CHAT,
+        discord: { connected: false, available: false },
+      },
+    ],
+  });
+  await page.goto(PATH);
+  const leader = page.locator("[data-leader-share]");
+  await expect(leader.locator("[data-chat-line]")).toHaveText(CHAT);
+  await expect(leader.getByRole("button", { name: /Discord/ })).toHaveCount(0);
+
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  let asked = 0;
+  await mockApi(page, {
+    ...withRecap(),
+    [SHARE]: () => {
+      asked += 1;
+      return [403, { error: "leaders_only" }];
+    },
+  });
+  await page.goto(PATH);
+  await expect(page.locator('[data-card="summary"]')).toBeVisible();
+  await expect(page.locator("[data-leader-share]")).toHaveCount(0);
+  expect(asked).toBe(0);
+});
+
+test("wide: the year says it updates nightly, and Final once frozen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await mockApi(page, withRecap());
+  await page.goto(PATH);
+  const status = page.locator('[data-card="opener"] .kit-recap__status');
+  await expect(status).toHaveText("Updates nightly until January 1");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await mockApi(
+    page,
+    withRecap({ ...CLAN_RECAP, frozen_at: "2027-01-01T10:00:00.000Z" }),
+  );
+  await page.goto(PATH);
+  await expect(status).toHaveText("Final");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await mockApi(page, {
+    "GET /api/me": [200, SIGNED_OUT],
+    [`GET /api/public/shared-items/${SHARED_CLAN_RECAP_ID}`]: [
+      200,
+      {
+        ...SHARED_CLAN_RECAP,
+        item: { ...SHARED_CLAN_RECAP.item, final: true },
+      },
+    ],
+  });
+  await page.goto(`/share/${SHARED_CLAN_RECAP_ID}`);
+  await expect(status).toHaveText("Final");
+});

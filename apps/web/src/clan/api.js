@@ -52,6 +52,10 @@ export const manageApi = {
       `${clanBase(tag)}/feed${view !== "all" ? `?view=${encodeURIComponent(view)}` : ""}`,
     ),
   race: (tag) => get(`${clanBase(tag)}/race`),
+  // A leader shares the clan's year (2026-12-06): the chat line and the
+  // Discord state (403 leaders_only to anyone else), then the post.
+  yearShare: (tag) => get(`${clanBase(tag)}/year/share`),
+  postYearToDiscord: (tag) => post(`${clanBase(tag)}/year/discord`, {}),
   run: (tag) => get(`${clanBase(tag)}/run`),
   policy: (tag) => get(`${clanBase(tag)}/policy`),
   savePolicy: (tag, values, note, expectedVersion = null) =>

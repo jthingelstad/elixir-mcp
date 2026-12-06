@@ -25,6 +25,7 @@ const RUN_READS = new Set([
   "/discord",
   "/activity-discord",
   "/sharing",
+  "/year/share",
 ]);
 const RUNS_THE_CLAN = new Set(["leader", "coLeader"]);
 const runsTheClan = (who) =>
@@ -76,6 +77,10 @@ export function createHandler({
   /** the year the selected clan has a stored recap of, or null (web-api
    *  `hasYearRecap`, 2026-12-06): the clan's year tab */
   yearRecap = null,
+  /** a leader shares the clan's year (web-api, 2026-12-06): `view(tag)`,
+   *  the chat line and the Discord state, null without a recap;
+   *  `post(tag)`, the year to the clan's Discord */
+  yearShare = null,
   /** the clan directory's tiles for the signed-in person, read through the
    *  approved seam (`@elixir-mcp/auth/clan-context`, #768) */
   directory = null,
@@ -480,6 +485,17 @@ export function createHandler({
         return json(403, { error: "leaders_only" });
       if (method === "GET" && rest === "/run")
         return json(200, { clan_tag: tag, run: true });
+      // A leader shares the clan's year (2026-12-06): the chat line and
+      // whether the Discord button shows; then the post, a leader's act.
+      if (yearShare && method === "GET" && rest === "/year/share") {
+        const view = await yearShare.view(tag);
+        return view ? json(200, view) : json(404, { error: "not_found" });
+      }
+      if (yearShare && method === "POST" && rest === "/year/discord") {
+        if (!runsTheClan(who)) return json(403, { error: "leaders_only" });
+        const { status, ...out } = await yearShare.post(tag);
+        return json(status, out);
+      }
       // The Feed: the clan's timeline as this member reads it.
       if (feed && method === "GET" && rest === "/feed") {
         const view = event.queryStringParameters?.view ?? "all";
@@ -994,7 +1010,8 @@ export function createHandler({
         voice ||
         memberActivity ||
         feed ||
-        race) &&
+        race ||
+        yearShare) &&
       path.startsWith("/api/clans/")
     ) {
       const answered = await manageRoute(event, method, path);
