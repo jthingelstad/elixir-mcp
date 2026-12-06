@@ -36,7 +36,7 @@
  * local PostgreSQL (max_connections 100). The run makes a slot directory
  * and hands it to every unit (ELIXIR_TEST_DB_SLOTS_DIR,
  * ELIXIR_TEST_DB_SLOTS); `createScratch` in
- * packages/ingest/test/helpers.mjs waits for a free slot before it clones
+ * infra/test-support/scratch-db.mjs waits for a free slot before it clones
  * a database, so the run holds at most DB_SLOTS of them at once, whatever
  * the units and node --test's own file concurrency would start. Files
  * with no database never wait.
