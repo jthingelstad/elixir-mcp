@@ -29,8 +29,8 @@
  * addPlayer and removePlayer each run their own transaction, so these
  * run between them, never inside one.
  */
-import { blockedEitherWay } from "./blocks.mjs";
-import { addPlayer, removePlayer } from "./index.mjs";
+import { blockedEitherWay } from "./block-visibility.mjs";
+import { addPlayer, removePlayer } from "./mutations.mjs";
 import { settleCloseLink } from "./close.mjs";
 
 /** Accounts one person may follow: generous, and said when reached. */

@@ -13,7 +13,7 @@
  *
  * Only a friend follow carries it. Your own players are not friends, and
  * 0281's check refuses the mark on them; a
- * relationship change away from friend clears it (index.mjs).
+ * relationship change away from friend clears it (mutations.mjs).
  *
  * No account_event is written: the account's own lines reach its bell and
  * timeline, and a mark is not news, even to its owner.
