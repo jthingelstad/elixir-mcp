@@ -177,6 +177,27 @@ export function passportReadyRow(a) {
   };
 }
 
+/** "Your 2026 in Elixir is ready" (0327): the one notice the year's mail
+ *  run wrote, mail or not. It opens your player's year; a parent's
+ *  (players followed only) opens the Timeline, where Home's card lists
+ *  them. */
+export function yearRecapReadyRow(a) {
+  const year = Number(a.year);
+  return {
+    key: `year-recap-${year}`,
+    icon: "calendar-days",
+    title: `Your ${year} in Elixir is ready`,
+    at: a.at,
+    detail: a.clan_name
+      ? `And ${a.clan_name}’s ${year}.`
+      : a.shape === "following"
+        ? `The ${year}s of the players you follow.`
+        : null,
+    to: a.player_tag ? `${playerHref(a.player_tag)}/${year}` : "/timeline",
+    new: a.new === true,
+  };
+}
+
 /** Your account's lines (2026-11-12): each burst one line, "Recording
  *  started for 24 players". One player opens their page; the rest open
  *  Settings, where the account's whole log is. A new Stamp is its own
@@ -185,6 +206,7 @@ export const accountRows = (account) =>
   (account?.items ?? []).map((a) => {
     if (a.kind === "stamp_earned") return stampRow(a);
     if (a.kind === "passport_ready") return passportReadyRow(a);
+    if (a.kind === "year_recap_ready") return yearRecapReadyRow(a);
     const who = accountWho(a);
     const say = ACCOUNT_LINE[a.kind];
     const title =

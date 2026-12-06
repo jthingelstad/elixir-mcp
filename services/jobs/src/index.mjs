@@ -13,6 +13,7 @@ import { isActiveEmailKind, inactiveEmailReason } from "@elixir-mcp/contracts";
  *  {shape_census: true} · {retention_trim: true} ·
  *  {week_form: true | {week_start, after?}} ·
  *  {year_recap: true | {year?, player_tag?, after?}} ·
+ *  {year_recap_mail: {dry_run: true|false} | {preview_account}} ·
  *  {email: "<kind>", account_id?, force?}.
  *  Retired editorial payloads refuse before I/O. */
 
@@ -36,6 +37,7 @@ import { setStoryWakes } from "@elixir-mcp/tools/activity/story-reads";
 import { runFeedbackAnswers } from "./email/feedback-answers.mjs";
 import { runWeekForm } from "./week-form.mjs";
 import { runYearRecap } from "./year-recap.mjs";
+import { runYearRecapMail } from "./email/year-recap-mail.mjs";
 import { runActivityMail } from "./email/activity-today.mjs";
 import { runCollectorUpgrades } from "./email/collector-upgrades.mjs";
 import { runEmail } from "./email/index.mjs";
@@ -579,6 +581,28 @@ export const operations = {
           },
         }),
       );
+    return result;
+  },
+  // "Your 2026 is ready" (0327): by hand, once (Authority: Jamie, once,
+  // on 2026-12-27; docs/OPERATIONS.md). A run out of time says so and
+  // is run again: the notices it wrote are its place.
+  async year_recap_mail(event) {
+    const result = await runYearRecapMail({
+      databaseUrl: process.env.DATABASE_URL,
+      spec: event.year_recap_mail,
+      enqueue: enqueueEmail,
+      secret: unsubscribeKeys(),
+      archive: await mailArchiveStore(),
+      remainingMs: runRemainingMs,
+    });
+    console.log(
+      JSON.stringify({
+        year_recap_mail:
+          result.preview === undefined
+            ? result
+            : { preview: Boolean(result.preview) },
+      }),
+    );
     return result;
   },
   async shape_census() {

@@ -43,6 +43,7 @@ export const KIND_LABELS = {
   clan_actions_waiting: "Clan actions waiting",
   feedback_answer: "Answers to your feedback",
   activity_today: "Cheers on your play",
+  year_recap_ready: "Your 2026 is ready",
 };
 
 /** The family's apps: a family app's own mail links back to it, and
@@ -1033,6 +1034,129 @@ function activityToday(f, c) {
   };
 }
 
+/**
+ * year_recap_ready (2026-12-06, docs/notes/2026-12-06-year-recap-mail.md):
+ * "Your 2026 is ready", one mail per account, sent once by hand on the mail
+ * day ({year_recap_mail}). The facts are the account's read
+ * (@elixir-mcp/record/year-recap-ready, readYearReady): its own player's
+ * block with two or three facts from the stored row, its clan's block,
+ * a line for each other own player with a recap, a leader's line pointing
+ * at sharing the clan's year, or, for an account with no player of its
+ * own, a short list of the players it follows. Facts only, game names
+ * only; every link opens the page the year lives on.
+ */
+function yearRecapReady(f, c) {
+  const year = Number(f.year);
+  const yearUrl = (tag) => `${playerUrl(tag)}/${year}`;
+  const clanYearUrl = (tag) => clanPageUrl(tag, String(year));
+  const block = (label, title, line, button) =>
+    c.box(
+      `${c.small(esc(label), `margin-top:0;text-transform:uppercase;letter-spacing:.08em;color:${M.faint};`)}
+      <h2 style="margin:6px 0 4px;font-family:${FONT};font-size:20px;line-height:1.35;font-weight:700;color:${M.ink};">${title}</h2>
+      ${line ? c.p(esc(line), { size: 15, mb: 12 }) : ""}
+      ${button}`,
+      { mt: 12 },
+    );
+  const sentence = (parts) => {
+    if (!parts?.length) return "";
+    const t =
+      parts.length === 1
+        ? parts[0]
+        : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+    return `${t.charAt(0).toUpperCase()}${t.slice(1)}.`;
+  };
+  if (f.shape === "following") {
+    const followed = Array.isArray(f.followed) ? f.followed : [];
+    const preheader = "A year of the players you follow.";
+    const rows = followed.map((p) => ({
+      title: c.link(yearUrl(p.tag), esc(p.name ?? p.tag), "font-weight:600;"),
+      text: esc(p.headline ? sentence([p.headline]) : `Their ${year}`),
+    }));
+    const body = `${c.p("We looked back at the year of each player you follow in Clash Royale and made them something.")}
+      ${c.rows(rows)}
+      ${c.p("Tell them “great year”.", { mb: 0, extra: "margin-top:16px;" })}`;
+    return {
+      subject: `Their ${year} is ready`,
+      preheader,
+      html: (links) =>
+        c.shell({
+          kind: "year_recap_ready",
+          title: "The players you follow had a year.",
+          docTitle: `Their ${year} is ready`,
+          subtitle: esc(preheader),
+          preheader,
+          body,
+          links,
+        }),
+    };
+  }
+  const player = f.player;
+  const clan = f.clan;
+  const preheader = clan
+    ? `Your year, and ${clan.name}’s year.`
+    : "Your year in Clash Royale.";
+  const alts = Array.isArray(f.alts) ? f.alts : [];
+  const body = `${c.p("We looked back at your year in Clash Royale and made you something.")}
+    ${block(
+      "Your year",
+      `${esc(player.name)}’s ${year}`,
+      sentence(player.headlines),
+      c.button(`Open your ${year}`, yearUrl(player.tag)),
+    )}
+    ${
+      alts.length
+        ? c.p(
+            `Your other ${alts.length === 1 ? "player" : "players"}: ${alts
+              .map((a) =>
+                c.link(
+                  yearUrl(a.tag),
+                  `${esc(a.name)}’s ${year}`,
+                  "font-weight:600;",
+                ),
+              )
+              .join(", ")}.`,
+            { size: 15, extra: "margin-top:16px;" },
+          )
+        : ""
+    }
+    ${
+      clan
+        ? block(
+            "Your clan’s year",
+            `${esc(clan.name)}’s ${year}`,
+            clan.headline,
+            c.button(`Open the clan’s ${year}`, clanYearUrl(clan.tag)),
+          )
+        : ""
+    }
+    ${
+      clan?.leads
+        ? c.box(
+            `${c.small("You lead this clan", `margin-top:0;text-transform:uppercase;letter-spacing:.08em;color:${M.faint};`)}
+            ${c.p(
+              `Want the whole clan to see it? Its last card has Share: one link anyone can open, to post where your clan talks. Nothing is shared until you say so. ${c.link(clanYearUrl(clan.tag), `Open ${esc(clan.name)}’s ${year}`, "font-weight:600;")}`,
+              { size: 15, mb: 0, extra: "margin-top:6px;" },
+            )}`,
+            { mt: 12 },
+          )
+        : ""
+    }`;
+  return {
+    subject: `Your ${year} is ready`,
+    preheader,
+    html: (links) =>
+      c.shell({
+        kind: "year_recap_ready",
+        title: `Your ${year} is ready.`,
+        docTitle: `Your ${year} is ready`,
+        subtitle: esc(preheader),
+        preheader,
+        body,
+        links,
+      }),
+  };
+}
+
 const RENDERERS = {
   digest_daily: digestOf("digest_daily"),
   tracking_report: digestOf("tracking_report"),
@@ -1041,6 +1165,7 @@ const RENDERERS = {
   clan_actions_waiting: clanActions,
   feedback_answer: feedbackAnswer,
   activity_today: activityToday,
+  year_recap_ready: yearRecapReady,
 };
 
 /** {subject, preheader, html} for a kind's facts. `links.unsubscribe`

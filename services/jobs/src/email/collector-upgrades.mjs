@@ -3,6 +3,7 @@ import { openJobsClient } from "../db.mjs";
 import { emailHash } from "@elixir-mcp/auth/crypto";
 import { upsertIssue } from "@elixir-mcp/mail/ledger";
 import { deliver } from "@elixir-mcp/mail/deliver";
+import { emailOnSql } from "@elixir-mcp/mail/prefs";
 
 // Released collector versions are vX.Y.Z. Dev builds, hashes, missing
 // versions and prereleases are not ordered as installed releases.
@@ -123,8 +124,7 @@ export async function runCollectorUpgrades({
     const { rows } = await db.query(
       `select e.*, g.card_name, g.name, g.status as gateway_status,
               g.owner_account_id, a.email, a.timezone, a.kind, a.status as account_status,
-              not exists (select 1 from account_email_pref p where p.account_id = e.account_id
-                           and p.kind = 'collector_activity' and not p.enabled) as enabled,
+              ${emailOnSql("e.account_id", "'collector_activity'", "true")} as enabled,
               n.release_url, n.changes, n.reason
        from collector_version_event e join gateway g using (gateway_id)
        join account a on a.account_id = e.account_id

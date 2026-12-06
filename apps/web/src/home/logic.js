@@ -187,6 +187,81 @@ export function dismissSpotlight(who, tag) {
   return kept;
 }
 
+/**
+ * Home's year card (0327): "Your 2026 in Elixir is ready", shown while
+ * `GET /api/me/home` carries `year_recap` (the server's window, from the
+ * mail day through January) until this reader dismisses it here. Kept per
+ * account and year, like the spotlight's dismissals.
+ */
+const YEAR_CARD_KEY = "elixir.home.year-card-dismissed:";
+
+export function yearCardDismissed(who, year) {
+  if (!who) return false;
+  try {
+    return (
+      window.localStorage.getItem(`${YEAR_CARD_KEY}${who}:${year}`) === "1"
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Never throws: with storage blocked the card stays away for this visit. */
+export function dismissYearCard(who, year) {
+  if (!who) return;
+  try {
+    window.localStorage.setItem(`${YEAR_CARD_KEY}${who}:${year}`, "1");
+  } catch {
+    // Storage blocked: dismissed for this visit only.
+  }
+}
+
+/** The card's lines from the server's read: its title, the player's year
+ *  (or the followed players', for a parent) and the clan's. Pure. */
+export function yearCardLines(r) {
+  if (!r || r.shape === "none") return null;
+  const year = Number(r.year);
+  const sentence = (parts) => {
+    if (!parts?.length) return null;
+    const t =
+      parts.length === 1
+        ? parts[0]
+        : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+    return `${t.charAt(0).toUpperCase()}${t.slice(1)}.`;
+  };
+  if (r.shape === "following")
+    return {
+      year,
+      title: `The ${year}s of the players you follow`,
+      player: null,
+      clan: null,
+      followed: (r.followed ?? []).map((f) => ({
+        tag: f.tag,
+        name: f.name ?? f.tag,
+        line: f.headline ? sentence([f.headline]) : null,
+      })),
+    };
+  return {
+    year,
+    title: `Your ${year} in Elixir is ready`,
+    player: r.player
+      ? {
+          tag: r.player.tag,
+          name: r.player.name ?? r.player.tag,
+          line: sentence(r.player.headlines),
+        }
+      : null,
+    clan: r.clan
+      ? {
+          tag: r.clan.tag,
+          name: r.clan.name ?? r.clan.tag,
+          line: r.clan.headline || null,
+        }
+      : null,
+    followed: [],
+  };
+}
+
 /** The address with this mode in it, every other part kept. */
 export function withMode(pathname, search, mode) {
   const q = new URLSearchParams(search ?? "");

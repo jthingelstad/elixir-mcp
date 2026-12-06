@@ -22,6 +22,7 @@ import { verifiedPlayerIdentities } from "@elixir-mcp/auth/player-identities";
 import { FIRST_PARTY_ORIGINS } from "@elixir-mcp/auth";
 import { upsertIssue } from "@elixir-mcp/mail/ledger";
 import { deliver } from "@elixir-mcp/mail/deliver";
+import { emailOnSql } from "./prefs.mjs";
 
 /** The kinds Clan sends. */
 const CLAN_MAIL_KINDS = ["clan_actions_waiting"];
@@ -121,9 +122,7 @@ async function recipientOf(db, playerTag, clanTag, kind) {
             exists (select 1 from clan_membership m
                      where m.clan_tag = $2 and m.player_tag = c.player_tag
                        and m.left_observed_at is null) as in_clan,
-            coalesce((select p.enabled from account_email_pref p
-                       where p.account_id = a.account_id and p.kind = $3), true)
-              as enabled
+            ${emailOnSql("a.account_id", "$3", "true")} as enabled
        from claim c
        join account a on a.account_id = c.account_id
       where c.player_tag = $1 and c.status = 'verified'

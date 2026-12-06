@@ -4,14 +4,15 @@ The kinds and delivery behavior are documented publicly at `/docs/email`;
 this file is the design, not the description (AGENTS.md). Composition is
 structured from recorded facts, without model generation.
 
-Seven product kinds are active (`ACTIVE_PRODUCT_EMAIL_KINDS` in
+Eight product kinds are active (`ACTIVE_PRODUCT_EMAIL_KINDS` in
 `packages/contracts/src/queue.ts`): four scheduled (the three digests,
 `DIGEST_EMAIL_KINDS`: `digest_daily` the daily brief, `tracking_report`
 the weekly recap and `digest_season` the season recap, each its own
 switch since 2026-11-26; and `collector_activity` weekly, only for
 collector operators) and three that
 come when something happens (`clan_actions_waiting`, `feedback_answer`,
-and since 2026-11-16 `activity_today`, the activity mail).
+and since 2026-11-16 `activity_today`, the activity mail), and one sent
+once by hand: `year_recap_ready`, "Your 2026 is ready" (2026-12-06; below).
 The collector upgrade notice is part of `collector_activity`. The digests
 are the scheduled mail to members; `collector_activity` (to the
 people running a collector) and `clan_actions_waiting` (to leaders with
@@ -463,6 +464,23 @@ drain. Facts: the `account_feedback_responded` item (`answerItem`,
 `account_email_pref` row, the account's kind, status and owner flag.
 Issue key `feedback-answer/<id>/<responded_at>`. Fixture:
 `feedbackFixture` (`services/jobs/test/digest-fixture.mjs`).
+
+**Your 2026 is ready** (`year_recap_ready`, 2026-12-06;
+`docs/notes/2026-12-06-year-recap-mail.md`): `runYearRecapMail` in
+`services/jobs/src/email/year-recap-mail.mjs`, by hand only
+(`{"year_recap_mail": {"dry_run": true|false}}`, `{preview_account}`;
+docs/OPERATIONS.md, Year recap mail). Facts: `readYearReady`
+(`packages/record/src/year-recap-ready.mjs`), the same read as Home's
+card. One issue per account (period the year, subject the account id);
+`year_recap_notice` (0327) is the sent marker and the bell's line, written
+for every account with something to show, mail or not. Renderer:
+`yearRecapReady` in `packages/mail/src/render.mjs`.
+
+**Every email** writes its own row (`kind = 'all'`, 0327) beside the
+kinds' rows; every recipient read goes through `emailOnSql`
+(`packages/mail/src/prefs.mjs`): the kind's row, else off when `all` is
+off, else `emailKindDefault`. So a kind added later starts off for a
+person who turned every email off.
 
 **The activity mail** (`activity_today`, "Cheers on your play",
 2026-11-16; `docs/notes/2026-11-16-reach-you.md`): `runActivityMail` in

@@ -55,6 +55,7 @@ const KINDS = [
   ["clan_actions_waiting", "Clan actions waiting", "Clan", null],
   ["feedback_answer", "Answers to your feedback", "Account", null],
   ["activity_today", "Cheers on your play", "Home", null],
+  ["year_recap_ready", "Your 2026 is ready", "Timeline", null],
 ].map(([kind, label, product, sends]) => ({
   kind,
   label,
@@ -199,7 +200,7 @@ test(
     // says how many are on.
     const all = screen.getByRole("switch", { name: "Every email" });
     expect(all.getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByText("6 of 7 on")).toBeTruthy();
+    expect(screen.getByText("7 of 8 on")).toBeTruthy();
     fireEvent.click(all);
     await waitFor(() => expect(puts.length).toBe(2));
     expect(puts[1]).toEqual({ kind: "all", enabled: true });

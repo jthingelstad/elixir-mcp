@@ -62,6 +62,40 @@ export function mailPreviewCases() {
         "You follow nobody yet, so this week is yours alone. A gap means unknown. It does not mean they didn’t play.",
     }),
   );
+  const year = read("year_recap_ready");
+  cases.push(
+    product("year_recap_ready-member", "year_recap_ready", {
+      ...year,
+      shape: "member",
+      clan: { ...year.clan, leads: false },
+      alts: [],
+    }),
+  );
+  cases.push(
+    product("year_recap_ready-player", "year_recap_ready", {
+      ...year,
+      shape: "player",
+      clan: null,
+      alts: [],
+    }),
+  );
+  cases.push(
+    product("year_recap_ready-following", "year_recap_ready", {
+      year: 2026,
+      shape: "following",
+      player: null,
+      clan: null,
+      alts: [],
+      followed: [
+        { tag: "#0PYLQ2", name: "Invented Kid", headline: "400 battles" },
+        {
+          tag: "#0PGQ2UYL",
+          name: "Invented Ada",
+          headline: "1,057 battles since March 3",
+        },
+      ],
+    }),
+  );
   const postCards = digest.people
     .find((p) => p.sittings?.some((s) => s.deck?.cards?.length))
     .sittings.find((s) => s.deck?.cards?.length)

@@ -43,6 +43,10 @@ const ABOUT = {
     what: "Cheers on your play and new followers you have not seen yet. Counts only, never who.",
     note: "at most once a day, in your evening",
   },
+  year_recap_ready: {
+    what: "One email when your year in Elixir is ready: your year, your clan's and the players you follow.",
+    note: "once",
+  },
 };
 
 const SOURCE_ICON = {
@@ -138,6 +142,7 @@ export function EmailPage() {
     if (k.kind === "clan_actions_waiting")
       return `When an action becomes yours · ${note}`;
     if (k.kind === "activity_today") return `When people cheer you · ${note}`;
+    if (k.kind === "year_recap_ready") return "Once, when your year is ready";
     return "When answered";
   };
   const row = (k) => (

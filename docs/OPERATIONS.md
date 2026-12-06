@@ -848,6 +848,43 @@ follow since dropped, battles past the year, a picture or place saved
 again after launch, and a relationship changed without a timestamp are
 not recoverable. Details: `docs/notes/2026-11-14-passport-backfill.md`.
 
+## Year recap mail
+
+Authority: Jamie, once, on 2026-12-27. "Your 2026 is ready" goes by
+hand, once, through the jobs function (`--function jobs`), never on a
+schedule. Run it after that night's `{year_recap}` has finished (its log
+has no `year_recap_incomplete`), so every followed player and clan has
+its row.
+
+1. A dry run, which writes nothing and answers counts only (no address,
+   no account id):
+   `npm run op -- '{"year_recap_mail": {"dry_run": true}}' --function jobs`.
+   `mailed` is the mails a send would make per shape (`leader`,
+   `member`, `player`, `following`); `skipped` the accounts it would not
+   mail and why: `mail_off` (this mail or every email is off, or no
+   address: they still get the bell line and Home's card),
+   `nothing_to_show` (no recap of their own and none of a player they
+   follow), `already_sent` (an earlier run told them).
+2. To read one account's mail first:
+   `npm run op -- '{"year_recap_mail": {"preview_account": "<account id>"}}' --function jobs`
+   answers `{preview: {shape, subject, preheader, text}}`, or
+   `{preview: null, reason: "nothing_to_show"}`. Nothing is sent or
+   written.
+3. **WRITE**:
+   `npm run op -- '{"year_recap_mail": {"dry_run": false}}' --function jobs`.
+   Per account in id order, 200 at a time: the mail (when it is on),
+   then a `year_recap_notice` row (0327), which is the bell's "Your 2026
+   in Elixir is ready" line and the sent marker. It stops 90 s before
+   its deadline with `incomplete: true`; run the same payload again
+   until `incomplete` is false. A rerun tells no one twice: an account
+   with a notice is `already_sent`, and one mailed by a run that stopped
+   before its notice finds the mail ledger's send and only writes the
+   notice.
+
+Home's card reads the same stored rows by key and needs no op: it shows
+from 2026-12-27 through 2027-01-31 (`packages/record/src/year-recap-ready.mjs`).
+Details: `docs/notes/2026-12-06-year-recap-mail.md`.
+
 ## Restore rehearsal
 
 Declined. DECISIONS lists "Database restore readiness work" under

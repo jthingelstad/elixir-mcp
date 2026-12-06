@@ -97,7 +97,9 @@ export interface CrResultMessage {
  *  does. Active: the three digests (2026-11-26, Jamie: "three unique
  *  emails at three different frequencies"; DIGEST_EMAIL_KINDS), the collector
  *  week, Clan's actions waiting (a family app's own mail sent through
- *  Elixir), and answers to feedback. Every one is bulk: switchable per
+ *  Elixir), answers to feedback, and "Your 2026 is ready"
+ *  (`year_recap_ready`, 2026-12-06: one mail per account, sent once by
+ *  hand on the mail day, on until switched off). Every one is bulk: switchable per
  *  kind on the account page, one-click unsubscribable. The body is
  *  RENDERED upstream (packages/mail, by the jobs Lambda or, for a family
  *  app's kind, the web-api from the app's plain lines) and rides the
@@ -113,6 +115,7 @@ export const PRODUCT_EMAIL_KINDS = [
   "activity_today",
   "digest_daily",
   "digest_season",
+  "year_recap_ready",
 ] as const;
 export type ProductEmailKind = (typeof PRODUCT_EMAIL_KINDS)[number];
 /** Kinds Elixir no longer sends: `clan_report`, `arena_week` and
@@ -297,6 +300,7 @@ export const EMAIL_KIND_CLASS: Record<
   activity_today: "bulk",
   digest_daily: "bulk",
   digest_season: "bulk",
+  year_recap_ready: "bulk",
 };
 
 export function isProductEmailKind(kind: unknown): kind is ProductEmailKind {

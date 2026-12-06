@@ -50,6 +50,10 @@ Elixir makes the recaps overnight, for clans someone in Elixir is in that
 have at least four war weeks in the record this year. The line for every
 member needs Elixir to have read the whole roster.
 
+Anyone signed in can read a clan's year at its own address,
+`/clan/<tag>/2026`, even if they're not in the clan: the same cards, with
+no **Your part**. That's where a shared year's **Open in Elixir** goes.
+
 ## Share the year
 
 The last card has **Share**. The link opens the year for anyone, signed in

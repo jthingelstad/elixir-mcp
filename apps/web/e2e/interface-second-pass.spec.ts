@@ -41,11 +41,11 @@ for (const width of [390, 820, 1280]) {
       page
         .getByRole("region", { name: "When something happens" })
         .getByRole("switch"),
-    ).toHaveCount(3);
+    ).toHaveCount(4);
     await expect(
       scheduled.getByText(/^Sundays, 9:00 am Central/),
     ).toBeVisible();
-    await expect(page.getByRole("switch")).toHaveCount(9);
+    await expect(page.getByRole("switch")).toHaveCount(10);
     await page
       .getByRole("switch", { name: "Clan actions waiting email", exact: true })
       .click();

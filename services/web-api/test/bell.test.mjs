@@ -295,6 +295,24 @@ test("the bell: reactions as counts, followers named only by a verified player, 
   const raw = JSON.stringify(bell.body);
   for (const leak of [FRIEND, FAN, ids.friend, ids.fan, "bell-friend"])
     assert.equal(raw.includes(leak), false, leak);
+  // "Your 2026 in Elixir is ready" (0327): the year_recap_mail op's one
+  // notice is one line in Your account, mail or not, in the same read.
+  await db.query(
+    `insert into year_recap_notice (account_id, year, shape, player_tag)
+     values ($1, 2026, 'player', $2)`,
+    [ids.owner, PLAYER],
+  );
+  const year = await call("GET", "/api/me/bell", { who: "owner" });
+  const notice = year.body.account.items.filter(
+    (i) => i.kind === "year_recap_ready",
+  );
+  assert.deepEqual(
+    notice.map((i) => [i.year, i.shape, i.player_tag, i.clan_name]),
+    [[2026, "player", PLAYER, null]],
+  );
+  await db.query(`delete from year_recap_notice where account_id = $1`, [
+    ids.owner,
+  ]);
 });
 
 test("a follower who claims a player and has not verified it is named by it, marked not verified", async () => {

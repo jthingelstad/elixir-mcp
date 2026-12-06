@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "./helpers.jsx";
-import { parseClanPath } from "../../src/clan/App.jsx";
+import { isClanYearPath, parseClanPath } from "../../src/clan/App.jsx";
 import { Standing } from "../../src/clan/views/Standing.jsx";
 import { manageApi } from "../../src/clan/api.js";
 
@@ -21,6 +21,13 @@ const poap = {
 };
 
 describe("clan paths", () => {
+  test("a clan's year is its own address, open to anyone signed in", () => {
+    expect(isClanYearPath("/clan/0QC8RCGY/2026")).toBe(true);
+    expect(isClanYearPath("/clan/0QC8RCGY/2026/")).toBe(true);
+    expect(isClanYearPath("/clan/0QC8RCGY/2026/x")).toBe(false);
+    expect(isClanYearPath("/clan/0QC8RCGY/feed")).toBe(false);
+    expect(isClanYearPath("/clan/directory")).toBe(false);
+  });
   test("parse the tag, the section and the page", () => {
     expect(parseClanPath("/clan/0QC8RCGY")).toEqual({
       tag: "#0QC8RCGY",

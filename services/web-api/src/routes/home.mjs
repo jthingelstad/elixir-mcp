@@ -37,6 +37,11 @@ import { homePosts } from "../posts.mjs";
 import { besideProductUpdates, isProductUpdate } from "../product-updates.mjs";
 import { countNewPosts } from "@elixir-mcp/posts";
 import { firstAnswer } from "../first-answer.mjs";
+import {
+  FOLLOWED_ON_CARD,
+  readYearReady,
+  yearCardOpen,
+} from "@elixir-mcp/record/year-recap-ready";
 import { readCircle } from "../circle.mjs";
 import { homeClan, myClans } from "./clans.mjs";
 
@@ -976,6 +981,8 @@ export function homeRoutes({
    *  (story-reads.mjs setStoryWakes). */
   wakeStory = null,
   wakeClan = null,
+  /** () => now, for Home's year card window (handler.mjs yearCardNow). */
+  yearCardNow = () => new Date(),
 }) {
   const story = { wakeStory, wakeClan };
   return {
@@ -988,7 +995,20 @@ export function homeRoutes({
       const first = await panel("first_answer", () =>
         firstAnswer(db, account.accountId),
       );
-      return json(200, { first });
+      // "Your 2026 in Elixir is ready" (0327): from the mail day through
+      // January, the account's own year, its clan's, or a few followed
+      // players' (a parent), read by key from the stored recaps. Absent
+      // outside the window and when there is nothing to show.
+      if (!yearCardOpen(yearCardNow())) return json(200, { first });
+      const year = await panel("year_recap", async () => {
+        const ready = await readYearReady(db, account.accountId, {
+          followedCap: FOLLOWED_ON_CARD,
+        });
+        return ready.shape === "none" ? { none: true } : ready;
+      });
+      return year.ok && !year.none
+        ? json(200, { first, year_recap: year })
+        : json(200, { first });
     },
 
     // Needs you and the unlock notice, which the top of Home settles on.

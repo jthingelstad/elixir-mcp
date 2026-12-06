@@ -301,6 +301,52 @@ test("an account made before Stamps gets one passport line, never a line per old
   ]);
 });
 
+test("your year is one line: your player's year, your clan named; a parent's opens the Timeline (0327)", () => {
+  const at = "2026-12-27T15:00:00.000Z";
+  const base = {
+    events: 1,
+    players: 0,
+    clans: 0,
+    subjects: [],
+    at,
+    year: 2026,
+  };
+  const rows = accountRows({
+    items: [
+      {
+        ...base,
+        kind: "year_recap_ready",
+        shape: "member",
+        player_tag: "#0PYQ2LG8",
+        clan_name: "Example Clan",
+        new: true,
+      },
+      {
+        ...base,
+        kind: "year_recap_ready",
+        shape: "following",
+        player_tag: null,
+        clan_name: null,
+        new: false,
+      },
+    ],
+  });
+  expect(rows.map((r) => [r.title, r.detail, r.to, r.new])).toEqual([
+    [
+      "Your 2026 in Elixir is ready",
+      "And Example Clan’s 2026.",
+      "/home/player/0PYQ2LG8/2026",
+      true,
+    ],
+    [
+      "Your 2026 in Elixir is ready",
+      "The 2026s of the players you follow.",
+      "/timeline",
+      false,
+    ],
+  ]);
+});
+
 test("one inbox: New then Earlier, every kind keyed; what you left new stays new, but the row you opened (#1009)", () => {
   const bell = {
     players: 1,

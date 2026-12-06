@@ -8,6 +8,7 @@ import { useFirstRead } from "../home/first-read.js";
 import { useOnboardingPeople } from "../home/onboarding-people.js";
 import { HomeFeed, ModePick, useTimelineMode } from "../home/Feed.jsx";
 import { keptFor } from "../home/logic.js";
+import { YearRecapCard } from "../home/YearRecapCard.jsx";
 import { useMayPost } from "../home/Post.jsx";
 import { HomePanels, TodayError, TodayFresh } from "../home/Today.jsx";
 
@@ -79,6 +80,9 @@ export function HomePage() {
               : "Add your player tag, and your battles show up here within about a minute."
           }
         />
+        {data?.year_recap ? (
+          <YearRecapCard recap={data.year_recap} who={keptFor(me)} />
+        ) : null}
         <NewAccount
           first={live}
           answer={answer}
@@ -135,6 +139,9 @@ export function HomePage() {
           </>
         }
       />
+      {data?.year_recap ? (
+        <YearRecapCard recap={data.year_recap} who={keptFor(me)} />
+      ) : null}
       <HomePanels
         first={live}
         player={player}

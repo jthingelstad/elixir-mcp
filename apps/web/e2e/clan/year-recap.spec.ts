@@ -2,7 +2,9 @@
  * A clan's year in Elixir (2026-12-06): the clan's 2026 tab, only when its
  * recap is there; one card at a time on a phone, where the line for every
  * member scrolls inside its card and Back and Next stay put; one long page
- * on a wide screen; and the shared link signed out. Invented clans and
+ * on a wide screen; the same year for someone not in the clan (review of
+ * #1301: no "Your part", no clan head, never the directory); and the
+ * shared link signed out. Invented clans and
  * players only.
  */
 import AxeBuilder from "@axe-core/playwright";
@@ -104,6 +106,41 @@ test("wide: no recap, no tab", async ({ page }) => {
   await expect(clanTab(page, "Rules")).toBeVisible();
   await expect(clanTab(page, "2026")).toHaveCount(0);
 });
+
+const SECOND = ME.clans[1]!;
+const CLAN_RECAP_TO_ALL: Record<string, unknown> = { ...CLAN_RECAP };
+delete CLAN_RECAP_TO_ALL.your_part;
+for (const [label, me] of [
+  [
+    "a member of another clan",
+    { ...ME, clans: [SECOND], selected: SECOND, open_actions: 0 },
+  ],
+  [
+    "a person with no clan",
+    { ...ME, ok: false, reason: "no_clan", clans: [], selected: null },
+  ],
+] as const) {
+  test(`wide: ${label} reads the clan's year at its own address`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await mockApi(
+      page,
+      signedIn({
+        "GET /api/clan/me": [200, me],
+        "GET /api/clan/year": [200, CLAN_RECAP_TO_ALL],
+      }),
+    );
+    await page.goto(PATH);
+    await expect(
+      page.getByRole("heading", { name: "Example Clan’s 2026", exact: true }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+    await expect(page.locator('[data-card="your-part"]')).toHaveCount(0);
+    await expect(clanTab(page, "2026")).toHaveCount(0);
+    await accessible(page);
+  });
+}
 
 for (const [label, width] of [
   ["320", 320],

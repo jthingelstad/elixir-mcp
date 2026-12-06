@@ -288,6 +288,36 @@ test("a never-computed player goes before every stale one", async () => {
   assert.equal(rows[0]?.attempted_at.toISOString(), "2027-01-05T06:35:00.000Z");
 });
 
+test("players and clans take turns: a short night still reaches a clan", async () => {
+  const { db } = scratch;
+  const CLAN = "#0GRJCUV"; // followed, never computed
+  await db.query("insert into clan(clan_tag,name) values ($1,$2)", [
+    CLAN,
+    "Invented turn clan",
+  ]);
+  await db.query(
+    "insert into account_clan(account_id,clan_tag,scope) select account_id,$1,'activity' from account limit 1",
+    [CLAN],
+  );
+  // Time for two batches: one batch of one player, then one of the clan,
+  // though three players are still waiting.
+  let n = 0;
+  const run = await storeYearRecaps(db, {
+    year: 2026,
+    batch: 1,
+    startedAt: new Date("2027-01-06T06:35:00Z"),
+    remainingMs: () => (n++ < 2 ? 600_000 : 1_000),
+  });
+  assert.equal(run.players, 1);
+  assert.equal(run.clans, 1, "the clan had its turn");
+  assert.equal(run.incomplete, true);
+  const { rows } = await db.query(
+    "select attempted_at from year_recap_attempt where subject_kind = 'clan' and subject_tag = $1",
+    [CLAN],
+  );
+  assert.equal(rows[0]?.attempted_at.toISOString(), "2027-01-06T06:35:00.000Z");
+});
+
 test("retention keeps a recap for good, whatever its age", async () => {
   const { db } = scratch;
   assert.ok(KEPT.year_recap);

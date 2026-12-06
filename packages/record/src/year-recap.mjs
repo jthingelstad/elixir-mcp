@@ -791,9 +791,10 @@ async function clanRecaps(db, tags, year, nowMs) {
  * Store the year's recaps (`year`, default RECAP_YEAR): one named player
  * (`playerTag`) or clan (`clanTag`), on demand, whether or not anyone
  * follows them yet; or every followed player RECAP_BATCH at a time,
- * stalest first (PLAYERS_SQL), then every followed clan
+ * stalest first (PLAYERS_SQL), and every followed clan
  * (CLAN_RECAP_BATCH at a time, @elixir-mcp/record/clan-year-recap) under
- * the same deadline. Idempotent: unchanged facts are not rewritten.
+ * the same deadline, the two kinds taking a batch each in turn so neither
+ * can starve the other. Idempotent: unchanged facts are not rewritten.
  * `remainingMs` (a function) stops the run between batches once under
  * `reserveMs`; the answer says `incomplete` and how many subjects are
  * left (`remaining`, players and clans), and the next run starts with
@@ -856,38 +857,48 @@ export async function storeYearRecaps(
     out.remaining = p[0].n + c[0].n;
     return true;
   };
-  for (;;) {
-    if (await stop()) return out;
-    const { rows: players } = await db.query(PLAYERS_SQL, [
-      year,
-      startedAt,
-      batch,
-    ]);
-    if (!players.length) break;
-    const tags = players.map((p) => p.player_tag);
-    const recaps = await computePlayerRecaps(db, tags, year);
-    out.players += tags.length;
-    out.recaps += [...recaps.values()].filter(Boolean).length;
-    out.written += await writeRecaps(db, year, recaps);
-    await markAttempted(db, year, tags, startedAt);
-    if (players.length < batch) break;
+  // Players and clans take turns, a batch each, so neither kind can use
+  // up the deadline while the other waits (review of #1301, 2026-12-06:
+  // players first and to the end left clans no turn on a long night).
+  let playersLeft = true;
+  let clansLeft = true;
+  while (playersLeft || clansLeft) {
+    if (playersLeft) {
+      if (await stop()) return out;
+      const { rows: players } = await db.query(PLAYERS_SQL, [
+        year,
+        startedAt,
+        batch,
+      ]);
+      if (players.length) {
+        const tags = players.map((p) => p.player_tag);
+        const recaps = await computePlayerRecaps(db, tags, year);
+        out.players += tags.length;
+        out.recaps += [...recaps.values()].filter(Boolean).length;
+        out.written += await writeRecaps(db, year, recaps);
+        await markAttempted(db, year, tags, startedAt);
+      }
+      if (players.length < batch) playersLeft = false;
+    }
+    if (clansLeft) {
+      if (await stop()) return out;
+      const { rows: clans } = await db.query(CLANS_SQL, [
+        year,
+        startedAt,
+        clanBatch,
+      ]);
+      if (clans.length) {
+        const tags = clans.map((c) => c.clan_tag);
+        const recaps = await clanRecaps(db, tags, year, nowMs);
+        out.clans += tags.length;
+        out.clan_recaps += [...recaps.values()].filter(Boolean).length;
+        out.written += await writeRecaps(db, year, recaps, "clan");
+        await markAttempted(db, year, tags, startedAt, "clan");
+      }
+      if (clans.length < clanBatch) clansLeft = false;
+    }
   }
-  for (;;) {
-    if (await stop()) return out;
-    const { rows: clans } = await db.query(CLANS_SQL, [
-      year,
-      startedAt,
-      clanBatch,
-    ]);
-    if (!clans.length) return out;
-    const tags = clans.map((c) => c.clan_tag);
-    const recaps = await clanRecaps(db, tags, year, nowMs);
-    out.clans += tags.length;
-    out.clan_recaps += [...recaps.values()].filter(Boolean).length;
-    out.written += await writeRecaps(db, year, recaps, "clan");
-    await markAttempted(db, year, tags, startedAt, "clan");
-    if (clans.length < clanBatch) return out;
-  }
+  return out;
 }
 
 /** Whether a subject has a recap of `year` this build serves: the player

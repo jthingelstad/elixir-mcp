@@ -24,6 +24,7 @@ import { upsertIssue } from "@elixir-mcp/mail/ledger";
 import { deliver } from "@elixir-mcp/mail/deliver";
 import { readAwayActivity } from "@elixir-mcp/tools/activity/bell";
 import { emailKindDefault } from "@elixir-mcp/contracts";
+import { emailOnSql } from "@elixir-mcp/mail/prefs";
 import { pushToldAt as readPushToldAt } from "@elixir-mcp/tools/activity/push";
 
 export const ACTIVITY_KIND = "activity_today";
@@ -90,9 +91,7 @@ async function candidates(db, { from, accountId }) {
       where a.account_id in (select account_id from touched)
         and a.kind = 'person' and a.status = 'approved' and a.email is not null
         and ($4::uuid is null or a.account_id = $4)
-        and coalesce((select p.enabled from account_email_pref p
-                       where p.account_id = a.account_id and p.kind = $2),
-                     $3::boolean)
+        and ${emailOnSql("a.account_id", "$2", "$3::boolean")}
       order by a.created_at`,
     [from, ACTIVITY_KIND, emailKindDefault(ACTIVITY_KIND), accountId],
   );

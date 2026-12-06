@@ -223,6 +223,45 @@ function monthsOf(weeks, snaps, milestones) {
   });
 }
 
+/**
+ * Cards donated while in the clan: the lifetime counter's rise summed over
+ * each stay, never across a gap. `reads` are the member's readings taken
+ * in the clan (snapshot_date, total_donations); `stays` their memberships
+ * of it (joined_observed_at, left_observed_at). A reading belongs to the
+ * stay that ends on or after its day and after the previous stay's end;
+ * a day a stay ended and the next began is ambiguous and is dropped. With
+ * no stays given the readings are one stay. Null when no stay has two
+ * readings that rose (review of #1301, 2026-12-06: a member who left and
+ * rejoined had the cards they gave in another clan counted).
+ */
+export function donatedInStays(reads, stays) {
+  const ends = [...(stays ?? [])]
+    .map((s) => (s.left_observed_at == null ? null : day(s.left_observed_at)))
+    .sort((a, b) => (a == null ? 1 : b == null ? -1 : a.localeCompare(b)));
+  if (!ends.length || ends.at(-1) != null) ends.push(null);
+  const rejoinDays = new Set(
+    (stays ?? [])
+      .filter((s) => s.joined_observed_at != null)
+      .map((s) => day(s.joined_observed_at))
+      .filter((d) => ends.includes(d)),
+  );
+  const firstLast = new Map();
+  for (const r of reads ?? []) {
+    const v = num(r.total_donations);
+    if (v == null) continue;
+    const d = day(r.snapshot_date);
+    if (rejoinDays.has(d)) continue;
+    const i = ends.findIndex((e) => e == null || d <= e);
+    const fl = firstLast.get(i);
+    if (!fl) firstLast.set(i, { first: v, last: v });
+    else fl.last = v;
+  }
+  let sum = null;
+  for (const { first, last } of firstLast.values())
+    if (last > first) sum = (sum ?? 0) + (last - first);
+  return sum;
+}
+
 /** The one line a current member gets: the first rung they clear. */
 export function memberLine(m, ctx) {
   const reads = m.reads ?? [];
@@ -271,13 +310,11 @@ export function memberLine(m, ctx) {
   // 4. 100+ war decks in the year.
   if (decks >= LADDER_LIMITS.war_decks)
     return line("war_decks", { value: decks });
-  // 5. 1,000+ cards donated (the lifetime counter's rise).
-  if (firstRead && lastRead) {
-    const a = num(firstRead.total_donations);
-    const b = num(lastRead.total_donations);
-    if (a != null && b != null && b - a >= LADDER_LIMITS.donated)
-      return line("donated", { value: b - a });
-  }
+  // 5. 1,000+ cards donated (the lifetime counter's rise, in the clan:
+  //    summed over each stay, never across a gap).
+  const donated = donatedInStays(reads, m.stays);
+  if (donated != null && donated >= LADDER_LIMITS.donated)
+    return line("donated", { value: donated });
   // 6. A promotion seen this year, never a demotion.
   const changes = m.roles ?? [];
   const down = changes.some(
@@ -398,6 +435,11 @@ export function clanRecapFacts(input) {
       roles.get(c.player_tag).push(c);
     }
     const gaps = new Set(input.gaps ?? []);
+    const stays = new Map();
+    for (const s of input.stays ?? []) {
+      if (!stays.has(s.player_tag)) stays.set(s.player_tag, []);
+      stays.get(s.player_tag).push(s);
+    }
     const firstRead = snaps.length
       ? ms(`${day(snaps[0].day)}T23:59:59Z`)
       : null;
@@ -419,6 +461,7 @@ export function clanRecapFacts(input) {
           war: war.get(m.player_tag),
           roles: roles.get(m.player_tag),
           gap: gaps.has(m.player_tag),
+          stays: stays.get(m.player_tag),
         },
         ctx,
       ),
@@ -509,6 +552,13 @@ const LEFT_SQL = `select player_tag,
     where clan_tag = $1 and left_observed_at >= $2::timestamptz and left_observed_at < $3::timestamptz
     group by player_tag`;
 
+/** Every stay of the current members that was open in the year, for the
+ *  donations (donatedInStays). */
+const STAYS_SQL = `select player_tag, joined_observed_at, left_observed_at
+     from clan_membership
+    where clan_tag = $1 and player_tag = any($2::text[])
+      and (left_observed_at is null or left_observed_at >= $3::timestamptz)`;
+
 const MEMBER_READS_SQL = `select player_tag, snapshot_date, trophies, best_trophies, total_donations
      from player_snapshot_daily
     where clan_tag = $1 and player_tag = any($2::text[])
@@ -574,6 +624,7 @@ export async function computeClanRecap(db, clanTag, year, nowMs = Date.now()) {
     from.slice(0, 10),
     to.slice(0, 10),
   ]);
+  const stays = await q(STAYS_SQL, [clanTag, tags, from]);
   const participation = await q(PARTICIPATION_SQL, [clanTag, from, to, tags]);
   const roleChanges = await q(ROLES_SQL, [clanTag, from, to, tags]);
   const warUses = await q(WAR_USES_SQL, [clanTag, from, to, tags, WAR_TYPES]);
@@ -590,6 +641,7 @@ export async function computeClanRecap(db, clanTag, year, nowMs = Date.now()) {
     gaps: left.filter((l) => l.back).map((l) => l.player_tag),
     leftCount: left.filter((l) => !l.back).length,
     memberReads,
+    stays,
     participation,
     roleChanges,
     warUses,
@@ -618,7 +670,7 @@ export const CLANS_REMAINING_SQL = `select count(*)::int as n ${STALEST}`;
  * "Your part": a reader's own player's year in the clan, computed when
  * read and never stored or shared. Weeks they played in the clan's war
  * (decks in the week), war decks, cards donated while in the clan (the
- * lifetime counter's rise, when it rose) and weeks in the clan this year.
+ * lifetime counter's rise within each stay, never across a gap) and weeks in the clan this year.
  * Null when the player is not a current member.
  */
 export async function yourPartInClan(
@@ -644,14 +696,19 @@ export async function yourPartInClan(
         and w.closed_at >= $3::timestamptz and w.closed_at < $4::timestamptz`,
     [clanTag, playerTag, from, to],
   );
-  const { rows: d } = await db.query(
-    `select (array_agg(total_donations order by snapshot_date))[1] as a,
-            (array_agg(total_donations order by snapshot_date desc))[1] as b
+  const { rows: reads } = await db.query(
+    `select snapshot_date, total_donations
        from player_snapshot_daily
       where clan_tag = $1 and player_tag = $2 and total_donations is not null
-        and snapshot_date >= $3::date and snapshot_date < $4::date`,
+        and snapshot_date >= $3::date and snapshot_date < $4::date
+      order by snapshot_date`,
     [clanTag, playerTag, from.slice(0, 10), to.slice(0, 10)],
   );
+  const { rows: stays } = await db.query(STAYS_SQL, [
+    clanTag,
+    [playerTag],
+    from,
+  ]);
   const joined = ms(m[0].joined_observed_at);
   const start = Math.max(fromMs, joined ?? fromMs);
   const end = Math.min(nowMs, toMs);
@@ -662,8 +719,7 @@ export async function yourPartInClan(
     weeks_in_clan: Math.max(0, Math.floor((end - start) / (7 * DAY_MS))),
     since: day(iso(start)),
   };
-  const a = num(d[0]?.a);
-  const b = num(d[0]?.b);
-  if (a != null && b != null && b > a) out.donated = b - a;
+  const donated = donatedInStays(reads, stays);
+  if (donated != null) out.donated = donated;
   return out;
 }
