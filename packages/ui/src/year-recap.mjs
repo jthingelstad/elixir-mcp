@@ -44,3 +44,64 @@ export function recapLine(year, facts) {
     ? `${year} in Clash Royale: ${parts.join(", ")}.`
     : `${year} in Clash Royale, on Elixir.`;
 }
+
+/** A clan year recap's headline facts (2026-12-06), as its summary card,
+ *  its share picture and its link preview say them: the war weeks and
+ *  first places, the members now, the clan score and the cards donated a
+ *  week, each only when the recap holds it. */
+export function clanRecapHeadlines(facts) {
+  const f = facts ?? {};
+  const out = [];
+  const weeks = f.war?.weeks;
+  const won = f.war?.first_places;
+  if (Number.isInteger(weeks) && weeks > 0)
+    out.push(
+      Number.isInteger(won) && won > 0
+        ? {
+            key: "war",
+            value: `${n(won)} of ${n(weeks)}`,
+            label: "war weeks in first place",
+          }
+        : {
+            key: "war",
+            value: n(weeks),
+            label: weeks === 1 ? "war week" : "war weeks",
+          },
+    );
+  const members = f.members_now ?? f.growth?.members?.to;
+  if (Number.isInteger(members) && members > 0)
+    out.push({ key: "members", value: n(members), label: "members now" });
+  const score = f.growth?.score?.to;
+  if (Number.isInteger(score) && score > 0)
+    out.push({ key: "score", value: n(score), label: "clan score" });
+  const given = f.growth?.donations_per_week?.to;
+  if (Number.isInteger(given) && given > 0)
+    out.push({
+      key: "donated",
+      value: n(given),
+      label: "cards donated a week",
+    });
+  return out;
+}
+
+/** The day a clan recap's record starts: its first war week in the
+ *  record (YYYY-MM-DD), or null. */
+export function clanRecapSince(facts) {
+  const d = facts?.war?.since;
+  return typeof d === "string" ? d.slice(0, 10) : null;
+}
+
+/** One line for a clan recap's link preview. */
+export function clanRecapLine(year, facts) {
+  const parts = clanRecapHeadlines(facts).map((h) => `${h.value} ${h.label}`);
+  return parts.length
+    ? `The clan's ${year} in Clash Royale: ${parts.join(", ")}.`
+    : `The clan's ${year} in Clash Royale, on Elixir.`;
+}
+
+/** The clan recap's war-week strip, said in words (the colours alone
+ *  never carry it): the war mode's pink for a River Race week, the
+ *  accent's lavender for a Colosseum, a filled square for first place. */
+export function clanWeeksLegend(year) {
+  return `Every war week of ${year}: pink is a River Race week, lavender a Colosseum. A filled square is a first place.`;
+}

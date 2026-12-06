@@ -338,6 +338,14 @@ export const api = {
       "GET",
       `/api/player/year?${new URLSearchParams({ tag, year: String(year) })}`,
     ),
+  /** A clan's recap of a year (2026-12-06): the stored facts, current
+   *  members by game name, and the reader's own part when they are in
+   *  it. 404 when none. */
+  clanYearRecap: (tag, year) =>
+    request(
+      "GET",
+      `/api/clan/year?${new URLSearchParams({ tag, year: String(year) })}`,
+    ),
   playerPair: (params) =>
     request(
       "GET",

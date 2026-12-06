@@ -45,6 +45,11 @@ export function analyticsLocation(
       url.searchParams.set("id", rest[1]);
       rest[1] = "detail";
     }
+    // A clan's year is one page, whatever the year (2026-12-06).
+    if (/^\d{4}$/.test(rest[0] ?? "")) {
+      url.searchParams.set("id", rest[0]);
+      rest[0] = "year";
+    }
     if (["standings", "war"].includes(rest[0]) && rest[1])
       url.searchParams.set("id", rest.pop());
     // A member's page is one page, whoever it is; Members' own pages are not.

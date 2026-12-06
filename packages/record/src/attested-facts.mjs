@@ -575,6 +575,31 @@ export function removeClanFactBySystem(db, clanInput, refInput) {
   );
 }
 
+/** The season awards a clan granted in a window (`award_granted`, the
+ *  clan's announced winners, 0178): the year recap's one read of them
+ *  (@elixir-mcp/record/clan-year-recap). Each is the winner, the award's
+ *  name, its season and its place when it had one; nothing else of the
+ *  fact leaves this module. Only facts every verified member sees
+ *  (visibility 'clan'). Oldest first, then by player tag. */
+export async function clanAwardsGranted(db, clanTag, fromIso, toIso) {
+  const { rows } = await db.query(
+    `select player_tag, occurred_at,
+            left(detail->>'award', 60) as award,
+            case when detail->>'season_id' ~ '^[0-9]{1,6}$'
+                 then (detail->>'season_id')::int end as season_id,
+            case when detail->>'place' ~ '^[0-9]{1,3}$'
+                 then (detail->>'place')::int end as place
+       from attested_fact
+      where subject_kind = 'clan' and clan_tag = $1
+        and fact_type = 'award_granted' and visibility = 'clan'
+        and player_tag is not null
+        and occurred_at >= $2::timestamptz and occurred_at < $3::timestamptz
+      order by occurred_at, player_tag, source_ref`,
+    [clanTag, fromIso, toIso],
+  );
+  return rows.filter((r) => r.award);
+}
+
 /** The table, named here so the retention trim (retention.mjs) can list
  *  it without naming it: this module and the timeline's read are the
  *  only runtime code that may (services/mcp/test/attested-readers). */

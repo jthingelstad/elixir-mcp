@@ -23,6 +23,11 @@ import { notBoatDefenseOf } from "./boat-defense-sql.mjs";
 import { gameWeekStartMs } from "./form.mjs";
 import { seasonResultLeague } from "./ranked-leagues.mjs";
 import { sessionsOf } from "./sessions.mjs";
+import {
+  CLANS_REMAINING_SQL,
+  CLANS_SQL,
+  computeClanRecap,
+} from "./clan-year-recap.mjs";
 
 /** The shape of `facts`; a reader refuses a version it does not know. */
 export const RECAP_VERSION = 1;
@@ -725,25 +730,25 @@ const REMAINING_SQL = `select count(*)::int as n ${STALEST}`;
 
 /** Stamp the batch as computed by the run that started at `at`, above the
  *  floor or not, so the next run starts with somebody else. */
-async function markAttempted(db, year, tags, at) {
+async function markAttempted(db, year, tags, at, kind = "player") {
   await db.query(
     `insert into year_recap_attempt as a (subject_kind, subject_tag, year, attempted_at)
-     select 'player', t, $1, $3 from unnest($2::text[]) as t
+     select $4, t, $1, $3 from unnest($2::text[]) as t
      on conflict (subject_kind, subject_tag, year) do update
        set attempted_at = excluded.attempted_at`,
-    [year, tags, at],
+    [year, tags, at, kind],
   );
 }
 
 /** Upsert the batch's rows: a new recap or one whose facts changed is
  *  written (computed_at moves only then); a frozen row never is. A player
  *  below the floor writes nothing, and a row already written is kept. */
-async function writeRecaps(db, year, recaps) {
+async function writeRecaps(db, year, recaps, kind = "player") {
   const fresh = [...recaps].filter(([, f]) => f);
   if (!fresh.length) return 0;
   const { rows } = await db.query(
     `insert into year_recap as r (subject_kind, subject_tag, year, version, facts)
-     select 'player', f.tag, $1, $2, f.facts
+     select $5, f.tag, $1, $2, f.facts
        from unnest($3::text[], $4::jsonb[]) as f(tag, facts)
      on conflict (subject_kind, subject_tag, year) do update set
        version = excluded.version, facts = excluded.facts, computed_at = now()
@@ -755,30 +760,57 @@ async function writeRecaps(db, year, recaps) {
       RECAP_VERSION,
       fresh.map(([t]) => t),
       fresh.map(([, f]) => JSON.stringify(f)),
+      kind,
     ],
   );
   return rows.length;
 }
 
+/** Clans per batch: each clan is a few statements of its own. */
+export const CLAN_RECAP_BATCH = 5;
+
+/** Whether a subject's recap of the year is frozen (never written again). */
+async function frozen(db, kind, tag, year) {
+  const { rows } = await db.query(
+    `select 1 from year_recap where subject_kind = $1 and subject_tag = $2
+        and year = $3 and frozen_at is not null`,
+    [kind, tag, year],
+  );
+  return rows.length > 0;
+}
+
+/** One clan's recap, computed and written: a map of one. */
+async function clanRecaps(db, tags, year, nowMs) {
+  const out = new Map();
+  for (const tag of tags)
+    out.set(tag, await computeClanRecap(db, tag, year, nowMs));
+  return out;
+}
+
 /**
  * Store the year's recaps (`year`, default RECAP_YEAR): one named player
- * (`playerTag`, on demand, whether or not anyone follows them yet), or
- * every followed player RECAP_BATCH at a time, stalest first (PLAYERS_SQL).
- * Idempotent: unchanged facts are not rewritten. `remainingMs` (a
- * function) stops the run between batches once under `reserveMs`; the
- * answer says `incomplete` and how many players are left (`remaining`),
- * and the next run starts with them, because each player computed is
- * stamped (year_recap_attempt) whatever came of it. A player below the
- * floor is stamped too, so it waits its turn behind the rest rather
- * than heading every night's queue. `startedAt` is the run's start
- * (default now), which a player stamped by this run is at or after.
+ * (`playerTag`) or clan (`clanTag`), on demand, whether or not anyone
+ * follows them yet; or every followed player RECAP_BATCH at a time,
+ * stalest first (PLAYERS_SQL), then every followed clan
+ * (CLAN_RECAP_BATCH at a time, @elixir-mcp/record/clan-year-recap) under
+ * the same deadline. Idempotent: unchanged facts are not rewritten.
+ * `remainingMs` (a function) stops the run between batches once under
+ * `reserveMs`; the answer says `incomplete` and how many subjects are
+ * left (`remaining`, players and clans), and the next run starts with
+ * them, because each subject computed is stamped (year_recap_attempt)
+ * whatever came of it. A subject below the floor is stamped too, so it
+ * waits its turn behind the rest rather than heading every night's
+ * queue. `startedAt` is the run's start (default now), which a subject
+ * stamped by this run is at or after.
  */
 export async function storeYearRecaps(
   db,
   {
     year = RECAP_YEAR,
     playerTag = null,
+    clanTag = null,
     batch = RECAP_BATCH,
+    clanBatch = CLAN_RECAP_BATCH,
     remainingMs = null,
     reserveMs = 60_000,
     startedAt = new Date(),
@@ -788,17 +820,16 @@ export async function storeYearRecaps(
     year,
     players: 0,
     recaps: 0,
+    clans: 0,
+    clan_recaps: 0,
     written: 0,
     incomplete: false,
     remaining: 0,
   };
+  const nowMs = startedAt.getTime();
   if (playerTag) {
-    const { rows } = await db.query(
-      `select 1 from year_recap where subject_kind = 'player' and subject_tag = $1
-          and year = $2 and frozen_at is not null`,
-      [playerTag, year],
-    );
-    if (rows.length) return { ...out, frozen: true };
+    if (await frozen(db, "player", playerTag, year))
+      return { ...out, frozen: true };
     const recaps = await computePlayerRecaps(db, [playerTag], year);
     out.players = 1;
     out.recaps = recaps.get(playerTag) ? 1 : 0;
@@ -806,27 +837,56 @@ export async function storeYearRecaps(
     await markAttempted(db, year, [playerTag], startedAt);
     return out;
   }
-  for (;;) {
+  if (clanTag) {
+    if (await frozen(db, "clan", clanTag, year))
+      return { ...out, frozen: true };
+    const recaps = await clanRecaps(db, [clanTag], year, nowMs);
+    out.clans = 1;
+    out.clan_recaps = recaps.get(clanTag) ? 1 : 0;
+    out.written = await writeRecaps(db, year, recaps, "clan");
+    await markAttempted(db, year, [clanTag], startedAt, "clan");
+    return out;
+  }
+  const stop = async () => {
     const left = remainingMs?.() ?? null;
-    if (left !== null && left < reserveMs) {
-      out.incomplete = true;
-      const { rows } = await db.query(REMAINING_SQL, [year, startedAt]);
-      out.remaining = rows[0].n;
-      return out;
-    }
+    if (left === null || left >= reserveMs) return false;
+    out.incomplete = true;
+    const { rows: p } = await db.query(REMAINING_SQL, [year, startedAt]);
+    const { rows: c } = await db.query(CLANS_REMAINING_SQL, [year, startedAt]);
+    out.remaining = p[0].n + c[0].n;
+    return true;
+  };
+  for (;;) {
+    if (await stop()) return out;
     const { rows: players } = await db.query(PLAYERS_SQL, [
       year,
       startedAt,
       batch,
     ]);
-    if (!players.length) return out;
+    if (!players.length) break;
     const tags = players.map((p) => p.player_tag);
     const recaps = await computePlayerRecaps(db, tags, year);
     out.players += tags.length;
     out.recaps += [...recaps.values()].filter(Boolean).length;
     out.written += await writeRecaps(db, year, recaps);
     await markAttempted(db, year, tags, startedAt);
-    if (players.length < batch) return out;
+    if (players.length < batch) break;
+  }
+  for (;;) {
+    if (await stop()) return out;
+    const { rows: clans } = await db.query(CLANS_SQL, [
+      year,
+      startedAt,
+      clanBatch,
+    ]);
+    if (!clans.length) return out;
+    const tags = clans.map((c) => c.clan_tag);
+    const recaps = await clanRecaps(db, tags, year, nowMs);
+    out.clans += tags.length;
+    out.clan_recaps += [...recaps.values()].filter(Boolean).length;
+    out.written += await writeRecaps(db, year, recaps, "clan");
+    await markAttempted(db, year, tags, startedAt, "clan");
+    if (clans.length < clanBatch) return out;
   }
 }
 

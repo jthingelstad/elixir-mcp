@@ -3,6 +3,7 @@ import { useLocation } from "@tanstack/react-router";
 import {
   CardArt,
   DeckGrid,
+  Disclaimer,
   Empty,
   ErrorState,
   Link,
@@ -95,11 +96,11 @@ export function recapFromShared(item) {
   };
 }
 
-const n = (v) => Number(v).toLocaleString("en-US");
-const plural = (v, one, many) => `${n(v)} ${v === 1 ? one : many}`;
+export const n = (v) => Number(v).toLocaleString("en-US");
+export const plural = (v, one, many) => `${n(v)} ${v === 1 ? one : many}`;
 
 /** Whether the screen is narrow enough for one card at a time. */
-function useNarrow() {
+export function useNarrow() {
   const query = "(max-width: 719px)";
   const [narrow, setNarrow] = useState(
     () => typeof window !== "undefined" && window.matchMedia?.(query).matches,
@@ -128,13 +129,34 @@ export function YearRecapView({
   publicView = false,
 }) {
   const { whenDay, calendar } = useClock();
-  const narrow = useNarrow();
   const cards = recapCards(recap, {
     own,
     day: shortDay(whenDay, calendar),
     share,
     publicView,
   });
+  const title = own
+    ? `Your ${recap.year} in Elixir`
+    : `${recap.name ?? recap.tag}’s ${recap.year} in Elixir`;
+  return <RecapStory title={title} cards={cards} contained={!publicView} />;
+}
+
+/**
+ * The recap's shell, a player's year or a clan's (2026-12-06): `cards`
+ * (`{key, tone?, scroll?, body}`) one at a time on a phone (swipe, tap
+ * Next or Back, the arrow keys, a progress strip), one long page on a
+ * wide screen. A card marked `scroll` is taller than a phone: it scrolls
+ * inside itself, so Back and Next stay in reach, and a tap on its list
+ * (`[data-no-tap]`) is a tap to read, not to move on.
+ *
+ * `contained` (an app page, never the shared link) holds the phone's story
+ * between the top bar and the tab bar: the page does not scroll while it
+ * is open, Back and Next stay at the foot of that space, every card
+ * scrolls inside itself, and the unofficiality notice closes the last
+ * card in place of the footer the story covers.
+ */
+export function RecapStory({ title, cards, contained = false }) {
+  const narrow = useNarrow();
   const [at, setAt] = useState(0);
   // The slide-in plays only once the reader moves: the first card is
   // never caught half-faded.
@@ -157,6 +179,15 @@ export function YearRecapView({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [narrow, go]);
+  const held = narrow && contained;
+  // The page under a contained story stays put: Next never moves it.
+  useEffect(() => {
+    if (!held) return;
+    const root = document.documentElement;
+    root.classList.add("kit-recap-open");
+    if (window.scrollY) window.scrollTo(0, 0);
+    return () => root.classList.remove("kit-recap-open");
+  }, [held]);
   const touch = useRef(null);
   const swiped = useRef(0);
   const onTouchStart = (e) => {
@@ -175,11 +206,16 @@ export function YearRecapView({
     }
   };
   // A tap on the card's right half goes on, on its left half back, as a
-  // story does; a tap on a link or a button is that control's alone.
+  // story does; a tap on a link or a button is that control's alone, and
+  // one on a scrolling list is the reader's.
   const onTap = (e) => {
     // The click a browser may send after a swipe is the swipe's.
     if (Date.now() - swiped.current < 500) return;
-    if (e.target?.closest?.("a, button, input, label, select, textarea"))
+    if (
+      e.target?.closest?.(
+        "a, button, input, label, select, textarea, [data-no-tap]",
+      )
+    )
       return;
     const now = e.target?.closest?.(".kit-recap__card");
     if (!now) return;
@@ -187,9 +223,6 @@ export function YearRecapView({
     if (!box.width) return;
     go(e.clientX - box.left < box.width / 2 ? -1 : 1);
   };
-  const title = own
-    ? `Your ${recap.year} in Elixir`
-    : `${recap.name ?? recap.tag}’s ${recap.year} in Elixir`;
   if (!narrow)
     return (
       <article className="kit-recap kit-recap--long" aria-label={title}>
@@ -206,10 +239,21 @@ export function YearRecapView({
       </article>
     );
   const card = cards[index];
+  const cardClass = [
+    "kit-recap__card",
+    moved ? "kit-recap__card--now" : null,
+    card.scroll || held ? "kit-recap__card--scroll" : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a tap on the card is a shortcut: Back, Next and the arrow keys do the same
     <article
-      className="kit-recap kit-recap--story"
+      className={
+        held
+          ? "kit-recap kit-recap--story kit-recap--held"
+          : "kit-recap kit-recap--story"
+      }
       aria-label={title}
       aria-roledescription="story"
       onTouchStart={onTouchStart}
@@ -229,13 +273,14 @@ export function YearRecapView({
       </p>
       <section
         key={card.key}
-        className={
-          moved ? "kit-recap__card kit-recap__card--now" : "kit-recap__card"
-        }
+        className={cardClass}
         data-card={card.key}
         data-tone={card.tone ?? null}
+        // A card taller than the screen scrolls, and a keyboard reaches it.
+        tabIndex={card.scroll || held ? 0 : undefined}
       >
         {card.body}
+        {held && index === cards.length - 1 ? <Disclaimer as="div" /> : null}
       </section>
       <nav className="kit-recap__nav" aria-label="Cards">
         <button
@@ -264,7 +309,7 @@ export function YearRecapView({
 
 /** A day with no weekday, "Mar 3": a date-only fact ("2026-03-03") is
  *  read as the calendar date it names, an instant on the reader's clock. */
-function shortDay(whenDay, calendar) {
+export function shortDay(whenDay, calendar) {
   return (at) => {
     if (!at) return "";
     const s = /^\d{4}-\d{2}-\d{2}$/.test(String(at))
@@ -275,7 +320,7 @@ function shortDay(whenDay, calendar) {
 }
 
 /** A card's eyebrow and its title, in the game's display face. */
-function Head({ kicker, children, big = false }) {
+export function Head({ kicker, children, big = false }) {
   return (
     <header className="kit-recap__head">
       {kicker ? <p className="kit-recap__kicker">{kicker}</p> : null}
@@ -290,7 +335,7 @@ function Head({ kicker, children, big = false }) {
   );
 }
 /** The card's one big number or phrase, its label under it. */
-function Hero({ value, label, phrase = false }) {
+export function Hero({ value, label, phrase = false }) {
   return (
     <div className="kit-recap__hero">
       <p
@@ -305,12 +350,12 @@ function Hero({ value, label, phrase = false }) {
   );
 }
 /** The card's date, said once at its foot. */
-function Foot({ at, day }) {
+export function Foot({ at, day }) {
   return at ? <p className="kit-recap__since">Since {day(at)}</p> : null;
 }
 /** Supporting facts as tiles; the count sets the grid, so no tile is
  *  left alone on a row of its own. */
-function Figures({ children, big = false }) {
+export function Figures({ children, big = false }) {
   const items = Children.toArray(children);
   if (!items.length) return null;
   return (
@@ -327,7 +372,7 @@ function Figures({ children, big = false }) {
   );
 }
 /** One tile. `since` only when its date is not the card's. */
-function Figure({ value, label, since = null, day }) {
+export function Figure({ value, label, since = null, day }) {
   return (
     <div className="kit-recap__figure">
       <dt>{label}</dt>
@@ -387,7 +432,7 @@ export function recapCards(recap, { own, day, share, publicView }) {
             )}
           </p>
         ) : null}
-        {Number.isInteger(f.recorded_days) ? (
+        {f.recorded_days > 0 ? (
           <Hero value={n(f.recorded_days)} label="days in the record" />
         ) : null}
       </>
@@ -498,7 +543,7 @@ export function recapCards(recap, { own, day, share, publicView }) {
     });
   }
   const tr = m.trophy_road;
-  if (tr) {
+  if (tr && (tr.best_trophies > 0 || tr.battles > 0)) {
     const climbed =
       Number.isInteger(tr.start_trophies) && Number.isInteger(tr.end_trophies)
         ? tr.end_trophies - tr.start_trophies
@@ -518,14 +563,14 @@ export function recapCards(recap, { own, day, share, publicView }) {
           </Head>
           {tr.best_trophies ? (
             <Hero value={n(tr.best_trophies)} label="best trophies" />
-          ) : (
+          ) : tr.battles > 0 ? (
             <Hero value={n(tr.battles)} label="Trophy Road battles" />
-          )}
+          ) : null}
           <Figures>
-            {tr.best_trophies ? (
+            {tr.best_trophies && tr.battles > 0 ? (
               <Figure value={n(tr.battles)} label="Battles" day={day} />
             ) : null}
-            {climbed !== null ? (
+            {climbed > 0 ? (
               <Figure
                 value={`${n(tr.start_trophies)} to ${n(tr.end_trophies)}`}
                 label="Trophies"
@@ -546,7 +591,7 @@ export function recapCards(recap, { own, day, share, publicView }) {
     });
   }
   const cw = m.clan_wars;
-  if (cw)
+  if (cw?.battles > 0)
     out.push({
       key: "clan_wars",
       tone: "war",
@@ -567,7 +612,7 @@ export function recapCards(recap, { own, day, share, publicView }) {
                 day={day}
               />
             ) : null}
-            {cw.weeks ? (
+            {cw.weeks?.played > 0 ? (
               <Figure
                 value={n(cw.weeks.played)}
                 label="War weeks"
@@ -657,7 +702,7 @@ export function recapCards(recap, { own, day, share, publicView }) {
               value={n(b.new.badges.length)}
               label={b.new.badges.length === 1 ? "new badge" : "new badges"}
             />
-          ) : b?.mastery ? (
+          ) : b?.mastery?.count > 0 ? (
             <Hero value={n(b.mastery.count)} label="Mastery badges" />
           ) : null}
           {shownCase.length ? (
@@ -686,7 +731,7 @@ export function recapCards(recap, { own, day, share, publicView }) {
                 />
               ) : null}
               <p className="kit-recap__note">
-                {b.mastery && b?.new?.badges?.length
+                {b.mastery?.count > 0 && b?.new?.badges?.length
                   ? `${plural(b.mastery.count, "Mastery badge", "Mastery badges")}. `
                   : ""}
                 Top: {masteryName}
@@ -755,7 +800,7 @@ export function recapCards(recap, { own, day, share, publicView }) {
             </ul>
           ) : null}
           <Figures>
-            {c.leveled ? (
+            {c.leveled?.count > 0 ? (
               <Figure
                 value={n(c.leveled.count)}
                 label="Cards levelled"
@@ -763,7 +808,7 @@ export function recapCards(recap, { own, day, share, publicView }) {
                 day={day}
               />
             ) : null}
-            {c.unlocked ? (
+            {c.unlocked?.count > 0 ? (
               <Figure
                 value={n(c.unlocked.count)}
                 label="Cards unlocked"
@@ -771,7 +816,7 @@ export function recapCards(recap, { own, day, share, publicView }) {
                 day={day}
               />
             ) : null}
-            {c.maxed ? (
+            {c.maxed?.count > 0 ? (
               <Figure
                 value={n(c.maxed.count)}
                 label="Cards maxed"
@@ -779,7 +824,7 @@ export function recapCards(recap, { own, day, share, publicView }) {
                 day={day}
               />
             ) : null}
-            {c.collection_level ? (
+            {c.collection_level?.to > c.collection_level?.from ? (
               <Figure
                 value={`${n(c.collection_level.from)} to ${n(c.collection_level.to)}`}
                 label="Collection Level"
@@ -881,7 +926,7 @@ const MONTHS = [
   "November",
   "December",
 ];
-const monthName = (ym) => {
+export const monthName = (ym) => {
   const [y, mo] = String(ym).split("-");
   return MONTHS[Number(mo) - 1] ? `${MONTHS[Number(mo) - 1]} ${y}` : ym;
 };

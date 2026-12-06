@@ -22,13 +22,17 @@ export function ItemShare({ it, battle, onReady, compact = false }) {
 /** A player's year recap (2026-12-06): the same opaque link, minted for
  *  the recap by subject and year. The link carries the recap's game facts
  *  and the player's game name, nothing else, and no invite code. */
-export function RecapShare({ tag, year, onReady }) {
+export function RecapShare({ tag, year, kind = "player", onReady }) {
   return (
     <ShareAction
       primary
-      key={`recap:${tag}:${year}`}
-      request={{ source: "recap", subject: { kind: "player", tag }, year }}
-      alt={`A ${year} year in Clash Royale, shared on Elixir`}
+      key={`recap:${kind}:${tag}:${year}`}
+      request={{ source: "recap", subject: { kind, tag }, year }}
+      alt={
+        kind === "clan"
+          ? `A clan's ${year} in Clash Royale, shared on Elixir`
+          : `A ${year} year in Clash Royale, shared on Elixir`
+      }
       label="Share"
       onReady={onReady}
     />

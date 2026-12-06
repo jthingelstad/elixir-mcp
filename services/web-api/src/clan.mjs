@@ -55,6 +55,7 @@ import { diskGeo } from "@elixir-mcp/clan/geo.mjs";
 import { normalizeTag } from "@elixir-mcp/clan/gate.mjs";
 import { createPostgresStore } from "@elixir-mcp/clan-state/postgres";
 import { myPlayers } from "@elixir-mcp/record/players";
+import { RECAP_YEAR, hasYearRecap } from "@elixir-mcp/record/year-recap";
 import {
   readClanDirectory,
   readOwnedPlaces,
@@ -538,6 +539,15 @@ export function createClanRequest({
         }),
       // The clan card's race chip and the Feed's race bar (G5).
       race: (clanTag) => readClanRace(read, clanTag),
+      // The clan's year tab (2026-12-06): one statement by key.
+      yearRecap: async (clanTag) =>
+        (await hasYearRecap(db, {
+          kind: "clan",
+          tag: clanTag,
+          year: RECAP_YEAR,
+        }))
+          ? RECAP_YEAR
+          : null,
       // The roster's profile images, one statement a roster (2026-11-14).
       avatars: (tags) => verifiedAvatars(db, tags),
       appUrl,

@@ -36,7 +36,8 @@ const LARGE = [
  * time, so each count is the same on every run.
  */
 const BUDGET = {
-  "/api/clan/me": 15,
+  // +1: whether the clan has a year recap, for its year tab (2026-12-06).
+  "/api/clan/me": 16,
   // +1: the page's profile images, one statement (2026-11-14).
   "/api/clan/roster": 17,
   "/race": 21,

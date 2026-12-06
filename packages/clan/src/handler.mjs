@@ -73,6 +73,9 @@ export function createHandler({
    *  Feed, slice 8 (#766) */
   feed = null,
   race = null,
+  /** the year the selected clan has a stored recap of, or null (web-api
+   *  `hasYearRecap`, 2026-12-06): the clan's year tab */
+  yearRecap = null,
   /** the clan directory's tiles for the signed-in person, read through the
    *  approved seam (`@elixir-mcp/auth/clan-context`, #768) */
   directory = null,
@@ -200,6 +203,9 @@ export function createHandler({
         .setting(selected.clan_tag)
         .then((x) => ({ enabled: x.enabled }))
         .catch(() => ({ enabled: true }));
+    // The clan's year tab shows only when its recap is stored (2026-12-06).
+    if (yearRecap && selected)
+      body.year_recap = await yearRecap(selected.clan_tag).catch(() => null);
     if (manage && selected) {
       body.policy = await manage
         .policySummary(selected.clan_tag)

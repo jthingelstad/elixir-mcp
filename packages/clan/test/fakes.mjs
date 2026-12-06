@@ -215,6 +215,7 @@ export function harness(opts = {}) {
     directory: opts.directory ?? null,
     avatars: opts.avatars ?? null,
     manage: opts.manage ?? null,
+    yearRecap: opts.yearRecap ?? null,
     appUrl: "https://elixir.test/clan",
     elixirUrl: "https://elixir.test",
     now,

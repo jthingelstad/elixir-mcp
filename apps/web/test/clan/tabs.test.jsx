@@ -147,4 +147,30 @@ describe("which tab and page a path is", () => {
     expect(searchText(read("?find=King%20Thing").find)).toBe("King Thing");
     expect(searchText(read("").find)).toBeNull();
   });
+  test("a clan's year (2026-12-06): its tab only with a recap, at /clan/<TAG>/2026", () => {
+    expect(keys(me("member"))).not.toContain("year");
+    const tabs = clanTabs(me("member"), { year: 2026 });
+    expect(tabs.at(-1)).toEqual({
+      key: "year",
+      label: "2026",
+      href: `${BASE}/2026`,
+    });
+    expect(clanTabs(me("leader"), { year: 2026 }).map((t) => t.key)).toEqual([
+      "feed",
+      "standings",
+      "war",
+      "members",
+      "rules",
+      "year",
+      "run",
+    ]);
+    expect(tabOf(`${BASE}/2026`)).toBe("year");
+    expect(pageOf(`${BASE}/2026`)).toBe("year");
+    expect(parseClanPath(`${BASE}/2026`)).toEqual({
+      tag: "#0QC8RCGY",
+      section: "2026",
+      tab: null,
+    });
+    expect(parseClanPath(`${BASE}/20266`)).toBeNull();
+  });
 });

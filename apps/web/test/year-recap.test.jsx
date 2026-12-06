@@ -158,3 +158,35 @@ test("the year's address is the app's, under its player's place in the bar", asy
     url: "https://elixir.poapkings.com/home/year?id=2026",
   });
 });
+
+test("never a zero or a loss: a lean year leaves out what it did not do", () => {
+  const f = FULL_RECAP.facts;
+  const lean = {
+    ...FULL_RECAP,
+    facts: {
+      ...f,
+      modes: {
+        ...f.modes,
+        trophy_road: {
+          ...f.modes.trophy_road,
+          start_trophies: 9400,
+          end_trophies: 9100,
+        },
+        clan_wars: { ...f.modes.clan_wars, battles: 0 },
+      },
+      cards: {
+        ...f.cards,
+        leveled: { count: 0 },
+        collection_level: { from: 62, to: 62 },
+      },
+    },
+  };
+  const { container } = renderWithProviders(
+    <YearRecapView recap={view(lean)} />,
+  );
+  expect(cardsShown(container)).not.toContain("clan_wars");
+  const text = container.textContent;
+  expect(text).not.toMatch(/(^|[^\w#,.])0(?![\w,.])/);
+  expect(text).not.toMatch(/9,400 to 9,100|62 to 62|climbed/i);
+  expect(text).not.toMatch(/Cards levelled/);
+});

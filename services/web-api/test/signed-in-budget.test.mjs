@@ -163,7 +163,8 @@ const PLAYER_PAGE = {
   // what /api/player read as highlights until then, inside its 6000).
   // 916 cold here, nearly all the battle posts' decks.
   "/api/me/posts": { statements: 12, buffers: 1500 },
-  "/api/clan/me": { statements: 15, buffers: 300 },
+  // +1: whether the clan has a year recap, for its year tab (2026-12-06).
+  "/api/clan/me": { statements: 16, buffers: 300 },
   // +1: one batch of current member relationships, independent of row count.
   "/api/me/follow-plan": { statements: 10, buffers: 500 },
   // +1: who verified the player, for linked follows (2026-11-15).

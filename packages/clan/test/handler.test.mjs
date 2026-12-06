@@ -50,6 +50,37 @@ test("clan selection returns capabilities for the newly selected clan, including
   }
 });
 
+test("me names the year the selected clan has a recap of, for its year tab (2026-12-06)", async () => {
+  const h = harness({
+    door: {
+      players: [
+        player(),
+        player({
+          player_tag: "#0GR",
+          relationship: "alt",
+          is_primary: false,
+          clan_tag: "#0Y2V2",
+        }),
+      ],
+    },
+    yearRecap: async (tag) => (tag === "#0QC8RCGY" ? 2026 : null),
+  });
+  const { sessionCookie } = await signIn(h);
+  const cookies = cookieHeader(sessionCookie);
+  for (const tag of ["#0Y2V2", "#0QC8RCGY"]) {
+    const r = await h.handler(
+      req("POST", "/api/select", {
+        cookies,
+        body: JSON.stringify({ clan_tag: tag }),
+      }),
+    );
+    assert.equal(
+      JSON.parse(r.body).year_recap,
+      tag === "#0QC8RCGY" ? 2026 : null,
+    );
+  }
+});
+
 test("roster: names the primary's clan explicitly, marks your row, groups by role, reads for this request", async () => {
   const members = [
     {

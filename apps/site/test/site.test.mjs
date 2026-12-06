@@ -127,6 +127,7 @@ const STATIC_PAGES = [
   "/docs/bring-your-clan",
   "/docs/clan-season",
   "/docs/clan-week",
+  "/docs/clan-year",
   "/docs/standing",
   "/docs/clan-actions",
   "/docs/clan-awards",

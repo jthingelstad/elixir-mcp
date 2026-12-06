@@ -11,6 +11,7 @@ import {
   SHARED_RECAP_ID,
   THIN_RECAP,
 } from "./year-recap-fixture.ts";
+import { footerCovered, storyFits } from "./recap-story-fit.ts";
 
 /**
  * A player's year in Elixir (2026-12-06): one card at a time on a phone,
@@ -169,6 +170,27 @@ for (const [label, width] of [
     await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
     await noSideways(page);
     await accessible(page);
+  });
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [320, 568],
+] as const) {
+  test(`@narrow ${width}x${height}: the story fits between the bars, and the page never scrolls`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await mockApi(page, homeApi({ "GET /api/player/year": [200, FULL_RECAP] }));
+    await mirroredArt(page);
+    await page.goto(PATH);
+    await expect(page.locator(".kit-recap__tick")).toHaveCount(11);
+    await footerCovered(page);
+    await storyFits(page, 11);
+    await expect(
+      page.locator('[data-card="summary"] .disclaimer'),
+    ).toContainText("not endorsed by Supercell");
   });
 }
 

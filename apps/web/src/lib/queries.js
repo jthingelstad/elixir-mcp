@@ -267,6 +267,16 @@ export const useYearRecap = (tag, year) =>
     staleTime: 10 * 60_000,
   });
 
+/** A clan's year recap (2026-12-06), for the clan's 2026 tab. Clan's me
+ *  read says whether there is one (`year_recap`). */
+export const useClanYearRecap = (tag, year) =>
+  useQuery({
+    queryKey: ["me", "clan-year-recap", tag ?? "", year ?? null],
+    queryFn: answered(() => api.clanYearRecap(tag, year)),
+    enabled: Boolean(tag) && Number.isInteger(year),
+    staleTime: 10 * 60_000,
+  });
+
 export const PLAYER_PAIR_KEY = ["me", "player-pair"];
 export const usePlayerPair = (tag, as) =>
   useQuery({
