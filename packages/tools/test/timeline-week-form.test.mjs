@@ -290,6 +290,30 @@ test("a run out of time stops between batches and says where; a run from there f
   assert.equal(free.incomplete, false);
 });
 
+test("a retry with no place of its own carries on where the run stopped (0326)", async () => {
+  let left = 1;
+  const part = await storeWeekForms(db, START, {
+    batch: 2,
+    remainingMs: () => (left-- > 0 ? 120_000 : 0),
+  });
+  assert.equal(part.incomplete, true);
+  assert.equal(part.players, 2);
+  // The async retry passes no `after`: it starts after the kept tag.
+  const retry = await storeWeekForms(db, START, { batch: 2 });
+  assert.equal(retry.incomplete, false);
+  assert.equal(retry.from, part.after);
+  assert.equal(retry.players, 3);
+  const { rows } = await db.query(
+    "select after, done_at from week_form_run where week_start = $1",
+    [iso(START)],
+  );
+  assert.ok(rows[0].done_at, "a finished week is marked done");
+  // A run of a finished week starts again from the first tag.
+  const again = await storeWeekForms(db, START, { batch: 2 });
+  assert.equal(again.from, "");
+  assert.equal(again.players, 5);
+});
+
 test("a battle learned after the week's grace never changes the reading", async () => {
   const before = await stored();
   const id = "wf-late";

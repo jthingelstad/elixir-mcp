@@ -216,6 +216,14 @@ async function writeBatch(db, start, tags, readings) {
   return out[0];
 }
 
+/** The run's kept place in a week (0326): the last tag it finished and
+ *  whether it finished the week. */
+const RUN_READ_SQL = `select after, done_at from week_form_run where week_start = $1`;
+const RUN_KEEP_SQL = `insert into week_form_run (week_start, after, done_at, updated_at)
+  values ($1, $2, case when $3 then now() end, now())
+  on conflict (week_start) do update set after = excluded.after,
+    done_at = excluded.done_at, updated_at = now()`;
+
 /**
  * Store the week's readings (`weekStartMs`, a Monday 10:00Z) for every
  * claimed player, WEEK_FORM_BATCH at a time in tag order: one statement
@@ -223,19 +231,29 @@ async function writeBatch(db, start, tags, readings) {
  * the counts read only battles learned by the week's end plus the grace,
  * and an unchanged reading is not rewritten. `remainingMs` (a function)
  * stops the run between batches once under `reserveMs`; the answer says
- * `incomplete` and where it stopped (`after`), and a run from there, or
- * from the start, finishes it.
+ * `incomplete` and where it stopped (`after`).
+ *
+ * The place is kept in week_form_run (0326) after every batch, so a run
+ * with no `after` of its own carries on where an unfinished run of the
+ * same week stopped (the async retry of one out of time), and starts
+ * from the first tag when the week was finished. An `after` given (by
+ * hand) wins.
  */
 export async function storeWeekForms(
   db,
   weekStartMs,
   {
     batch = WEEK_FORM_BATCH,
-    after = "",
+    after = null,
     remainingMs = null,
     reserveMs = 60_000,
   } = {},
 ) {
+  let from = after;
+  if (typeof from !== "string") {
+    const { rows } = await db.query(RUN_READ_SQL, [iso(weekStartMs)]);
+    from = rows[0] && rows[0].done_at == null ? rows[0].after : "";
+  }
   const out = {
     week_start: iso(weekStartMs),
     players: 0,
@@ -243,16 +261,23 @@ export async function storeWeekForms(
     written: 0,
     removed: 0,
     incomplete: false,
-    after,
+    from,
+    after: from,
   };
+  const keep = (done) =>
+    db.query(RUN_KEEP_SQL, [iso(weekStartMs), out.after, done]);
   for (;;) {
     const left = remainingMs?.() ?? null;
     if (left !== null && left < reserveMs) {
       out.incomplete = true;
+      await keep(false);
       return out;
     }
     const { rows: players } = await db.query(PLAYERS_SQL, [out.after, batch]);
-    if (!players.length) return out;
+    if (!players.length) {
+      await keep(true);
+      return out;
+    }
     const tags = players.map((p) => p.player_tag);
     const { rows } = await db.query(countsBatchSql(weekStartMs), [tags]);
     const readings = [];
@@ -269,7 +294,11 @@ export async function storeWeekForms(
     out.written += w.written;
     out.removed += w.removed;
     out.after = tags.at(-1);
-    if (players.length < batch) return out;
+    if (players.length < batch) {
+      await keep(true);
+      return out;
+    }
+    await keep(false);
   }
 }
 
