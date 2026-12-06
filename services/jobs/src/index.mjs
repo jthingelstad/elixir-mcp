@@ -16,6 +16,8 @@ import { isActiveEmailKind, inactiveEmailReason } from "@elixir-mcp/contracts";
  *  Retired editorial payloads refuse before I/O. */
 
 import { S3Client } from "@aws-sdk/client-s3";
+import { eventOps, runEventOps } from "./job-plan.mjs";
+export { eventOps } from "./job-plan.mjs";
 import { guardS3, openJobsClient, runJob, runRemainingMs } from "./db.mjs";
 import { purgeQuality } from "@elixir-mcp/syndication/quality";
 import { sweepSilentCollectors } from "./fleet.mjs";
@@ -402,31 +404,6 @@ function unsubscribeKeys() {
   };
 }
 
-/** The ops an event names, in the order the dispatch runs them: the
- *  run's limits are the widest of theirs (db.mjs). */
-export function eventOps(event) {
-  const ops = [];
-  if (event?.clan_evaluate) ops.push("clan_evaluate");
-  if (event?.discord_sittings) ops.push("discord_sittings");
-  if (event?.story_sweep) ops.push("story_sweep");
-  if (event?.collector_upgrades) ops.push("collector_upgrades");
-  if (event?.feedback_answers) ops.push("feedback_answers");
-  if (event?.activity_mail) ops.push("activity_mail");
-  if (event?.web_push) ops.push("web_push");
-  if (typeof event?.email === "string") ops.push("email");
-  if (event?.retention_trim) ops.push("retention_trim");
-  if (event?.week_form) ops.push("week_form");
-  if (event?.shape_census) ops.push("shape_census");
-  if (event?.capture_efficiency) ops.push("capture_efficiency");
-  if (event?.public_stats) ops.push("public_stats");
-  if (event?.archetype_stamp) ops.push("archetype_stamp");
-  if (event?.sweep_payloads) ops.push("sweep_payloads");
-  if (event?.sweep_operational) ops.push("sweep_operational", "sweep_fleet");
-  if (event?.newsletter_sync) ops.push("newsletter_sync");
-  if (event?.sweep_fleet) ops.push("sweep_fleet");
-  return ops;
-}
-
 /** Every op runs as one job (db.mjs, #814): its connections time out,
  *  a lost connection ends it, and it settles by a deadline well under
  *  the Lambda's 900 s, so a stuck run never holds the one reserved
@@ -436,11 +413,16 @@ export async function handler(event, context, options = {}) {
     return { skipped: inactiveEmailReason(event.email) };
   const ops = eventOps(event);
   if (ops.length === 0) throw new Error("jobs: no recognized op in event");
-  return runJob(ops, context, () => dispatch(event), options);
+  return runJob(
+    ops,
+    context,
+    () => runEventOps(ops, (name) => operations[name](event)),
+    options,
+  );
 }
 
-async function dispatch(event) {
-  if (event?.clan_evaluate) {
+export const operations = {
+  async clan_evaluate() {
     const result = await runClanEvaluation({
       databaseUrl: process.env.DATABASE_URL,
       enqueue: enqueueEmail,
@@ -451,23 +433,23 @@ async function dispatch(event) {
     });
     console.log(JSON.stringify({ clan_evaluate: result }));
     return result;
-  }
+  },
   // The closing edit of a timeline sitting cross-posted to Discord while
   // still open (#454): its own five-minute rule wakes the sync for the
   // accounts whose open sitting has gone quiet.
-  if (event?.discord_sittings) {
+  async discord_sittings() {
     const result = await closingSittings(process.env.DATABASE_URL);
     console.log(JSON.stringify({ discord_sittings: result }));
     return result;
-  }
+  },
   // The stored stories' sweep, and the clan lifecycle's drain: its own
   // five-minute rule.
-  if (event?.story_sweep) {
+  async story_sweep() {
     const result = await storySweep(process.env.DATABASE_URL);
     console.log(JSON.stringify({ story_sweep: result }));
     return result;
-  }
-  if (event?.collector_upgrades) {
+  },
+  async collector_upgrades(event) {
     const spec =
       event.collector_upgrades === true ? {} : event.collector_upgrades;
     const result = await runCollectorUpgrades({
@@ -481,12 +463,12 @@ async function dispatch(event) {
       remainingMs: runRemainingMs,
     });
     console.log(JSON.stringify({ collector_upgrades: result }));
-    if (!event.feedback_answers) return result;
-  }
+    return result;
+  },
   // Answers to feedback (0204) ride the collector upgrade drain's
   // one-minute rule ({"collector_upgrades": true, "feedback_answers":
   // true}), after it, so a failure here never holds an upgrade notice.
-  if (event?.feedback_answers) {
+  async feedback_answers() {
     const result = await runFeedbackAnswers({
       databaseUrl: process.env.DATABASE_URL,
       enqueue: enqueueEmail,
@@ -495,11 +477,11 @@ async function dispatch(event) {
       remainingMs: runRemainingMs,
     });
     console.log(JSON.stringify({ feedback_answers: result }));
-    if (!event.web_push) return result;
-  }
+    return result;
+  },
   // Web push (2026-11-16) rides the same one-minute rule last, when the
   // stack's WebPush is on: a failure here never holds a mail.
-  if (event?.web_push) {
+  async web_push() {
     const result = await runWebPush({
       databaseUrl: process.env.DATABASE_URL,
       outbox: outbox ? (lane, msg) => outbox(lane, msg) : null,
@@ -507,10 +489,10 @@ async function dispatch(event) {
     });
     console.log(JSON.stringify({ web_push: result }));
     return result;
-  }
+  },
   // The activity mail (2026-11-16): its own hourly rule; each run mails
   // the people whose evening hour it is.
-  if (event?.activity_mail) {
+  async activity_mail() {
     const result = await runActivityMail({
       databaseUrl: process.env.DATABASE_URL,
       enqueue: enqueueEmail,
@@ -528,8 +510,8 @@ async function dispatch(event) {
         `activity_mail_incomplete: sent ${result.sent}, ${result.remaining} remaining`,
       );
     return result;
-  }
-  if (typeof event?.email === "string") {
+  },
+  async email(event) {
     const result = await runEmail({
       databaseUrl: process.env.DATABASE_URL,
       kind: event.email,
@@ -552,17 +534,17 @@ async function dispatch(event) {
         `email_run_incomplete: ${event.email} sent ${result.sent}, ${result.remaining} remaining after ${result.ms} ms`,
       );
     return result;
-  }
-  if (event?.retention_trim) {
+  },
+  async retention_trim() {
     const result = await runRetentionTrim(process.env.DATABASE_URL, {
       remainingMs: runRemainingMs,
     });
     console.log(JSON.stringify({ retention_trim: result }));
     return result;
-  }
+  },
   // A week's form (0311): the Monday 16:15Z rule stores the readings of
   // the game week that closed at 10:00Z, once its grace has passed.
-  if (event?.week_form) {
+  async week_form(event) {
     const result = await runWeekForm(process.env.DATABASE_URL, {
       spec: event.week_form === true ? null : event.week_form,
       remainingMs: runRemainingMs,
@@ -573,63 +555,40 @@ async function dispatch(event) {
         `week_form_incomplete: ${result.players} players to ${result.after}`,
       );
     return result;
-  }
-  if (event?.shape_census) {
+  },
+  async shape_census() {
     const result = await shapeCensus(process.env.DATABASE_URL);
     console.log(JSON.stringify({ shape_census: result }));
     return result;
-  }
-  if (event?.capture_efficiency) {
+  },
+  async capture_efficiency() {
     const result = await captureEfficiency(process.env.DATABASE_URL);
     console.log(JSON.stringify({ capture_efficiency: result }));
     return result;
-  }
-  if (event?.public_stats) return publishPublicStats(process.env.DATABASE_URL);
+  },
+  public_stats: () => publishPublicStats(process.env.DATABASE_URL),
   // The nightly catch-up of deck archetype stamps (0148). It rode the
   // battle-activity histogram's 05:30Z rule until that retired
   // (2026-11-13); the time and the work are unchanged.
-  if (event?.archetype_stamp) {
+  async archetype_stamp() {
     const result = {
       archetype_stamp: await archetypeStampNightly(process.env.DATABASE_URL),
     };
     console.log(JSON.stringify(result));
     return result;
-  }
-  if (event?.sweep_payloads) {
-    const result = await sweepPayloads(process.env.DATABASE_URL);
-    if (event?.sweep_operational) {
-      result.operational = await sweepOperational(process.env.DATABASE_URL);
-      result.fleet = await sweepSilentCollectors(process.env.DATABASE_URL, {
-        enqueue: enqueueEmail,
-      });
-    }
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  if (event?.sweep_operational) {
-    const result = await sweepOperational(process.env.DATABASE_URL);
-    result.fleet = await sweepSilentCollectors(process.env.DATABASE_URL, {
-      enqueue: enqueueEmail,
-    });
-    console.log(JSON.stringify(result));
-    return result;
-  }
+  },
+  sweep_payloads: () => sweepPayloads(process.env.DATABASE_URL),
+  sweep_operational: () => sweepOperational(process.env.DATABASE_URL),
   // By hand only: the mailing list caught up with the accounts that
   // opted in ({"newsletter_sync": {"dry_run": false}}; a dry run counts).
-  if (event?.newsletter_sync) {
+  async newsletter_sync(event) {
     const result = await newsletterSync(process.env.DATABASE_URL, {
       dryRun: event.newsletter_sync?.dry_run !== false,
       enqueue: outbox ? (msg) => outbox("email", msg) : null,
     });
     console.log(JSON.stringify({ newsletter_sync: result }));
     return result;
-  }
-  if (event?.sweep_fleet) {
-    const result = await sweepSilentCollectors(process.env.DATABASE_URL, {
-      enqueue: enqueueEmail,
-    });
-    console.log(JSON.stringify(result));
-    return result;
-  }
-  throw new Error("jobs: no recognized op in event");
-}
+  },
+  sweep_fleet: () =>
+    sweepSilentCollectors(process.env.DATABASE_URL, { enqueue: enqueueEmail }),
+};
