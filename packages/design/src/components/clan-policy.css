@@ -1,0 +1,329 @@
+/* A clan's house rules (Policy, Standing's "How it works here"): one flat
+   card a rule, its numbers big, then the policy's own sentences. */
+.kit-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.kit-rules__saved {
+  margin: -4px 0 0;
+  color: var(--ink-faint);
+  font-size: var(--t-body-sm);
+}
+.kit-rule {
+  display: grid;
+  gap: 14px;
+  padding: 18px var(--s-5);
+  border-radius: var(--r-control);
+  background: var(--panel);
+  scroll-margin-top: 80px;
+}
+.kit-rule--about,
+.kit-rule--counts {
+  grid-column: 1 / -1;
+}
+.kit-rule--empty {
+  max-width: 640px;
+}
+.kit-rule[data-mark="true"],
+.kit-rule:target {
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+.kit-rule__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  color: var(--gold-light);
+  font-size: var(--t-caption);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.kit-rule__mark {
+  padding: 1px var(--s-2);
+  border-radius: var(--r-pill);
+  background: var(--gold-wash);
+  color: var(--gold);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.kit-rule__nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-rule__num {
+  position: relative;
+  display: grid;
+  flex: 1 1 120px;
+  align-content: start;
+  gap: var(--s-1);
+  min-width: 0;
+  padding: var(--s-3) 14px;
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+}
+.kit-rule__big {
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--t-title);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.kit-rule__what {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+  line-height: 1.35;
+}
+.kit-rule__join {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.kit-rule__weights {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-rule__weight {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin-bottom: 6px;
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+}
+.kit-rule__weight span {
+  flex: 1;
+}
+.kit-rule__weight b {
+  font-family: var(--font-mono);
+  font-size: var(--t-body);
+  font-weight: 500;
+}
+.kit-rule__bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+}
+.kit-rule__lines {
+  display: grid;
+  gap: var(--s-2);
+}
+.kit-rule__lines p {
+  margin: 0;
+  color: var(--ink-body);
+  font-size: var(--t-body-sm);
+  line-height: 1.55;
+}
+/* Who sees what about you under a rule (Policy): quiet, under its lines. */
+.kit-rule__sees {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: var(--t-body-sm);
+  line-height: 1.45;
+}
+/* The rule behind a member's group (Standing's You). */
+.kit-why {
+  display: grid;
+  gap: 6px;
+  padding: var(--s-3) 14px;
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+.kit-why__label {
+  color: var(--gold-light);
+  font-size: var(--t-caption);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.kit-why__line {
+  margin: 0;
+  color: var(--ink-body);
+  line-height: 1.5;
+}
+.kit-why__link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--hit);
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .kit-rule {
+    padding: var(--s-4);
+  }
+  .kit-rule__big {
+    font-size: var(--t-title);
+  }
+}
+
+@media (pointer: coarse) {
+  .btn,
+  .btn--sm,
+  .btn--follow,
+  .btn.btn--follow,
+  .kit-chip,
+  .btn--text,
+  .kit-fresh > summary,
+  .clan-field__check,
+  .segmented button,
+  .mail-pref__all,
+  .select,
+  .input,
+  input.mono,
+  input.mono-tag,
+  input.mono-num,
+  input[data-tag] {
+    min-height: var(--hit);
+  }
+  .mail-pref__all {
+    display: inline-flex;
+    align-items: center;
+  }
+  /* The switch keeps its drawn size; its hit area reaches 44px around it. */
+  .switch::before {
+    content: "";
+    position: absolute;
+    inset: -13px -7px;
+  }
+  /* A disclosure's summary keeps its marker (list-item), so it grows by
+     padding rather than by becoming a flex box. */
+  summary.label {
+    padding-block: 13px;
+  }
+  /* Design pass three (2026-11-13): the shell and the standalone links.
+     Each keeps its drawn size; a box centred on it, at least 44px each
+     way, takes the tap. `.hit` is the same rule for a link a view marks. */
+  .kit-top__brand,
+  .kit-top__link {
+    min-height: var(--hit);
+  }
+  .kit-top__icon,
+  .kit-top__avatar,
+  .kit-top__out a,
+  .kit-panel__action a,
+  .panel__head > a,
+  a.kit-feed__name,
+  a.battle__name,
+  .kit-tl__more,
+  .home-row__link,
+  .battle-deck a.card-art,
+  .hit {
+    position: relative;
+  }
+  /* Round two (2026-11-13): wrapped rows of the front page's links sit
+     44px apart, so one link's tap never reaches into the next row's. */
+  .home-row__links {
+    row-gap: 22px;
+  }
+  /* A truly inline box resolves the centring percentages against nothing
+     in Chrome; one line of inline-block is the same text, centred right. */
+  a.hit {
+    display: inline-block;
+  }
+  .kit-top__icon::after,
+  .kit-top__avatar::after,
+  .kit-top__out a::after,
+  .kit-panel__action a::after,
+  .panel__head > a::after,
+  a.kit-feed__name::after,
+  a.battle__name::after,
+  .kit-tl__more::after,
+  .home-row__link::after,
+  .battle-deck a.card-art::after,
+  .hit::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--hit));
+    height: max(100%, var(--hit));
+    transform: translate(-50%, -50%);
+  }
+  /* On a phone a roster card's name already takes the whole row's tap
+     (`.clan-rows.roster-table`, above): it stays the row's, not a box. */
+  .clan-rows.roster-table .kit-table--cards a.hit {
+    position: static;
+  }
+  .clan-rows.roster-table .kit-table--cards a.hit::after {
+    width: auto;
+    height: auto;
+    transform: none;
+  }
+  /* A battle's decks: the cards as drawn, 44px apart so each one's tap
+     reaches its neighbour's and no further. */
+  .battle-deck .deck-grid {
+    column-gap: 10px;
+  }
+  /* The footer's links: rows 44px apart instead of 28, the words as drawn. */
+  .kit-foot__links {
+    gap: 0;
+  }
+  .kit-foot__links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--hit);
+    padding-inline: var(--s-2);
+  }
+}
+
+/* Phone (2026-11-13): the directory's filters each take the full row, and
+   its removal filter folds to two rows instead of hiding half its choices
+   off the edge. */
+@media (max-width: 480px) {
+  /* Round two (2026-11-13): six tabs and the Feed's count do not fit 390px
+     without crowding, so the row scrolls with the kit's fade, as every
+     other tab bar does, each tab at least 44px wide. */
+  .clan-head .kit-tabs__tab {
+    flex: none;
+    min-width: var(--hit);
+    text-align: center;
+  }
+  .clan-dir__field {
+    flex: 1 1 100%;
+  }
+  .clan-dir__field input {
+    width: 100%;
+  }
+  .clan-dir__field .kit-chips--seg .kit-chip {
+    flex: 1 1 auto;
+  }
+  .clan-dir__fold {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    overflow: hidden;
+  }
+  .clan-dir__fold .kit-chip {
+    box-shadow:
+      inset -1px 0 0 var(--line),
+      inset 0 -1px 0 var(--line);
+  }
+  .clan-dir__fold .kit-chip:nth-child(2n) {
+    box-shadow: inset 0 -1px 0 var(--line);
+  }
+  .clan-dir__fold .kit-chip:nth-last-child(-n + 2) {
+    box-shadow: inset -1px 0 0 var(--line);
+  }
+  .clan-dir__fold .kit-chip:last-child {
+    box-shadow: none;
+  }
+}

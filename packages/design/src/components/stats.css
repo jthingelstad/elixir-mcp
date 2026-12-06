@@ -1,0 +1,1001 @@
+/* ---------------------------------------------------------------- stats
+   Stats (/home/you/stats; Ladder until 2026-11-12): your season, read
+   back, a scope bar and four tabs with no rail (redesign step 5,
+   2026-11-06). A win is --win-ink and a loss
+   --loss-ink as text; as bars they are --win-ink and --loss. Gold is never a
+   data value here: it only rings today. */
+.stats-page,
+.kit-you-stats,
+.stats-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+/* Stats (a tab of its own since 2026-11-22): its head over its own frame. */
+.stats-group {
+  margin: var(--s-2) 0 -4px;
+  font-size: var(--t-h2);
+}
+.stats-aside {
+  font-size: var(--t-caption);
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+
+/* The scope bar: whose, which season, which game, how fresh. */
+.stats-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.stats-scope__picks {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s-2);
+}
+/* One select, one height, in Stats' bar and Clan's head. */
+.scope-select {
+  width: auto;
+  min-height: var(--hit);
+  max-width: 100%;
+  padding: var(--s-1) var(--s-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--t-body-sm);
+}
+.stats-scope__one {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 32px;
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+}
+.stats-scope__tag {
+  font-weight: 400;
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.stats-scope__fresh {
+  margin-left: auto;
+}
+/* The scope's freshness is quiet text, as Home's and Clan's are, not a
+   pill (2026-11-13). */
+.stats-scope .stats-scope__fresh > summary {
+  padding-left: 0;
+  background: none;
+}
+.stats-when {
+  white-space: nowrap;
+}
+/* A row that scrolls fades the edge with more behind it. */
+.kit-tabs[data-more-left],
+.kit-tabs[data-more-right],
+.kit-chips[data-more-left],
+.kit-chips[data-more-right],
+.kit-facts[data-more-left],
+.kit-facts[data-more-right] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-left, 0px),
+    #000 calc(100% - var(--fade-right, 0px)),
+    transparent
+  );
+}
+[data-more-left] {
+  --fade-left: 24px;
+}
+[data-more-right] {
+  --fade-right: 28px;
+}
+.kit-fresh__key {
+  display: block;
+  margin-top: 6px;
+}
+
+.mode-chip__dot--casual {
+  background: var(--ink-faint);
+}
+
+.stats-season-note a {
+  white-space: nowrap;
+}
+.stats-war__line {
+  font-weight: 600;
+}
+.stats-war__note {
+  color: var(--ink-dim);
+}
+
+.stats-record {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+.stats-w {
+  color: var(--win-ink);
+}
+.stats-l {
+  color: var(--loss-ink);
+}
+.stats-sep {
+  color: var(--ink-faint);
+}
+
+.stats-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-4);
+  padding: 10px 18px var(--s-3);
+}
+.stats-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--s-2) 18px var(--s-2) 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+}
+
+/* Form (2026-10-08): two stretches of one mode's record side by side,
+   each number over its count. Both columns in the same ink: neither
+   side is marked as the better one. */
+.stats-form__lede {
+  margin: 0 0 var(--s-3);
+  font-size: var(--t-body-sm);
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+.stats-form__table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.stats-form__table th,
+.stats-form__table td {
+  padding: var(--s-2) 10px var(--s-2) 0;
+  font-family: var(--font);
+  letter-spacing: 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.stats-form__table tr:last-child th,
+.stats-form__table tr:last-child td {
+  border-bottom: 0;
+}
+.stats-form__table thead th {
+  font-size: var(--t-body-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-faint);
+}
+.stats-form__table tbody th {
+  font-size: var(--t-body-sm);
+  font-weight: 500;
+  color: var(--ink-dim);
+}
+.stats-form__value {
+  display: block;
+  font-size: var(--t-h2);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.stats-form__count {
+  display: block;
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+
+/* Days played: the season on the account's calendar, in one chip's mode. The
+   shade deepens with the day's battles; a day the read cannot speak for is
+   hatched, never drawn empty. */
+.stats-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--s-1);
+  margin: 0;
+  padding: 10px 18px var(--s-3);
+  list-style: none;
+}
+.stats-cal__wd {
+  font-size: var(--t-caption);
+  font-weight: 600;
+  color: var(--ink-faint);
+}
+.stats-day {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 6px var(--s-2);
+  border: 1px solid transparent;
+  border-radius: 0;
+  font-size: var(--t-caption);
+  overflow-wrap: anywhere;
+}
+.stats-day__n {
+  font-weight: 600;
+}
+.stats-day--l1 {
+  background: var(--heat-1);
+}
+.stats-day--l2 {
+  background: var(--heat-2);
+}
+.stats-day--l3 {
+  background: var(--heat-3);
+}
+.stats-day--other {
+  background: var(--panel-raised);
+}
+.stats-day--quiet {
+  background: var(--ground-sunken);
+}
+.stats-day--part {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--panel) 0 6px,
+    var(--heat-part) 6px 8px
+  );
+}
+.stats-day--unk {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--panel) 0 3px,
+    var(--heat-unknown) 3px 5px
+  );
+}
+.stats-day--unread {
+  background: var(--panel);
+  border-style: dashed;
+  border-color: var(--line-strong);
+}
+.stats-day--fut {
+  background: transparent;
+  color: var(--ink-faint);
+}
+.stats-cal__ahead {
+  display: none;
+}
+/* A panel's explanation past its first line (2026-11-16): one quiet
+   opener, the rest of the words under it. */
+.stats-more {
+  margin-top: 4px;
+}
+.stats-more > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+  color: var(--ink-dim);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.stats-more > p {
+  margin: 4px 0 0;
+}
+/* A phone's "Show all days" (2026-11-16); the computer's month shows
+   every day, so it has nothing to open. */
+.stats-cal__more {
+  display: none;
+}
+/* Most played deck's frames while its cards load: the 52px of its grid. */
+.stats-top .card-art {
+  --card-w: 52px;
+}
+.stats-day--today {
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+/* The weekday is the column's on a wide screen, and the row's own on a
+   phone, where the calendar is a list. */
+.stats-day__wd {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.stats-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 6px 18px;
+  margin: 0;
+  padding: 10px 18px;
+  font-size: var(--t-caption);
+  color: var(--ink-dim);
+  list-style: none;
+}
+.stats-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.stats-swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+}
+
+/* Week by week: newest first, a bar of wins and losses over the facts. */
+.stats-wks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stats-wk {
+  display: block;
+  padding: 10px 18px;
+  font-size: var(--t-body-sm);
+}
+.stats-wk__label {
+  display: block;
+  font-weight: 600;
+}
+.stats-bar {
+  display: block;
+  height: 8px;
+  margin: 5px 0 var(--s-1);
+  border-radius: var(--r-pill);
+  background: var(--line-row);
+}
+.stats-bar__w {
+  fill: var(--win-ink);
+}
+.stats-bar__l {
+  fill: var(--loss);
+}
+.stats-wk__note {
+  display: block;
+  font-size: var(--t-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+}
+
+/* Season's most played deck. */
+.stats-top {
+  display: grid;
+  gap: var(--s-2);
+}
+.stats-top p {
+  margin: 0;
+}
+.stats-top__name {
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: var(--ink);
+}
+.stats-top__sub {
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.stats-top__line {
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+}
+
+/* Battles: a day, its sittings, and each battle. */
+.stats-sit > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--s-3);
+  min-height: 44px;
+  padding: 11px 18px;
+  cursor: pointer;
+  font-size: var(--t-body-sm);
+}
+.stats-sit__when {
+  font-weight: 600;
+}
+.stats-sit__what {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.stats-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  min-height: 44px;
+  padding: var(--s-2) 18px;
+  font-size: var(--t-body-sm);
+}
+.stats-row__t {
+  flex: none;
+  width: 70px;
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+.stats-row__who {
+  flex: 1 1 6rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stats-row__kind {
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+/* Record's two colours; the word is there too, so colour is never alone. */
+.stats-row__res {
+  flex: none;
+  width: 78px;
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+.stats-row__res--win {
+  color: var(--win-ink);
+}
+.stats-row__res--loss {
+  color: var(--loss-ink);
+}
+.stats-row__tr {
+  flex: none;
+  width: 52px;
+  font-family: var(--font-mono);
+  font-size: var(--t-caption);
+  text-align: right;
+}
+
+/* Decks: one chip's decks, each with its real cards. */
+.stats-decks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stats-deckrow {
+  display: grid;
+  gap: 6px;
+  padding: 14px 18px;
+}
+.stats-deckrow p {
+  margin: 0;
+}
+.stats-deckrow__name {
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+.stats-deckrow__rec {
+  font-size: var(--t-body-sm);
+}
+.stats-deckrow__cards {
+  min-width: 0;
+}
+.stats-deckrow__line {
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.stats-duel {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px var(--s-3);
+  padding: 10px 18px;
+  font-size: var(--t-body-sm);
+}
+.stats-duel__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stats-swap__body {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.stats-swap__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-3) 14px;
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+}
+.stats-swap__side p {
+  margin: 0;
+}
+.stats-swap__when {
+  font-size: var(--t-caption);
+  font-weight: 600;
+  color: var(--ink-faint);
+}
+.stats-swap__cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stats-swap__what {
+  font-size: var(--t-body-sm);
+}
+.stats-swap__record {
+  font-size: var(--t-caption);
+  color: var(--ink-dim);
+}
+.stats-swap__record .stats-record {
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+}
+
+/* Cards: a row per card, its art (sized by CSS alone, never a smaller
+   copy), the name and battles, and the record on the right in tabular
+   figures so the columns line up down the list. */
+.stats-cardrows .kit-row__lead {
+  width: 40px;
+}
+.stats-cardrows .kit-row__detail,
+.stats-cardrows .stats-record {
+  font-variant-numeric: tabular-nums;
+}
+.stats-cardrows .kit-row__right {
+  color: var(--ink-body);
+}
+
+@media (max-width: 900px) {
+  .stats-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .stats-form__value {
+    font-size: var(--t-body);
+  }
+  /* Two selects side by side, full width, then the chips, every target 44px.
+     With one player (round two, 2026-11-13) the head's line names them
+     already, so the bar drops the name and is one quiet line: the season
+     select, the battle log's freshness beside it, then the mode chips. */
+  .stats-scope__picks {
+    flex-basis: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stats-scope--frame .stats-scope__picks:has(.stats-scope__one) {
+    flex-basis: auto;
+    display: flex;
+  }
+  .stats-scope--frame .stats-scope__one {
+    display: none;
+  }
+  .scope-select {
+    width: 100%;
+  }
+  .stats-scope--frame .stats-scope__picks:has(.stats-scope__one) .scope-select {
+    width: auto;
+  }
+  .stats-scope .stats-scope__modes {
+    order: 2;
+    /* Mode chips stay on one line; the fade says there are more. */
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .stats-scope__modes .kit-chip {
+    flex: none;
+  }
+  .stats-scope__one {
+    min-height: 44px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .stats-scope .kit-chip {
+    min-height: 44px;
+  }
+  .stats-scope .stats-scope__fresh > summary {
+    min-height: 44px;
+    padding-right: 0;
+  }
+  /* The calendar becomes a list of the days, newest first, each naming its
+     weekday; the column heads and the week's padding drop out. */
+  .stats-cal {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: var(--s-1);
+  }
+  /* The days to come are one line under the list, so today leads it (Jamie,
+     2026-11-06). The computer's month keeps them. */
+  .stats-cal__wd,
+  .stats-cal__lead,
+  .stats-day--fut:not(.stats-day--today),
+  .stats-legend .stats-legend__fut {
+    display: none;
+  }
+  .stats-day--older {
+    display: none;
+  }
+  .stats-cal__more {
+    display: block;
+    padding: 6px 18px 0;
+  }
+  .stats-cal__ahead {
+    display: block;
+    margin: 0;
+    padding: 10px 18px 14px;
+    font-size: var(--t-body-sm);
+    color: var(--ink-dim);
+  }
+  .stats-day {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: var(--s-2);
+    min-height: 0;
+  }
+  .stats-day__wd {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  .stats-row__t {
+    width: 62px;
+  }
+  .stats-deckrow .deck-grid--8,
+  .stats-top .deck-grid--8 {
+    grid-template-columns: repeat(4, max-content);
+    gap: var(--s-2) 6px;
+  }
+  .stats-swap__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Application workspace patterns: unframed data, contextual controls. */
+.disclosure {
+  min-width: 0;
+}
+.disclosure > summary {
+  padding: 14px 0;
+  color: var(--ink-dim);
+  cursor: pointer;
+  font-size: var(--t-body-sm);
+}
+.disclosure > summary:hover {
+  color: var(--ink);
+}
+.disclosure__body {
+  padding: var(--s-1) 0 var(--s-5);
+  min-width: 0;
+}
+.detail-sheet {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(560px, 100%);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0;
+  color: var(--ink);
+  background: var(--ground-chrome);
+  border: 0;
+  box-shadow: var(--shadow-modal);
+}
+.detail-sheet::backdrop {
+  background: var(--scrim);
+}
+.detail-sheet__head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--ground-chrome);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding: 22px var(--s-6);
+}
+.detail-sheet__head h2 {
+  margin: 0;
+  font-size: var(--t-h2);
+  font-weight: 600;
+}
+.detail-sheet__body {
+  padding: var(--s-6);
+  overflow-wrap: anywhere;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-5);
+  min-height: 88px;
+  padding: var(--s-5) 0;
+}
+.settings-row__title {
+  margin: 0 0 var(--s-1);
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+.settings-row__description {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.fact-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-5) 36px;
+  margin-bottom: var(--s-6);
+}
+.fact-strip > * {
+  flex: 0 1 auto;
+}
+.fact-strip .label {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.delivery-preview {
+  min-width: 0;
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+}
+.delivery-preview p {
+  margin: var(--s-1) 0;
+}
+.delivery-row {
+  padding: var(--s-3) 0;
+}
+.timeline-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.timeline-list__row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  gap: var(--s-4);
+  align-items: start;
+  padding: 18px 0;
+}
+/* A row the page draws whole (Feedback's kit Row) takes the whole line,
+   not the 150 px time column. */
+.timeline-list__row > .kit-row {
+  grid-column: 1 / -1;
+  padding: 0;
+}
+.timeline-list__time {
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+.timeline-list__subject {
+  display: block;
+  color: var(--ink-dim);
+  font-size: var(--t-caption);
+  margin-bottom: var(--s-1);
+}
+.timeline-list__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.timeline-list__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+/* "New since your last visit": a rule under the last new row, its label
+   pointing up at them (2026-10-20). */
+.timeline-list__divider {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--accent-bright);
+  color: var(--accent-bright);
+  font-size: var(--t-caption);
+}
+.timeline-list__new {
+  color: var(--accent-bright);
+  font-size: var(--t-caption);
+}
+@media (max-width: 900px) {
+  .page__title {
+    font-size: var(--t-title);
+  }
+  .settings-row {
+    gap: var(--s-3);
+  }
+  .detail-sheet__head,
+  .detail-sheet__body {
+    padding: var(--s-5) var(--s-4);
+  }
+  .timeline-list__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-2);
+  }
+  .timeline-list__time {
+    grid-column: 1 / -1;
+  }
+}
+
+/* One action, the board's one column: folds, then the buttons. */
+.disclosure.action-fold {
+  padding-inline: var(--s-5);
+}
+.action-decline {
+  display: grid;
+  gap: 10px;
+  max-width: 520px;
+  padding: 14px var(--s-5);
+}
+.clan-decide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-5);
+}
+
+.permission-details {
+  font-size: var(--t-body-sm);
+}
+.permission-details > summary {
+  cursor: pointer;
+  color: var(--ink-link);
+}
+.permission-details[open] {
+  min-width: 180px;
+}
+.permission-details .mono {
+  display: block;
+  overflow-wrap: anywhere;
+  padding-block: var(--s-2);
+}
+
+.account-menu__head > div {
+  min-width: 0;
+  flex: 1;
+}
+
+/* Email choices use the same reading rows on every screen. */
+.mail-pref {
+  margin-block: var(--s-6);
+}
+.mail-pref__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.mail-pref__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 230px) auto;
+  gap: 18px;
+  align-items: center;
+  padding-block: 15px;
+}
+.mail-pref__body {
+  min-width: 0;
+}
+.mail-pref__name {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 var(--s-1);
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+}
+.mail-pref__what,
+.mail-pref__when,
+.mail-pref__last {
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.mail-pref__last {
+  display: inline-block;
+  margin-top: 5px;
+  color: var(--ink-link);
+}
+.mail-source {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+  font-weight: 400;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .mail-pref__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 14px;
+    row-gap: 5px;
+  }
+  .mail-pref__row > .switch {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .mail-pref__when {
+    grid-column: 1;
+  }
+}
+/* Round three (2026-11-13): the page's four heads are the kit's panel
+   head (as Settings' other pages and Home's panels), one size and one gap
+   each, and All sent sits on its head's line at the panel action's size. */
+.mail-pref .section-title {
+  margin: 0;
+  font: 700 var(--t-body-sm) / 1.4 var(--font);
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.mail-pref > .section-title,
+.mail-pref__head {
+  margin-bottom: var(--s-1);
+}
+/* What follows a head starts the same distance under it: a list's first
+   row brings its own padding, a note gets the same gap, and the last row
+   leaves no padding to widen the gap to the next head. */
+.mail-pref > .page-head__note {
+  margin-top: var(--s-3);
+}
+.mail-pref__list > .mail-pref__row:last-child {
+  padding-bottom: 0;
+}
+.mail-pref__all {
+  font-size: var(--t-body-sm);
+}
+.recruit-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2) var(--s-6);
+  padding-bottom: 18px;
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+}
+.recruit-copy__tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.recruit-copy__tools select {
+  min-width: 210px;
+}
+.recruit-copy__text {
+  width: 100%;
+  font-family: inherit;
+  line-height: 1.65;
+}
+.recruit-context {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--s-4);
+}
+.recruit-context .disclosure {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .recruit-copy__tools select {
+    min-width: 180px;
+  }
+}
+@media (max-width: 600px) {
+  .mailprefs__head .mailall {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

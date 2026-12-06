@@ -1,0 +1,2504 @@
+/* -------------------------------------------------------------------------
+   The shell on every page (steps 3a, 3b), and Home.
+   ------------------------------------------------------------------------- */
+.kit-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--ground);
+}
+.kit-shell__main {
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding: var(--s-5) var(--s-6) 40px;
+  flex: 1 0 auto;
+  min-width: 0;
+}
+/* The page is laid out BELOW the phone's clock, never under it (no
+   viewport-fit=cover, 2026-11-23). An installed web app on iOS 27 (seen on
+   27.0 and 27.2) blurs and dims whatever the page draws in roughly the top
+   100px, and nothing a page that draws under the clock can do turns that
+   off: the bar was soft at rest and smeared once the page moved. Laid out
+   below the clock, with a bar that stays at the top edge (the phone rule
+   below), iOS drops the blur and fills the clock's strip with the bar's
+   own colour. So no rule here reads env(safe-area-inset-*): they are all
+   zero. --kit-top-stuck is the height of a bar that stays put, zero where
+   it scrolls away; what sticks under it, and a jump to a place on the
+   page, start from it. */
+:root {
+  --kit-top-stuck: 0px;
+}
+html {
+  scroll-padding-top: var(--kit-top-stuck);
+}
+.kit-top {
+  position: relative;
+  z-index: 30;
+  background: var(--ground-chrome);
+}
+.kit-top__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  max-width: var(--page-max);
+  min-height: 60px;
+  margin-inline: auto;
+  padding-inline: var(--s-6);
+}
+/* Only the wordmark keeps the display face and brand gold. */
+.kit-top__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--gold);
+  font: 400 var(--t-h2) / 1 var(--font-display);
+  text-decoration: none;
+  min-height: var(--hit);
+}
+.kit-top__brand:hover {
+  color: var(--gold-light);
+}
+.kit-top__nav,
+.kit-top__out {
+  display: flex;
+  gap: var(--s-1);
+}
+/* Signed in, these are the app's four places: tabs with the phone's icons,
+   set off from the brand and standing the full height of the bar. Signed out,
+   .kit-top__out stays plain site links, because that is what they are. */
+.kit-top__nav {
+  gap: 2px;
+  margin-left: 10px;
+}
+.kit-top__nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: var(--hit);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-control);
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+.kit-top__nav a:hover {
+  background: var(--hover-rail);
+  color: var(--ink);
+}
+.kit-top__nav a[aria-current="page"] {
+  border-radius: 0;
+  background: none;
+  box-shadow: var(--mark-tab);
+  color: var(--ink);
+}
+.kit-top__nav a[aria-current="page"] svg {
+  color: var(--accent-bright);
+}
+.kit-top__out a {
+  padding: 6px 10px;
+  border-radius: var(--r-control);
+  color: var(--ink-body);
+  text-decoration: none;
+}
+.kit-top__out a[aria-current="page"] {
+  background: var(--panel-raised);
+  color: var(--ink);
+}
+.kit-top__search {
+  display: inline-flex;
+  flex: 0 1 340px;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  min-height: var(--hit);
+  padding: 6px var(--s-3);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+  color: var(--ink-faint);
+  font-size: var(--t-body-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.kit-top__gap {
+  flex: 1 1 auto;
+}
+.kit-top__icon,
+.kit-top__link {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-body);
+  text-decoration: none;
+}
+
+.kit-top__icon {
+  min-width: var(--hit);
+  min-height: var(--hit);
+  color: var(--ink-dim);
+  /* Search keeps its own outline; the icon is a bare button, or the browser draws one. */
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+}
+.kit-top__icon:hover,
+.kit-top__icon[aria-expanded="true"] {
+  background: var(--panel-raised);
+  color: var(--ink);
+}
+.kit-top__account {
+  position: relative;
+}
+.kit-top__account .account-menu {
+  top: calc(100% + 8px);
+  right: 0;
+  left: auto;
+  width: 344px;
+  max-width: calc(100vw - 32px);
+}
+
+.kit-top__avatar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--hit);
+  padding: 3px var(--s-3) 3px 3px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.kit-top__name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kit-bottom {
+  display: none;
+}
+.kit-foot {
+  padding-top: var(--s-4);
+  background: var(--ground-chrome);
+}
+.kit-foot__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-2) var(--s-4);
+  padding-inline: var(--s-4);
+  font-size: var(--t-body-sm);
+}
+.kit-foot__links a {
+  color: var(--ink-dim);
+}
+.kit-home {
+  display: grid;
+  gap: var(--s-4);
+  margin-top: var(--s-4);
+  min-width: 0;
+}
+/* A state page's one way back: its own width, not the column's. */
+.kit-home__go {
+  justify-self: start;
+}
+
+.kit-home__two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--s-6);
+  align-items: start;
+}
+.kit-home__main,
+.kit-home__side {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.kit-home__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1);
+  overflow-x: visible;
+}
+
+.kit-home__chips:empty {
+  display: none;
+}
+.kit-onboarding__setup > summary {
+  min-height: var(--hit);
+  padding-block: var(--s-3);
+  cursor: pointer;
+}
+/* The mode filter (2026-11-17): one list after the chips, set apart from
+   them so it reads as a second choice; never full width, even where the
+   kit's lists are on a phone. */
+.kit-home__mode {
+  display: inline-flex;
+  flex: none;
+  margin-left: var(--s-3);
+}
+.kit-home__mode .scope-select {
+  width: auto;
+  min-height: var(--hit);
+  font-weight: 500;
+}
+.kit-home__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.kit-home__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.kit-home__tools .kit-home__mode {
+  margin-left: 0;
+}
+.kit-head--home .kit-head__side {
+  justify-content: flex-end;
+}
+/* On a phone (2026-11-13) Home's head is two rows, not four: the battle
+   log's freshness sits on the title's row, right, and the feed's chips are
+   one row that scrolls (with the kit's fade), New the last chip in it. */
+@media (max-width: 720px) {
+  .kit-head--home {
+    position: relative;
+  }
+  .kit-head--home .kit-head__side {
+    justify-content: flex-start;
+    width: 100%;
+  }
+  .kit-head--home .kit-home__chips {
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* Quiet text on the title's line: no pill, its 44px tap target centred
+     on the title so it never reaches the chips below. Its width leaves
+     the title's: "Timeline" is about 150px in the display face at 32px,
+     plus the head's gap (2026-11-17, the note covered the title at 320).
+     Out of flow, so a longer or shorter note never moves anything; one
+     that does not fit is cut with an ellipsis, never wrapped. */
+  .kit-head--home .kit-fresh {
+    position: absolute;
+    top: -10px;
+    right: 0;
+    max-width: calc(100% - 166px);
+  }
+  .kit-head--home .kit-fresh > summary {
+    max-width: 100%;
+    padding-right: 0;
+    background: none;
+  }
+  .kit-head--home .kit-fresh__text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The chips are one row that scrolls as one (round three, 2026-11-13):
+     New follows the Who chips instead of sitting pinned over them, and a
+     chip cut by the screen's edge fades out under the kit's fade rather
+     than stopping at a hairline. */
+  .kit-home__filters {
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: visible;
+    scrollbar-width: none;
+    gap: var(--s-1);
+  }
+  .kit-home__filters .kit-chips {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  /* With Close friends (2026-11-16) the Show chips no longer fit one line:
+     they and New wrap as one row of chips, so New follows the last Show
+     chip rather than taking a line of its own. The group keeps its name
+     for a screen reader. */
+  .kit-home__filters:has(.kit-chips > :nth-child(5)) .kit-chips {
+    display: contents;
+  }
+  .kit-home__filters > .kit-chip {
+    flex: none;
+  }
+  .kit-home__filters .kit-chip {
+    padding-inline: 6px;
+  }
+  /* On a phone the mode list takes its own line under the chips, so it
+     never reads as one more chip. */
+  .kit-home__mode {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  /* Mode and Post share one row; larger text may still wrap. The Show
+     chips keep their own row and every control stays at least 44px. */
+  .kit-home__tools {
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+  .kit-home__controls {
+    flex-basis: 100%;
+    gap: var(--s-1);
+  }
+  .kit-home__tools .kit-home__mode {
+    flex-basis: auto;
+  }
+}
+/* Too narrow for the note beside the title (under 375px, where the note
+   would have less than its 170px or so): it takes its own line under the
+   title, before the chips. The width decides, never the note's words, so
+   "Checking for new battles…" and back moves nothing. */
+@media (max-width: 374px) {
+  .kit-head--home .kit-fresh {
+    position: static;
+    order: -1;
+    flex-basis: 100%;
+    max-width: 100%;
+    margin-block: -10px -6px;
+  }
+}
+
+.kit-racebar {
+  display: block;
+  height: 10px;
+  margin: 6px 0 var(--s-1);
+  border-radius: var(--r-pill);
+  background: var(--ground-sunken);
+  overflow: hidden;
+}
+.kit-racebar > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold), var(--gold-light));
+}
+.kit-racebar--p1 > i {
+  width: 100%;
+}
+.kit-racebar--p2 > i {
+  width: 80%;
+}
+.kit-racebar--p3 > i {
+  width: 60%;
+}
+.kit-racebar--p4 > i {
+  width: 40%;
+}
+.kit-racebar--p5 > i {
+  width: 20%;
+}
+
+.kit-stile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px var(--s-4);
+  align-items: end;
+}
+.kit-stile__note {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+  text-align: right;
+}
+@media (max-width: 720px) {
+  .kit-stile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kit-stile__note {
+    text-align: left;
+  }
+}
+.kit-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-3);
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-left: 3px solid var(--gold);
+  border-radius: var(--r-control);
+  background: var(--panel);
+}
+/* The clan's gold edge: an inset rule on the leading side, never a gold
+   outline. Needs you is the clan asking. */
+/* A leader's decision keeps a dashed border, the one panel edge that
+   carries meaning (game facts and clan decisions stay distinguishable). */
+.kit-panel--decision,
+.kit-feed__item--decision {
+  border: 1px dashed var(--gold-dash);
+  box-shadow: none;
+}
+.kit-week__quiet {
+  margin: var(--s-3) 0 0;
+  color: var(--ink-dim);
+}
+.kit-week .kit-stats {
+  margin-top: var(--s-3);
+}
+.kit-deck {
+  margin-top: var(--s-4);
+  min-width: 0;
+}
+.kit-deck__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px var(--s-3);
+  margin-bottom: var(--s-2);
+}
+.kit-deck__name {
+  color: var(--ink);
+  font-weight: 500;
+}
+.kit-deck__note,
+.kit-tiny {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.kit-deck .deck-grid {
+  max-width: 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+/* Home's profile list (#1015): one quiet panel above the feed, as the
+   welcome steps were. A head with the count, one next step with its way
+   in, and the six folded under a summary. Rubik throughout: the panel is
+   interface, not a page heading. Every way in is a 44px target. */
+.kit-profile {
+  margin-bottom: 14px;
+  padding: var(--s-3) var(--s-4) var(--s-2);
+  border-radius: var(--r-control);
+  background: var(--panel);
+}
+.kit-profile__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.kit-profile__head h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-2);
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--t-body);
+  font-weight: 700;
+}
+.kit-profile__count {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+  font-weight: 400;
+}
+.kit-profile__dismiss {
+  flex: none;
+  text-align: right;
+}
+.kit-profile__lede {
+  margin: 2px 0 var(--s-3);
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.kit-profile__next,
+.kit-profile__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+.kit-profile__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.kit-profile__body h3 {
+  margin: 3px 0 2px;
+  color: var(--ink);
+  font-size: var(--t-body);
+  font-weight: 700;
+}
+.kit-profile__body p {
+  margin: 0 0 4px;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.kit-profile .kit-profile__stamp {
+  color: var(--ink);
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+}
+.kit-profile__go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+.kit-profile__go .kit-form__err {
+  flex-basis: 100%;
+}
+/* The map step's picker, open under the step on Home (2026-11-14). */
+.kit-profile__place {
+  margin-top: var(--s-2);
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+}
+.kit-profile__place .input {
+  width: 100%;
+  min-height: var(--hit);
+}
+@media (max-width: 360px) {
+  .kit-profile__place {
+    padding: var(--s-2);
+  }
+}
+.kit-profile__all {
+  margin-top: var(--s-2);
+}
+.kit-profile__all > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: var(--hit);
+  color: var(--ink);
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.kit-profile__all > summary::-webkit-details-marker {
+  display: none;
+}
+.kit-profile__all > summary > svg {
+  transition: transform 0.15s ease;
+}
+.kit-profile__all[open] > summary > svg {
+  transform: rotate(90deg);
+}
+.kit-profile__steps {
+  display: grid;
+  gap: var(--s-3);
+  margin: var(--s-1) 0 var(--s-3);
+  padding: 0;
+  list-style: none;
+}
+.kit-profile__row--wait .kit-step__dot {
+  background: var(--panel-raised);
+}
+.kit-profile__passport {
+  margin: 0 0 var(--s-1);
+}
+.kit-profile__passport a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit);
+}
+.kit-profile__also {
+  margin: 0 0 var(--s-1);
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.kit-profile__extras {
+  margin: 0 0 var(--s-2);
+  padding: 0;
+  list-style: none;
+}
+.kit-profile__extras li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s-2);
+  min-height: var(--hit);
+}
+.kit-profile__extras a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit);
+}
+.kit-profile__extras .kit-profile__stamp {
+  color: var(--ink-dim);
+  font-weight: 400;
+}
+.kit-profile--done .kit-step__dot {
+  background: var(--ok);
+  color: var(--ok-on);
+}
+.kit-profile__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kit-profile__all > summary > svg {
+    transition: none;
+  }
+}
+/* Home's starter set (2026-11-13): the profile list's flat panel, its people as
+   the rows People to follow draws, a tick at the left of each, and the one
+   Follow these at the foot. No rule between rows: the rows' own space. */
+.kit-starter__confirmation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: 0 var(--s-4) var(--s-3);
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+.kit-starter__confirmation .kit-starter__lead {
+  margin: 0;
+  padding: 0;
+}
+.kit-starter__moment {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.kit-starter__moment article {
+  border-bottom: 0;
+}
+.kit-starter {
+  margin-bottom: 14px;
+  padding: 10px 0 var(--s-1);
+  border-radius: var(--r-control);
+  background: var(--panel);
+}
+.kit-starter__head {
+  margin: 0;
+  padding: 0 var(--s-4);
+  color: var(--ink);
+  font-size: var(--t-body-sm);
+  font-weight: 700;
+}
+.kit-starter__lead {
+  margin: 2px 0 var(--s-1);
+  padding: 0 var(--s-4);
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+/* The tick is a 44px tap (touch-targets.spec.ts); the box in it stays 20px. */
+.kit-starter__tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px -8px -12px;
+  cursor: pointer;
+}
+.kit-starter__tick input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--gold);
+}
+/* Show all and the foot keep their 44px taps, but the taps overlap the
+   rows' own space, so the block's rhythm stays the rows' (2026-11-13). */
+.kit-starter__more {
+  margin: -4px var(--s-2) -6px;
+}
+/* Follow these beside the heading: a small phone's first screen holds it
+   and three rows. */
+.kit-starter__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 0 var(--s-4) 2px;
+}
+.kit-starter__top .kit-starter__head {
+  padding: 0;
+}
+.kit-starter__top .btn {
+  flex: none;
+}
+/* What Follow these costs, one line under it (2026-11-13): the rows say
+   only Free, so the price sits by the button that pays it. */
+.kit-starter__sum {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--ink-faint);
+  text-align: end;
+}
+/* A row's reason and cost run on as one line: three rows fit a small
+   phone's first screen with Follow these. */
+.kit-people__row.kit-starter__row .kit-row__detail {
+  display: block;
+}
+.kit-people__row.kit-starter__row {
+  padding-block: 8px;
+}
+@media (max-width: 600px) {
+  .kit-people__row.kit-starter__row {
+    padding-block: var(--s-1);
+  }
+}
+.kit-starter__row .kit-people__cost::before {
+  content: " \00b7  ";
+  color: var(--ink-faint);
+}
+.kit-starter__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-3);
+  padding: 0 var(--s-4) var(--s-1);
+}
+.kit-starter__foot p {
+  flex: 1 1 160px;
+  margin: 0;
+}
+.kit-starter__foot .btn {
+  flex: none;
+}
+.kit-starter--empty .kit-starter__lead {
+  margin-bottom: 6px;
+}
+.kit-starter--empty .kit-starter__not-now {
+  margin: 0 var(--s-2) 6px;
+}
+
+.kit-digest__line {
+  margin: 0 0 10px;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.kit-digest__line b {
+  color: var(--ink);
+}
+.kit-skeleton {
+  min-height: 120px;
+  margin-top: var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--panel-raised);
+}
+/* Skeleton (2026-11-16): the page's shape while it reads, so a slow read
+   looks like the page it will be. A soft pulse, still under reduced
+   motion. */
+.kit-skel {
+  display: grid;
+  gap: var(--s-4);
+  max-width: 820px;
+  padding-top: var(--s-1);
+}
+.kit-skel__said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.kit-skel__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+.kit-skel__av {
+  flex: none;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--panel-raised);
+}
+.kit-skel__lines {
+  display: grid;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+}
+.kit-skel__bar,
+.kit-skel__row {
+  display: block;
+  border-radius: var(--r-control);
+  background: var(--panel-raised);
+}
+.kit-skel__bar {
+  height: 14px;
+}
+.kit-skel__bar--title {
+  width: min(220px, 70%);
+  height: 30px;
+}
+.kit-skel__bar--mid {
+  width: min(280px, 90%);
+}
+.kit-skel__bar--short {
+  width: min(140px, 50%);
+}
+.kit-skel__bar--tabs {
+  height: 36px;
+  background: var(--panel);
+}
+.kit-skel__rows {
+  display: grid;
+  gap: 10px;
+}
+.kit-skel__row {
+  height: 72px;
+  background: var(--panel);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kit-skel__av,
+  .kit-skel__bar,
+  .kit-skel__row {
+    animation: kit-skel-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes kit-skel-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (max-width: 760px) {
+  .kit-skel__av {
+    width: 56px;
+    height: 56px;
+  }
+}
+.kit-steps {
+  display: grid;
+  gap: var(--s-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-step {
+  display: flex;
+  gap: var(--s-3);
+  padding: var(--s-3) 14px;
+  border-radius: var(--r-control);
+  background: var(--panel);
+}
+
+.kit-step__dot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-round);
+  background: var(--accent-deep);
+  color: var(--ink);
+  font-size: var(--t-body-sm);
+  font-weight: 800;
+}
+.kit-step--done .kit-step__dot {
+  background: var(--ok);
+  color: var(--ok-on);
+}
+.kit-step__body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.kit-step__body :is(h2, h3) {
+  margin: 0 0 2px;
+  color: var(--ink);
+  font-size: var(--t-body);
+  font-weight: 700;
+}
+.kit-step__body p {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+  margin: 0 0 6px;
+}
+.kit-step__opt {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+  font-weight: 400;
+}
+.kit-inbox {
+  padding: 14px;
+  border-radius: var(--r-control);
+  background: var(--panel);
+}
+.kit-inbox h2 {
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+.kit-inbox p {
+  margin: 0 0 var(--s-2);
+}
+.kit-form label {
+  display: block;
+  margin-bottom: var(--s-1);
+  color: var(--ink-body);
+}
+.kit-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.kit-pair__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s-3);
+}
+.kit-pair__filters label {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.kit-pair__filters select {
+  width: 100%;
+  min-width: 0;
+}
+.kit-form__row .input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+/* Follow is the one pill everywhere (round two, 2026-11-13); beside a
+   field it takes the field's height. */
+.kit-form__row > .btn.btn--follow {
+  align-self: stretch;
+  padding-inline: var(--s-5);
+  font-size: var(--t-body-sm);
+}
+.kit-form__err {
+  margin: 6px 0 0;
+  color: var(--bad);
+}
+
+.kit-day {
+  display: grid;
+  gap: var(--s-2);
+}
+.kit-feed__head > .btn--follow {
+  flex: none;
+  align-self: center;
+}
+.kit-day > div {
+  display: grid;
+  gap: 0;
+}
+.kit-day__head {
+  margin: var(--s-2) 0 0;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.kit-tl__more {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--t-body-sm);
+}
+.kit-tl__evidence {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-2);
+  padding: 10px 14px;
+  border-left: 2px solid var(--line);
+  overflow-wrap: anywhere;
+}
+/* A flat feed: the people, results and card art carry the story. */
+.kit-home__main {
+  min-width: 0;
+}
+.kit-feed {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+/* While the first page reads: words, not an empty grey box (G1). */
+.kit-feed__reading {
+  margin: var(--s-3) 0;
+  color: var(--ink-dim);
+}
+/* More, under the last item: the next thirty of the same week. */
+/* Home's "N new" pill (2026-11-14): sticky at the feed's top and taking
+   no room (no height, and the grid's gap given back), so nothing under it
+   moves when it comes or goes. */
+.kit-feed__top:focus {
+  outline: none;
+}
+.kit-feed__top:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 4px;
+}
+.kit-feed__newpill {
+  position: sticky;
+  top: calc(var(--kit-top-stuck) + var(--s-3));
+  z-index: 3;
+  height: 0;
+  margin-bottom: -14px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.kit-feed__top:not(.kit-feed) > .kit-feed__newpill {
+  margin-bottom: 0;
+}
+.kit-newpill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: var(--hit);
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-bright);
+  color: var(--ground);
+  font: inherit;
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-modal);
+  cursor: pointer;
+}
+.kit-newpill:hover {
+  filter: brightness(1.08);
+}
+.kit-newpill:focus-visible {
+  outline: 2px solid var(--ink-link);
+  outline-offset: 2px;
+}
+.kit-newpill[aria-busy="true"] {
+  opacity: 0.8;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kit-newpill {
+    animation: kit-newpill-in 160ms ease-out;
+  }
+}
+@keyframes kit-newpill-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.kit-feed__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+}
+.kit-feed__item {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-5) 0;
+  border-radius: 0;
+  background: none;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.kit-feed__band {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: -6px 0 2px;
+  color: var(--ink-dim);
+  font-size: var(--t-caption);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.kit-feed__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+.kit-feed__who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.kit-feed__name {
+  color: var(--ink);
+  font-size: var(--t-body);
+  font-weight: 700;
+}
+a.kit-feed__name {
+  text-decoration: none;
+}
+a.kit-feed__name:hover {
+  color: var(--ink-link-hover);
+}
+.kit-feed__time {
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+.kit-feed__text {
+  margin: var(--s-1) 0 0;
+  color: var(--ink);
+  font-size: var(--t-body);
+  font-weight: 500;
+  line-height: 1.5;
+}
+.kit-feed__sub {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+
+.kit-feed__words {
+  margin: 2px 0 var(--s-1);
+  padding-left: var(--s-3);
+  border-left: 2px solid var(--line-strong);
+  color: var(--ink-body);
+}
+
+.kit-feed__moment {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.kit-feed__moment .kit-feed__text {
+  margin: 0;
+}
+/* A deck switch (0289): the sentence, then the new deck's eight cards. */
+.kit-feed__moment--deck {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s-2);
+}
+.kit-medal {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--r-control);
+  background: var(--panel-raised);
+  color: var(--ink-dim);
+}
+
+.kit-mbattle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: var(--s-1);
+  padding: var(--s-2) 0;
+  border-radius: var(--r-control);
+  background: none;
+  color: var(--ink-body);
+  font-size: var(--t-body-sm);
+  text-decoration: none;
+}
+a.kit-mbattle:hover {
+  background: var(--hover-row);
+  color: var(--ink-body);
+}
+.kit-mbattle b {
+  color: var(--ink);
+}
+.kit-mbattle__line {
+  min-width: 0;
+}
+.kit-mbattle__note {
+  display: block;
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+.kit-mbattle__res {
+  font-size: var(--t-body-sm);
+  font-weight: 800;
+}
+.kit-mbattle__res--won {
+  color: var(--win-ink);
+}
+.kit-mbattle__res--lost {
+  color: var(--loss-ink);
+}
+.kit-mbattle__go {
+  margin-left: auto;
+  color: var(--ink-link);
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Detail pages still use this navigation/reaction footer. Timeline cards
+   use ItemActions below. */
+.kit-feed__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: var(--s-1);
+}
+.kit-feed__foot > .kit-cheers {
+  flex: 1 1 auto;
+}
+.kit-feed__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) 14px;
+  margin-left: auto;
+}
+.kit-feed__item > .kit-feed__links {
+  margin-top: var(--s-1);
+}
+.kit-feed__links:empty {
+  display: none;
+}
+.kit-feed__links .link {
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+}
+
+.kit-feed__sitting {
+  display: grid;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+/* The feed's rhythm (2026-11-17). A close friend's star, the owner's own
+   mark beside the name. */
+.kit-feed__namerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+.kit-feed__close {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  color: var(--accent-bright);
+  vertical-align: -1px;
+}
+/* A moment's art: the card's own art, whole, or a kit mark. Phones keep it
+   (the plain medal alone steps aside there). */
+.kit-mart {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+.kit-mart--mark {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--r-control);
+  background: var(--info-fill);
+  color: var(--accent-bright);
+}
+.kit-moment__said {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.kit-moment__head {
+  display: grid;
+  margin: 0;
+}
+.kit-moment__kicker {
+  color: var(--accent-bright);
+  font-size: var(--t-caption);
+  font-weight: 700;
+}
+.kit-moment__title {
+  color: var(--ink);
+  font-size: var(--t-body);
+  font-weight: 800;
+  line-height: 1.3;
+}
+.kit-feed__moment .kit-moment__head + .kit-feed__text {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+/* The day's headline: a new best, a new league, a new Arena. Violet, not
+   gold: gold is the clan's edge and the brand's. */
+.kit-feed__item.kit-feed__item--headline {
+  padding-left: var(--s-4);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.kit-feed__item--headline .kit-moment__title {
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+.kit-feed__item--headline .kit-mart--mark {
+  width: 64px;
+  height: 64px;
+}
+/* A short session, one line: face, who and what, its cheers on the right.
+   The six open across the whole row. */
+.kit-feed__item--line {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--s-3);
+  row-gap: 6px;
+  padding: var(--s-2) 0;
+}
+.kit-item-actions {
+  display: grid;
+  grid-column: 1 / -1;
+  min-width: 0;
+  gap: var(--s-2);
+  margin-top: var(--s-1);
+}
+.kit-item-actions__row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+.kit-item-actions__row > .kit-cheers,
+.kit-item-actions__row > .kit-item-share {
+  display: contents;
+}
+.kit-item-actions__row .kit-cheers__row {
+  grid-column: 1;
+  grid-row: 1;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.kit-item-actions__row .kit-cheers__error {
+  grid-column: 1 / -1;
+}
+.kit-item-actions__row .kit-cheers__rest {
+  margin-inline: 4px;
+}
+.kit-comment-action {
+  display: inline-flex;
+  grid-column: 2;
+  grid-row: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: var(--hit);
+  min-height: var(--hit);
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: var(--t-body-sm);
+  cursor: pointer;
+}
+.kit-comment-action:hover {
+  background: var(--control-hover);
+  color: var(--ink);
+}
+.kit-comment-action:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+.kit-item-actions__row .kit-drop-play,
+.kit-item-actions__row .kit-item-share__action {
+  grid-column: 4;
+  grid-row: 1;
+}
+.kit-item-share__details {
+  display: contents;
+}
+.kit-item-actions__row .kit-item-share__details {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+}
+.kit-item-actions__row .kit-item-share__details:empty {
+  display: none;
+}
+.kit-item-actions > .kit-comments {
+  margin-top: 0;
+}
+.kit-line__main {
+  display: grid;
+  min-width: 0;
+}
+.kit-line__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-2);
+}
+.kit-line__who .kit-feed__name {
+  font-size: var(--t-body-sm);
+}
+.kit-line__go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s-2);
+  min-height: 28px;
+  margin: 0;
+  color: var(--ink-body);
+  font-size: var(--t-body-sm);
+  text-decoration: none;
+}
+@media (pointer: coarse) {
+  .kit-line__go {
+    min-height: var(--hit);
+  }
+}
+a.kit-line__go:hover {
+  color: var(--ink-link-hover);
+}
+.kit-line__net {
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.kit-line__net--up {
+  color: var(--win-ink);
+}
+.kit-line__net--down {
+  color: var(--loss-ink);
+}
+/* A small moment's mark in its line (2026-11-17): the card's own art,
+   small and whole, or the medal's star. */
+/* A small moment's line keeps its art beside the words, which wrap. */
+.kit-feed__item--moment .kit-line__go {
+  flex-wrap: nowrap;
+}
+.kit-line__art {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.kit-line__art--mark {
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--info-fill);
+  color: var(--accent-bright);
+}
+/* A badge's own art (0288): the game's icon, whole and unaltered, sized
+   by width alone so its own proportions hold. No background, border,
+   radius, filter or overlay. A badge in a one-line moment is as wide as a
+   deck row's card (Jamie, 2026-11-23: "show the badge at a similar size
+   to the cards"), not the line's small mark. */
+.kit-mart--badge img {
+  display: block;
+  width: 56px;
+  height: auto;
+}
+.kit-line__art--badge img {
+  display: block;
+  width: 48px;
+  height: auto;
+}
+/* A day's Mastery cards side by side, each whole. */
+.kit-mart--cards {
+  gap: 4px;
+}
+/* Short sessions in a row: one row that opens in place. */
+.kit-feed__group {
+  border-bottom: 1px solid var(--line-soft);
+}
+.kit-group__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: var(--hit);
+  padding: var(--s-3) 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink-body);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kit-group__toggle:hover {
+  background: var(--hover-row);
+}
+.kit-group__toggle > svg {
+  flex: none;
+  color: var(--ink-faint);
+}
+.kit-group__faces {
+  display: inline-flex;
+  flex: none;
+}
+.kit-group__faces > * {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ground);
+}
+.kit-group__faces > * + * {
+  margin-left: -6px;
+}
+.kit-group__said {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.kit-group__title {
+  color: var(--ink);
+  font-size: var(--t-body-sm);
+  font-weight: 700;
+}
+.kit-group__record {
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+.kit-group__body {
+  margin-bottom: var(--s-2);
+  padding-left: var(--s-4);
+  border-left: 2px solid var(--line);
+}
+.kit-group__body > .kit-feed__item--in:last-child {
+  border-bottom: 0;
+}
+.kit-sfacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) 18px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.kit-sfacts > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.kit-sfacts dt {
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.kit-sfacts dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--t-h2);
+  font-weight: 600;
+  line-height: 1.15;
+}
+.kit-sfacts dd.kit-sfacts--won {
+  color: var(--win-ink);
+}
+.kit-sfacts dd.kit-sfacts--up {
+  color: var(--ok);
+}
+.kit-sfacts dd.kit-sfacts--down {
+  color: var(--bad);
+}
+.kit-decklabel {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+.kit-decklabel b {
+  color: var(--ink-dim);
+  font-weight: 600;
+}
+
+/* A session's card (2026-11-16): a headline of its facts, its figures
+   with a slim strip beside them, chips for the facts that stand out, and
+   the deck played most. The whole card is one link to the session's page;
+   one battle is a lighter card, never a taller one. */
+.kit-scard {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-1);
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+a.kit-scard:hover .kit-scard__title,
+a.kit-scard:focus-visible .kit-scard__title {
+  color: var(--ink-link-hover);
+}
+a.kit-scard:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 4px;
+  border-radius: var(--r-control);
+}
+.kit-scard__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.3em;
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--t-body);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.kit-scard__go {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--ink-faint);
+  flex: 0 0 auto;
+}
+.kit-scard__net {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+}
+.kit-scard__net--up {
+  color: var(--ok);
+}
+.kit-scard__net--down {
+  color: var(--bad);
+}
+.kit-scard__figs {
+  display: grid;
+  grid-template-columns: auto minmax(0, 220px);
+  justify-content: start;
+  gap: var(--s-2) var(--s-5);
+  align-items: center;
+}
+.kit-scard__figs .kit-spark {
+  width: 100%;
+}
+.kit-scard__chips,
+.kit-sgame__marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-scard__chips > .chip {
+  background: var(--panel-raised);
+  color: var(--ink-dim);
+}
+.kit-scard__deck .kit-deckrow {
+  max-width: 420px;
+}
+.kit-scard__deck--one .kit-deckrow {
+  max-width: 260px;
+  gap: 3px;
+}
+.kit-scard__more {
+  color: var(--ink-faint);
+}
+/* The card's strip: half the height, beside the figures. */
+.kit-spark.kit-spark--slim {
+  height: 30px;
+}
+
+/* A session's page (2026-11-16): the summary, the decks with their art,
+   then every game. */
+.kit-session {
+  display: grid;
+  gap: var(--s-5);
+  min-width: 0;
+}
+.kit-session__summary,
+.kit-session__decks,
+.kit-session__games {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.kit-session__h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--t-body);
+  font-weight: 700;
+}
+.kit-session__hnote {
+  color: var(--ink-faint);
+  font-weight: 400;
+  font-size: var(--t-body-sm);
+}
+.kit-session__deck {
+  display: grid;
+  gap: 6px;
+}
+.kit-session__honest {
+  display: grid;
+  gap: 2px;
+}
+.kit-sgame__mine {
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+  overflow-wrap: anywhere;
+}
+.kit-sgame__marks {
+  margin-top: 2px;
+}
+/* The other side's deck, small: the art at the row's width, never
+   resized as a file. */
+.kit-sgame__theirs {
+  margin-top: 4px;
+}
+.kit-sgame__theirs .kit-deckrow {
+  max-width: 240px;
+  gap: 2px;
+}
+
+/* Cheers (one tap since 2026-11-17, "A cheer is one tap"; glyphs alone
+   since 2026-11-17, "Reactions are glyphs alone; a larger set"): the cheer
+   button is a glyph and its count, the smile beside it opens a popover
+   anchored to the row (the six, the recent slot and More; More grows it to
+   all twenty as a grid). The popover sits over the content, so nothing
+   below moves, and the button keeps its width as its count changes. */
+.kit-cheers {
+  display: grid;
+  gap: 6px;
+}
+.kit-cheers__row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.kit-cheer,
+.kit-cheer__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: var(--hit);
+  min-height: var(--hit);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.kit-cheer {
+  padding: 0 10px 0 12px;
+}
+.kit-cheer__more {
+  padding: 0;
+  border-color: transparent;
+}
+.kit-cheer__more[aria-expanded="true"] {
+  background: var(--control-hover);
+  color: var(--ink);
+}
+.kit-cheer:hover,
+.kit-cheer__more:hover {
+  background: var(--control-hover);
+  color: var(--ink);
+}
+.kit-cheer:focus-visible,
+.kit-cheer__more:focus-visible,
+.kit-cheers__kind:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+/* Yours: filled violet, the glyph filled too, so it reads at a glance. */
+.kit-cheer--mine,
+.kit-cheer--mine:hover {
+  border-color: var(--accent-bright);
+  background: var(--accent-bright);
+  color: var(--ground);
+}
+.kit-cheer--mine .kit-cheerglyph {
+  fill: currentColor;
+  fill-opacity: 0.22;
+}
+/* The count keeps two digits' room, so the button never changes width
+   between none, one and twelve. */
+.kit-cheer__n {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.kit-cheer__glyph {
+  display: inline-flex;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kit-cheer__glyph--pop {
+    animation: kit-cheer-pop 260ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .kit-cheers__pop {
+    animation: kit-cheers-pop 140ms ease-out;
+  }
+}
+@keyframes kit-cheer-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes kit-cheers-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.kit-cheers__counts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+  font-variant-numeric: tabular-nums;
+}
+.kit-cheers__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.kit-cheers__count--mine {
+  color: var(--accent-bright);
+  font-weight: 700;
+}
+.kit-cheers__count--mine .kit-cheerglyph {
+  fill: currentColor;
+  fill-opacity: 0.3;
+}
+.kit-cheers__rest {
+  color: var(--ink-faint);
+  font-size: var(--t-body-sm);
+  font-variant-numeric: tabular-nums;
+}
+/* The popover: under the row (above it when the screen has no room),
+   inside the viewport sideways (Cheers.jsx sets --x). */
+.kit-cheers__pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: var(--x, 0);
+  z-index: 30;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  max-width: calc(100vw - 8px);
+  padding: 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+}
+.kit-cheers__pop--up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.kit-cheers__pop--all {
+  display: grid;
+  grid-template-columns: repeat(5, var(--hit));
+  overflow: visible;
+}
+/* A recent cheer from past the six takes the slot before More only
+   where all eight fit on one line. */
+@media (max-width: 379px) {
+  .kit-cheers__kind--recent[aria-pressed="false"] {
+    display: none;
+  }
+}
+.kit-cheers__kind {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-body);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.kit-cheers__kind:hover {
+  background: var(--control-hover);
+  color: var(--ink);
+}
+.kit-cheers__kind[aria-pressed="true"] {
+  border-color: var(--accent-bright);
+  background: color-mix(in srgb, var(--accent-bright) 16%, transparent);
+  color: var(--accent-bright);
+}
+.kit-cheers__kind[aria-pressed="true"] .kit-cheerglyph {
+  fill: currentColor;
+  fill-opacity: 0.3;
+}
+.kit-cheers__kind--recent {
+  margin-left: 2px;
+  box-shadow: inset 1px 0 0 var(--line);
+}
+.kit-cheers__kind--more {
+  color: var(--ink-dim);
+}
+/* A glyph's name, over it, on hover, keyboard focus and a long press. */
+.kit-cheers__tip {
+  position: absolute;
+  top: var(--y, 0);
+  left: var(--x, 0);
+  z-index: 31;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: var(--t-caption);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 6px));
+}
+.kit-cheers__error {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+/* People to follow and Find's people (2026-11-12): why on one line, the
+   cost on the next, the Follow on the right. Flat: the rows' own rules. */
+.kit-people__row .kit-row__detail {
+  display: grid;
+  gap: 2px;
+  color: var(--ink-faint);
+  font-size: var(--t-body-sm);
+}
+.kit-people__cost {
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+  font-weight: 600;
+}
+.kit-people__cost--free {
+  color: var(--ok);
+}
+/* Your circle this week (2026-11-16): a strip of faces above the feed, one
+   line of fact each, that scrolls sideways inside itself so the page never
+   does. About one card tall. Card art is drawn as the kit draws it. */
+.kit-circle__strip {
+  display: flex;
+  gap: var(--s-3);
+  margin: 0;
+  padding: var(--s-1) var(--s-4) var(--s-3);
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  min-width: 0;
+}
+.kit-circle__item {
+  flex: none;
+  width: 88px;
+  scroll-snap-align: start;
+}
+.kit-circle__face,
+.kit-circle__who {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  text-align: center;
+  color: var(--ink);
+  text-decoration: none;
+}
+.kit-circle__name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--t-caption);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kit-circle__fact {
+  color: var(--ink-dim);
+  font-size: var(--t-caption);
+  line-height: 1.3;
+}
+.kit-circle__face--quiet .kit-circle__fact {
+  color: var(--ink-faint);
+}
+.kit-circle__moment {
+  display: block;
+  color: var(--ink-dim);
+}
+.kit-circle__acts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+.kit-circle__acts .btn {
+  white-space: nowrap;
+}
+.kit-circle__lead {
+  margin: 0;
+  padding: 0 var(--s-4) var(--s-1);
+}
+/* The close-friend star: one tap, filled when marked. Only its owner sees
+   it. */
+.kit-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  min-width: var(--hit);
+  min-height: var(--hit);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+.kit-close:hover {
+  background: var(--hover-row);
+}
+.kit-close:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+.kit-close.btn {
+  background: var(--control);
+  color: var(--ink);
+}
+.kit-close[aria-pressed="true"] {
+  color: var(--gold);
+}
+.kit-close[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.kit-circle__face .kit-close {
+  min-height: 32px;
+}
+/* From your battles: when you last met, its own line under how it went. */
+.kit-people__when {
+  color: var(--ink-faint);
+}
+.kit-people__row .kit-row__title a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.kit-people__row .kit-row__title a:hover {
+  color: var(--ink-link-hover);
+}
+.kit-people__quiet,
+.kit-people__slots {
+  display: grid;
+  gap: 6px;
+  padding: var(--s-2) var(--s-4) 14px;
+  margin: 0;
+}
+.kit-people__slots p {
+  margin: 0;
+}
+/* Find's Suggested (2026-11-13): Show more under the rows, and with nobody
+   to suggest, the ways to find people side by side. */
+.kit-findsuggest__more {
+  /* Lined up with the rows' left edge (2026-11-16). */
+  padding: var(--s-2) 0 0;
+}
+.kit-findsuggest__ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: 10px;
+}
+/* Find's Near you (#768): the empty line, and the player map below with
+   room between them. */
+.kit-near__empty {
+  padding: 0 var(--s-4);
+}
+.kit-playermap {
+  margin-top: var(--s-4);
+}
+.kit-playermap .kit-panel__body {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.kit-following {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--panel-raised);
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.kit-panel--mine {
+  background: var(--edge-mine), var(--panel);
+}
+.kit-clanpeople__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) 14px;
+  padding: var(--s-4) var(--s-4) var(--s-1);
+}
+.kit-clanpeople-list {
+  display: grid;
+  gap: var(--s-4);
+}
+.kit-connection-state {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.kit-connection-state__primary {
+  font-size: var(--t-body-sm);
+  font-weight: 700;
+}
+.kit-connection-state__primary--friend {
+  color: var(--accent-bright);
+}
+.kit-connection-state__primary--close {
+  color: var(--gold);
+}
+.kit-clanmate-connection {
+  display: grid;
+  gap: 4px;
+  max-width: 44ch;
+  margin-top: var(--s-2);
+}
+.kit-clanmate-connection p {
+  margin: 0;
+}
+.kit-clanmate-connection__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.kit-clanpeople__who {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.kit-clanpeople__name {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--t-body);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.kit-clanpeople__line {
+  margin: 2px 0 0;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+/* A battle page's cheers: the items in your feed it proves. */
+.kit-battle-cheers {
+  display: grid;
+  gap: var(--s-3);
+}
+.kit-battle-cheers__item {
+  display: grid;
+  gap: 6px;
+}
+.kit-battle-cheers__item .kit-feed__text {
+  margin: 0;
+}
+
+.kit-spark {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  height: 56px;
+  max-width: 100%;
+}
+.kit-spark::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--line);
+}
+.kit-spark > i {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 14px;
+}
+/* A long sitting: the gaps close as the bars multiply, so every bar keeps
+   some width and the chart never overflows its card. */
+.kit-spark--dense {
+  gap: 1px;
+}
+.kit-spark--packed {
+  gap: 0;
+}
+.kit-spark > i > b {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-radius: 0;
+}
+.kit-spark__win > b {
+  bottom: 50%;
+  background: var(--win);
+}
+.kit-spark__loss > b {
+  top: 50%;
+  background: var(--bad);
+  opacity: 0.85;
+}
+.kit-spark__draw > b {
+  top: calc(50% - 2px);
+  height: 4px;
+  background: var(--ink-faint);
+}
+.kit-spark__unknown > b {
+  opacity: 0.45;
+}
+
+.kit-spark__m1 > b {
+  height: 16%;
+}
+.kit-spark__m2 > b {
+  height: 32%;
+}
+.kit-spark__m3 > b {
+  height: 48%;
+}
+/* An opened session (2026-11-13): its battles newest first, under the
+   deck each run was played with. Flat on the feed's tone: no boxes, a
+   hairline between rows, the result's colour on a thin left edge. */
+.kit-sgames {
+  display: grid;
+  gap: var(--s-3);
+  margin: 6px 0 0;
+  padding: var(--s-3) 0;
+  border-radius: var(--r-control);
+  background: none;
+  min-width: 0;
+}
+.kit-sgames__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: var(--t-body-sm);
+}
+.kit-sgames__head b {
+  color: var(--ink);
+}
+.kit-sgames__reading,
+.kit-sgames__note {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+.kit-sgames__run {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.kit-sgames__deck {
+  display: grid;
+  gap: 6px;
+}
+/* The run's eight cards, small: the art at the column's width, never
+   resized as a file. */
+.kit-sgames__cards .kit-deckrow {
+  max-width: 300px;
+  gap: 3px;
+}
+.kit-sgames__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-sgame {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: var(--s-2) 0 var(--s-2) 10px;
+  box-shadow: inset 2px 0 0 var(--line);
+}
+.kit-sgame + .kit-sgame {
+  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+}
+.kit-sgame--win {
+  box-shadow: inset 2px 0 0 var(--ok);
+}
+.kit-sgame--loss {
+  box-shadow: inset 2px 0 0 var(--bad);
+}
+.kit-sgame__result {
+  display: grid;
+  line-height: 1.2;
+}
+.kit-sgame__result b {
+  font-size: var(--t-body-sm);
+  font-weight: 700;
+  color: var(--ink-dim);
+}
+.kit-sgame--win .kit-sgame__result b {
+  color: var(--win-ink);
+}
+.kit-sgame--loss .kit-sgame__result b {
+  color: var(--loss-ink);
+}
+.kit-sgame__score {
+  font: 600 var(--t-body)/1.2 var(--font-mono);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.kit-sgame__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.kit-sgame__who {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+  overflow-wrap: anywhere;
+}
+.kit-sgame__name {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.kit-sgame__name:hover {
+  text-decoration: underline;
+}
+.kit-sgame__meta {
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+  overflow-wrap: anywhere;
+}
+.kit-sgame__meta .mode-chip__dot {
+  display: inline-block;
+  vertical-align: middle;
+}
+/* A duel's games: one small score each, its result's colour. */
+.kit-sgame__games {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-sgame__games > li {
+  padding: 1px 6px;
+  border-radius: var(--r-control);
+  background: var(--panel-raised);
+  color: var(--ink-dim);
+  font: 600 var(--t-caption)/1.4 var(--font-mono);
+}
+.kit-sgame__games > li.kit-sgame__game--win {
+  color: var(--win-ink);
+}
+.kit-sgame__games > li.kit-sgame__game--loss {
+  color: var(--loss-ink);
+}
+.kit-sgame__end {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  white-space: nowrap;
+}
+.kit-sgame__trophies {
+  font: 600 var(--t-body-sm)/1.2 var(--font-mono);
+  color: var(--ink-dim);
+}
+.kit-sgame__trophies--up {
+  color: var(--ok);
+}
+.kit-sgame__trophies--down {
+  color: var(--bad);
+}
+.kit-sgame__go {
+  color: var(--ink-link);
+  font-size: var(--t-caption);
+  font-weight: 600;
+}
+.kit-sgames__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+@media (max-width: 760px) {
+  .kit-sgames {
+    padding-inline: var(--s-3);
+  }
+  .kit-sgame {
+    grid-template-columns: 50px minmax(0, 1fr) auto;
+    gap: var(--s-2);
+  }
+}
+/* The bell's dot: lit while something needs you. */
+.kit-bell__mark {
+  position: relative;
+  display: inline-flex;
+}
+.kit-bell__dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--accent-bright);
+}
+
+.kit-bell__dot--count {
+  top: -8px;
+  right: -9px;
+  width: auto;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--s-1);
+  color: var(--ground);
+  font-size: var(--t-micro);
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+}
+/* The Timeline tab's news dot, on the phone's tab icon. */
+.kit-bottom .kit-bell__dot {
+  top: 3px;
+  right: 13px;
+}

@@ -1,0 +1,664 @@
+/* ==================================================================
+   Card picker — an operator chooses the Clash Royale card that is
+   their collector's public face. A card is one collector's, so a
+   taken one is shown, dimmed, and not offered; gold marks the pick
+   the way it marks everything that is yours.
+   ================================================================== */
+
+.cardpick {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cardpick__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 6px;
+  max-height: 232px;
+  overflow-y: auto;
+  padding: var(--s-2);
+  background: var(--ground-sunken);
+  border-radius: var(--r-control);
+}
+.cardpick__card {
+  appearance: none;
+  border: 2px solid transparent;
+  border-radius: var(--r-control);
+  background: none;
+  padding: 3px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cardpick__card:hover {
+  border-color: var(--line-strong);
+}
+.cardpick__card:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+.cardpick__card img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: var(--r-control);
+}
+.cardpick__card--picked {
+  border-color: var(--gold);
+}
+.cardpick__card--taken {
+  cursor: not-allowed;
+  opacity: 0.28;
+  filter: grayscale(1);
+}
+.cardpick__card--taken:hover {
+  border-color: transparent;
+}
+.cardpick__caption {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+  min-height: 20px;
+}
+.cardpick__caption strong {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+/* ==================================================================
+   Verify - the deck-slot challenge (2026-09-12). Player-facing and
+   mobile first: the member is on the phone the game is on. Two rows of
+   four, like the game; thumb-sized controls; a visible tick so the live
+   half can be watched moving.
+   ================================================================== */
+
+.deck {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.deck__slot {
+  position: relative;
+  aspect-ratio: 5 / 6;
+  border: 2px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+.deck__slot img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.deck__slot--empty {
+  border-style: dashed;
+  color: var(--ink-faint);
+}
+.deck__slot--dim img {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.deck__slot--matched {
+  border-color: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-fill);
+  animation: deck-land var(--dur-slow) var(--ease-out);
+}
+.deck__name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2px var(--s-1);
+  font-size: var(--t-caption);
+  line-height: 1.2;
+  text-align: center;
+  color: var(--ink-on-art);
+  background: var(--deck-name-scrim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.deck__fallback {
+  font-size: var(--t-caption);
+  color: var(--ink-dim);
+  padding: var(--s-1);
+  text-align: center;
+}
+.deck__slot--swapped {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.deck__swap {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--gold);
+  color: var(--gold-on);
+  font-size: var(--t-micro);
+  font-weight: 600;
+  line-height: 14px;
+}
+.deck__check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  color: var(--ok);
+  background: var(--panel);
+  border-radius: var(--r-round);
+  display: inline-flex;
+}
+@keyframes deck-land {
+  0% {
+    transform: scale(0.8) rotateY(90deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.06) rotateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.verify__panels {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s-4);
+}
+@media (min-width: 900px) {
+  .verify__panels {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.verify__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: var(--hit);
+  padding: 6px 0;
+}
+.verify__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.verify__who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  margin: 0;
+}
+.verify__lead {
+  font-size: var(--t-body);
+  color: var(--ink-body);
+  margin: 0 0 var(--s-3);
+}
+/* The challenge's three steps: big numbers a player finds again after
+   switching back from the game (2026-11-16). */
+.verify__steps {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0 0 var(--s-4);
+  padding: 0;
+  list-style: none;
+  counter-reset: verify-step;
+  font-size: var(--t-body);
+  color: var(--ink-body);
+}
+.verify__steps > li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: var(--s-3);
+  align-items: start;
+  counter-increment: verify-step;
+}
+.verify__steps > li::before {
+  content: counter(verify-step);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--accent-deep);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: var(--t-body-sm);
+}
+.verify__steps strong {
+  color: var(--ink);
+}
+.verify__hint {
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+  margin: var(--s-3) 0 0;
+}
+.verify__live {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+  min-height: 24px;
+}
+.verify__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-round);
+  background: var(--ok);
+  animation: verify-pulse 1.2s ease-in-out infinite;
+}
+@keyframes verify-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+.verify__tick {
+  height: 3px;
+  margin: 6px 0 10px;
+  background: var(--line);
+  border-radius: var(--r-control);
+  overflow: hidden;
+}
+.verify__tick > i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  animation: verify-tick 15s linear forwards;
+}
+@keyframes verify-tick {
+  to {
+    width: 100%;
+  }
+}
+.verify__actions {
+  display: flex;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+  margin-top: var(--s-4);
+}
+.verify__actions .btn {
+  min-height: var(--hit);
+}
+.verify__burst {
+  position: relative;
+  text-align: center;
+  padding: var(--s-6) 0 var(--s-4);
+  overflow: hidden;
+}
+.verify__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--t-title);
+  font-weight: 700;
+  color: var(--ok);
+  animation: badge-land var(--dur-slow) var(--ease-out);
+}
+@keyframes badge-land {
+  0% {
+    transform: translateY(-28px) scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: translateY(4px) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+.verify__spark {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: var(--r-round);
+  background: var(--gold);
+  transform: rotate(var(--a)) translateY(0);
+  opacity: 0;
+  animation: spark var(--dur-slow) var(--ease-out) forwards;
+}
+@keyframes spark {
+  0% {
+    transform: rotate(var(--a)) translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--a)) translateY(-90px);
+    opacity: 0;
+  }
+}
+.verify__next {
+  font-size: var(--t-body);
+  margin: 0;
+  text-align: center;
+}
+.verify__when {
+  color: var(--ink-dim);
+}
+.verify__seen {
+  margin: var(--s-3) auto 0;
+  max-width: 44ch;
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+  text-align: center;
+}
+.verify__result {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-body);
+  color: var(--ink-body);
+  text-align: center;
+}
+.verified {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ok);
+  margin-left: var(--s-1);
+  vertical-align: middle;
+}
+.verify__error {
+  color: var(--bad);
+  font-size: var(--t-body-sm);
+  margin: var(--s-3) 0 0;
+}
+
+/* One switch for every animation and transition on every surface. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .verify__tick > i {
+    width: 100%;
+  }
+  .verify__spark {
+    display: none;
+  }
+}
+
+/* ==================================================================
+   Collector release signatures — the per-collector badge and the
+   release key drawn as SSH randomart (0184). Tokens only, so it follows
+   whatever the tokens say; the board scales to its column on a phone.
+   ================================================================== */
+
+.sig {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--t-caption);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  border-radius: var(--r-pill);
+  padding: 3px var(--s-2) 3px 6px;
+  border: 1px solid var(--line);
+  color: var(--ink-faint);
+  vertical-align: middle;
+}
+.sig--signed {
+  color: var(--ok);
+  background: var(--ok-fill);
+  border-color: var(--ok-edge);
+}
+.sig--dev_build {
+  color: var(--accent-bright);
+  background: var(--info-fill);
+  border-color: var(--info-edge);
+}
+.sig--mismatch {
+  color: var(--bad);
+  background: var(--bad-fill);
+  border-color: var(--bad-edge);
+}
+/* The icon-only mark beside a collector's name: a phone's only view of
+   the badge, since the version column is behind the table's scroll. */
+.sig--icon {
+  display: none;
+  padding: 3px;
+}
+@media (max-width: 560px) {
+  .sig--icon {
+    display: inline-flex;
+  }
+}
+.version-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+.release-key {
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+  padding: 18px;
+  margin-bottom: 18px;
+}
+.release-key__art {
+  flex: 0 0 auto;
+  width: 238px;
+}
+.release-key__text {
+  min-width: 0;
+  flex: 1 1 18rem;
+  font-size: var(--t-body-sm);
+  line-height: 1.6;
+  color: var(--ink-body);
+}
+.release-key__text p {
+  margin: 0 0 10px;
+  max-width: 62ch;
+}
+.release-key__title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-family: var(--font);
+  font-size: var(--t-h2);
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.release-key__title svg {
+  color: var(--accent-bright);
+}
+.release-key__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-family: var(--font-mono);
+  color: var(--ink-dim);
+}
+.release-key__fp {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--t-caption);
+  color: var(--ink-code);
+  background: var(--ground-sunken);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-control);
+  padding: 7px 10px;
+  margin-bottom: var(--s-2);
+  overflow-wrap: anywhere;
+}
+.release-key__foot {
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.release-key__ascii {
+  margin-top: var(--s-2);
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.release-key__ascii summary {
+  cursor: pointer;
+}
+.release-key__ascii pre {
+  font-family: var(--font-mono);
+  font-size: var(--t-caption);
+  line-height: 1.15;
+  color: var(--ink-code);
+  background: var(--ground-sunken);
+  border-radius: var(--r-control);
+  padding: var(--s-2) 10px;
+  margin: 6px 0 0;
+  overflow-x: auto;
+}
+
+.randomart {
+  margin: 0;
+  padding: 10px;
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+.randomart--pending {
+  aspect-ratio: 17 / 11;
+}
+.randomart__rule {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-family: var(--font-mono);
+  font-size: var(--t-micro);
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  margin: 2px 0 6px;
+}
+.randomart__rule:last-child {
+  margin: 6px 0 2px;
+}
+.randomart__rule::before,
+.randomart__rule::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed var(--line);
+}
+.randomart__board {
+  display: grid;
+  grid-template-columns: repeat(17, 1fr);
+  gap: 2px;
+}
+.randomart__cell {
+  aspect-ratio: 3 / 4;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-control);
+  font-family: var(--font-mono);
+  font-size: var(--t-micro);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink-faint);
+  background: color-mix(in oklab, var(--line-soft) 45%, transparent);
+}
+.randomart__cell--l1 {
+  background: color-mix(in oklab, var(--accent) 14%, var(--ground-sunken));
+  color: var(--ink-dim);
+}
+.randomart__cell--l2 {
+  background: color-mix(in oklab, var(--accent) 20%, var(--ground-sunken));
+  color: var(--ink-dim);
+}
+.randomart__cell--l3 {
+  background: color-mix(in oklab, var(--accent) 26%, var(--ground-sunken));
+  color: var(--ink-dim);
+}
+.randomart__cell--l4 {
+  background: color-mix(in oklab, var(--accent) 32%, var(--ground-sunken));
+  color: var(--ink);
+}
+.randomart__cell--l5 {
+  background: color-mix(in oklab, var(--accent) 37%, var(--ground-sunken));
+  color: var(--ink);
+}
+.randomart__cell--l6 {
+  background: color-mix(in oklab, var(--accent) 43%, var(--ground-sunken));
+  color: var(--ink);
+}
+.randomart__cell--l7 {
+  background: color-mix(in oklab, var(--accent) 49%, var(--ground-sunken));
+  color: var(--ink);
+}
+.randomart__cell--l8 {
+  background: color-mix(in oklab, var(--accent) 55%, var(--ground-sunken));
+  color: var(--ink);
+}
+.randomart__cell--l9 {
+  background: color-mix(in oklab, var(--accent) 61%, var(--ground-sunken));
+  color: var(--ink);
+}
+.randomart__cell--l10 {
+  background: color-mix(in oklab, var(--accent) 67%, var(--ground-sunken));
+  color: var(--ink);
+}
+.randomart__cell--l11 {
+  background: color-mix(in oklab, var(--accent) 72%, var(--ground-sunken));
+  color: var(--ink);
+}
+.randomart__cell--l12 {
+  background: color-mix(in oklab, var(--accent) 78%, var(--ground-sunken));
+  color: var(--ink);
+}
+.randomart__cell--l13 {
+  background: color-mix(in oklab, var(--accent) 84%, var(--ground-sunken));
+  color: var(--ink);
+}
+.randomart__cell--l14 {
+  background: color-mix(in oklab, var(--accent) 90%, var(--ground-sunken));
+  color: var(--ink);
+}
+.randomart__cell--start,
+.randomart__cell--end {
+  color: var(--gold-on);
+  background: var(--gold-grad);
+  box-shadow:
+    0 0 0 1px var(--gold),
+    0 0 10px var(--gold);
+}
+.randomart__cell--end {
+  color: var(--ok-on);
+  background: var(--ok);
+  box-shadow:
+    0 0 0 1px var(--ok),
+    0 0 10px var(--ok);
+}
+
+@media (max-width: 560px) {
+  .release-key {
+    flex-direction: column;
+    padding: 14px;
+    gap: 14px;
+  }
+  .release-key__art {
+    width: 100%;
+    max-width: 340px;
+    margin: 0 auto;
+  }
+}

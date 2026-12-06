@@ -1,0 +1,471 @@
+/* Settings › Notifications (2026-11-16): this device's panel and the
+   account's devices, in the Emails page's reading rows. */
+.push-device {
+  margin-block: var(--s-6);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--panel);
+}
+.push-device__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.push-device__say {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  font-size: var(--t-body-sm);
+  color: var(--ink-body);
+}
+.push-device__steps {
+  margin: var(--s-2) 0 0;
+  padding-left: 1.25rem;
+  font-size: var(--t-body-sm);
+  color: var(--ink-body);
+}
+.push-device__steps li {
+  margin-block: var(--s-1);
+}
+.push-device .btn {
+  min-height: var(--hit);
+}
+.push-devices__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--hit);
+  padding-block: 10px;
+  color: var(--ink-faint);
+}
+.push-devices__body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+.push-devices__name {
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+.push-devices__when {
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+
+/* The bell's one quiet prompt to turn notifications on. */
+.kit-bell__push {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: var(--s-2) var(--s-2) 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-control);
+  background: var(--panel-raised);
+}
+.kit-bell__push p {
+  flex: 1;
+  margin: 0;
+  font-size: var(--t-body-sm);
+  color: var(--ink-body);
+}
+.kit-bell__push .btn {
+  min-height: var(--hit);
+}
+
+/* Comments on a timeline item (2026-11-16): apps/web src/home/Comments.jsx.
+   The words are other people's, drawn as plain text that wraps. */
+.kit-comments {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+.kit-comments__list {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-comments__item {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+}
+.kit-comments__head {
+  margin: 0;
+  font-size: var(--t-body-sm);
+}
+.kit-comments__who {
+  font-weight: 600;
+}
+.kit-comments__text {
+  margin: 0;
+  color: var(--ink-body);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.kit-comments__acts,
+.kit-comments__bar,
+.kit-comments__send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+}
+.kit-comments__send {
+  justify-content: space-between;
+}
+.kit-comments .kit-comments__more {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit);
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  font-size: var(--t-body-sm);
+}
+.kit-comments__thread {
+  display: grid;
+  gap: var(--s-2);
+}
+.kit-comments__form,
+.kit-comments__report {
+  display: grid;
+  gap: var(--s-2);
+}
+.kit-comments__field {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+}
+.kit-comments__report fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.kit-comments__reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+}
+.kit-comments__reason {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: var(--hit);
+  font-size: var(--t-body-sm);
+}
+.kit-comments__days {
+  width: 4.5em;
+}
+
+/* Posts (2026-11-17): apps/web src/home/Post.jsx. The words are the
+   writer's, drawn as plain text that wraps; a deck is the session's
+   DeckRow; loose cards are art with their names. */
+.kit-post-compose {
+  display: grid;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--panel-raised);
+}
+.kit-post-compose--quiet {
+  padding: 0;
+  border-style: dashed;
+  background: transparent;
+}
+.kit-post-compose__start {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: var(--hit);
+  padding: var(--s-2) var(--s-3);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--ink-dim);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kit-post-compose__start:hover {
+  color: var(--ink);
+  background: var(--control-hover);
+}
+.kit-post-compose__start:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+.kit-post-compose__field {
+  min-height: 88px;
+}
+.kit-post-compose__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-2);
+  margin-left: auto;
+}
+.kit-written {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-1);
+  min-width: 0;
+}
+.kit-written__label {
+  justify-self: start;
+  margin: 0;
+  padding: 2px var(--s-2);
+  border-radius: var(--r-pill);
+  background: var(--ground-sunken);
+  color: var(--ink-body);
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+}
+.kit-written__text {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.kit-written__deck {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+  max-width: 420px;
+}
+.kit-written__decklabel {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* A post's battle (0292: what was a highlight): its line, both decks and
+   Open battle, under the words. */
+.kit-written__battle {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+  justify-items: start;
+}
+.kit-written__battle .kit-feed__text {
+  margin: 0;
+}
+.kit-written__copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+}
+.kit-written__copy .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+.kit-written__cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-written__card {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 64px;
+  min-height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+button.kit-written__card {
+  cursor: pointer;
+}
+button.kit-written__card:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+.kit-written__name {
+  max-width: 100%;
+  font-size: var(--t-body-sm);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.kit-post-picker {
+  display: grid;
+  gap: var(--s-2);
+}
+.kit-post-picker .btn {
+  justify-self: start;
+}
+.kit-post-list {
+  display: grid;
+  gap: var(--s-2);
+  margin-bottom: var(--s-4);
+}
+.kit-home__post {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+@media (min-width: 900px) {
+  .kit-home__post {
+    display: none;
+  }
+}
+/* On a phone the Post button above the feed opens the composer, so the
+   quiet start line is for wider screens only. */
+@media (max-width: 899px) {
+  .kit-post-compose--quiet {
+    display: none;
+  }
+}
+/* What the reader may do about a post: a quiet row of its own, so Report
+   and its reasons never squeeze the cheers. */
+.kit-written__acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  margin: 6px 0 0;
+}
+.kit-written__acts > .btn {
+  flex: 0 0 auto;
+}
+.kit-written__acts > :not(.btn) {
+  flex: 1 1 100%;
+}
+
+/* Share belongs to one card. It wraps beside reactions on a320px phone. */
+.kit-item-share {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1);
+  max-width: 100%;
+}
+.kit-drop-play {
+  gap: var(--s-1);
+  padding-inline: var(--s-2);
+}
+.kit-item-share__action {
+  min-width: var(--hit);
+}
+.kit-share-link {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+  max-width: 100%;
+}
+.kit-share-link input {
+  width: 100%;
+  min-height: 44px;
+}
+.kit-shared-item {
+  max-width: 960px;
+  margin-inline: auto;
+  min-width: 0;
+}
+.kit-shared-item .kit-feed__item {
+  margin-block: var(--s-4);
+}
+
+/* An immutable game achievement attached to the author's post. */
+.kit-written__moment {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+  padding: var(--s-2) var(--s-3);
+  border-left: 2px solid var(--gold);
+  background: var(--panel-raised);
+  overflow-wrap: anywhere;
+  justify-items: start;
+}
+.kit-written__moment .kit-feed__text {
+  margin: 0;
+}
+.kit-milestone-post {
+  grid-column: 1 / -1;
+  margin-top: var(--s-2);
+  min-width: 0;
+}
+
+/* Run › Members and the member page (2026-11-23). Four tiles in a row,
+   two by two at phone width; a row's short reasons wrap under it. */
+.kit-stats--quad {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 600px) {
+  .kit-stats--quad {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.clan-members__why {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  margin-top: var(--s-1);
+}
+.clan-members__reason {
+  display: block;
+  font-size: var(--t-caption);
+  color: var(--ink-dim);
+}
+.clan-member__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  justify-self: start;
+  min-height: 44px;
+}
+.clan-member__why {
+  display: grid;
+  gap: var(--s-1);
+  margin: var(--s-3) 0 0;
+  padding-left: var(--s-4);
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+}
+
+/* The elixir drop on a card's art, in the game's own elixir colour. The
+   public card catalog draws it (apps/site cards-index.njk, card.njk); no
+   deck does. */
+.card-elixir {
+  position: absolute;
+  top: -5px;
+  left: -3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 17px;
+  height: 17px;
+  border-radius: var(--r-pill);
+  background: var(--elixir-drop);
+  border: 2px solid var(--ground);
+  color: var(--ink-on-art);
+  font-size: var(--t-card-cost);
+  font-weight: 800;
+  line-height: 1;
+}
+.card-elixir--lg {
+  top: -5px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  font-size: var(--t-caption);
+}

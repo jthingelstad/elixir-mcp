@@ -64,10 +64,10 @@ test("no identifier, class, query key or doc key names the surface Ladder", () =
 });
 
 test("the stylesheet has no ladder- class and the manifest no ladder product", () => {
-  const css = readFileSync(
-    path.join(repo, "packages/design/src/components.css"),
-    "utf8",
-  );
+  const css = walk(path.join(repo, "packages/design/src"))
+    .filter((file) => file.endsWith(".css"))
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
   expect(css.match(/\.ladder-[a-z][\w-]*/g) ?? []).toEqual([]);
   const shell = JSON.parse(
     readFileSync(path.join(repo, "packages/ui/src/shell.json"), "utf8"),

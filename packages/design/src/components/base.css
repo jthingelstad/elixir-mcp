@@ -1,0 +1,1124 @@
+/* ==================================================================
+   Base
+   ================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--page-wash) var(--ground);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--t-body);
+  line-height: var(--lh-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--ink-link);
+  text-decoration: none;
+  cursor: pointer;
+}
+a:hover {
+  color: var(--ink-link-hover);
+}
+/* An ACTION that sits where a link would: a
+   button, so it takes focus and says what it does, drawn in the link's
+   ink. A place to go is an <a href> (the kit's Link), never this. */
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-link);
+  font: inherit;
+  text-align: inherit;
+}
+button.link:hover {
+  color: var(--ink-link-hover);
+}
+button.link:disabled {
+  color: var(--ink-faint);
+  cursor: default;
+}
+/* A link INSIDE PROSE is underlined (Jamie, 2026-09-13): the link ink
+   against body ink is under 3:1, so colour alone did not tell a link
+   from the words round it (axe: link-in-text-block). Controls that are
+   links - the rail, the chrome, buttons, chips, table ids - stay as
+   they were; this is only where a link sits in running text. */
+p a,
+p button.link,
+li a,
+dd a,
+.md a,
+.prose a,
+.footnote a,
+.callout a,
+.disclaimer__text a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+p a:hover,
+li a:hover,
+dd a:hover,
+.md a:hover,
+.prose a:hover,
+.footnote a:hover,
+.callout a:hover,
+.disclaimer__text a:hover {
+  text-decoration-color: currentColor;
+}
+p a.btn,
+li a.btn,
+p a.chip,
+li a.chip {
+  text-decoration: none;
+}
+code,
+pre {
+  font-family: var(--font-mono);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-body-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Main titles and the wordmark anchor the interface to the game. */
+.display {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-size: var(--t-title);
+  background: var(--gold-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.label {
+  font-size: var(--t-caption);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-faint);
+}
+
+/* Mono runs. .mono-tag is a player or clan tag, .mono-num a number or
+   score; .mono is everything else set in mono (ids, paths, code-like
+   names). They look the same today; the names let a redesign treat
+   them apart. */
+.mono,
+.mono-tag {
+  font-family: var(--font-mono);
+  font-size: var(--t-caption);
+}
+.mono-num {
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.footnote {
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+
+/* A form's own label. The handoff gives `.label` to the uppercase
+   eyebrow, which is what it means everywhere in the design; this is the
+   sentence-case one that sits above an input. */
+.field-label {
+  display: block;
+  margin-bottom: var(--s-1);
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+
+/* ==================================================================
+   Shell
+   ================================================================== */
+
+/* The static half's two faces: session-hint.js sets data-session before the
+   first paint, so a page never shows one and then the other. */
+html:not([data-session="in"]) [data-session-face="in"],
+html[data-session="in"] [data-session-face="out"] {
+  display: none !important;
+}
+.chrome__me-name--hint::before {
+  content: var(--session-name, "Your account");
+}
+.chrome__avatar--hint::before {
+  content: var(--session-initials, "");
+}
+.chrome__avatar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: var(--r-round);
+  background: var(--panel-raised);
+  color: var(--ink);
+  font-size: var(--t-caption);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+/* The account button's avatar: its initials are a picture, not label
+   text, so the button's name ("Account: <name>") need not contain them. */
+.chrome__avatar[data-initials]::before {
+  content: attr(data-initials);
+}
+.chrome__avatar--lg {
+  width: 44px;
+  height: 44px;
+  font-size: var(--t-body);
+}
+
+/* The account menu, under the account button. */
+.account-menu {
+  position: absolute;
+  top: 68px;
+  right: 20px;
+  z-index: 40;
+  width: 344px;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  border-radius: var(--r-control);
+  background: var(--panel-float);
+  box-shadow: var(--shadow-float);
+}
+.account-menu__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-4);
+}
+.account-menu__name {
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.account-menu__email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+}
+.account-menu__detail {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.account-menu__group {
+  display: flex;
+  flex-direction: column;
+  padding: var(--s-2);
+}
+.account-menu__label {
+  padding: 6px var(--s-2) var(--s-1);
+  font-size: var(--t-caption);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-faint);
+}
+.account-menu__player,
+.account-menu__link,
+.account-menu__more {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-control);
+  font-size: var(--t-body-sm);
+  color: var(--ink-body);
+}
+.account-menu__player:hover,
+.account-menu__link:hover,
+.account-menu__more:hover {
+  background: var(--hover-rail);
+  color: var(--ink);
+}
+.account-menu__star {
+  display: flex;
+  width: 14px;
+  color: var(--gold);
+}
+.account-menu__star svg {
+  fill: currentColor;
+}
+.account-menu__player-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--ink);
+}
+.account-menu__player-note {
+  flex: none;
+  font-size: var(--t-caption);
+  color: var(--ink-dim);
+}
+.account-menu__tag {
+  font-family: var(--font-mono);
+  font-size: var(--t-caption);
+  color: var(--ink-link);
+}
+.account-menu__more {
+  min-height: 32px;
+  font-size: var(--t-body-sm);
+  color: var(--ink-link);
+}
+.account-menu__link > svg {
+  color: var(--accent-bright);
+}
+.account-menu__hint {
+  margin-left: auto;
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.account-menu__foot {
+  padding: var(--s-3) var(--s-4) 14px;
+}
+.account-menu__out {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  width: 100%;
+  height: var(--hit);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: var(--control);
+  color: var(--ink);
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+}
+.account-menu__note {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .account-menu {
+    top: 64px;
+    right: 16px;
+    left: 16px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+/* ==================================================================
+   Rail
+   ================================================================== */
+
+.rail {
+  flex: 0 0 var(--rail-w);
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  background: var(--ground-chrome);
+}
+
+/* Wide, the column runs the page's height and what is in it sticks
+   (2026-10-20): it starts under the top bar, stays in view as the page
+   scrolls, and scrolls on its own when it is taller than the window.
+   It fills the column on a short page; on a long one it is the
+   window's height less the top bar (56px and its rule). */
+.rail__pin {
+  position: sticky;
+  top: 0;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 57px);
+  max-height: calc(100dvh - 57px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--s-5) var(--s-3) 0;
+}
+/* The pin's bottom space is its last child's. */
+.rail__pin > :last-child {
+  padding-bottom: 28px;
+}
+
+.rail__group {
+  font-size: var(--t-caption);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-faint);
+  padding: var(--s-4) 11px 6px;
+}
+
+.rail__item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: var(--hit);
+  padding: 10px 11px;
+  border-radius: var(--r-rail);
+  font-size: var(--t-body-sm);
+  font-weight: 500;
+  color: var(--ink-dim);
+  background: transparent;
+}
+.rail__item:hover {
+  background: var(--hover-rail);
+  color: var(--ink);
+}
+
+/* Current item: a fine accent rule and brighter ink. */
+.rail__item--on,
+.rail__item--on:hover {
+  color: var(--ink);
+  font-weight: 600;
+  background: var(--panel);
+  box-shadow: var(--mark-current);
+}
+
+.rail__child {
+  display: flex;
+  align-items: center;
+  padding: var(--s-2) 11px var(--s-2) 44px;
+  border-radius: var(--r-rail);
+  font-size: var(--t-body-sm);
+  color: var(--ink-faint);
+}
+.rail__child:hover {
+  background: var(--hover-child);
+  color: var(--ink);
+}
+.rail__child--on {
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--mark-current);
+}
+
+.rail__meta {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-family: var(--font-mono);
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.rail__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  flex: 0 0 auto;
+}
+.rail__dot--unread {
+  background: var(--accent-bright);
+}
+.rail__dot--alert {
+  background: var(--warn);
+  box-shadow: 0 0 0 3px var(--warn-glow);
+}
+
+@media (max-width: 900px) {
+  /* The rail becomes a disclosure ABOVE the content — never a drawer over
+     it. The closed row names the section and where you are in it. */
+  .rail {
+    flex: 0 0 auto;
+    padding: var(--s-1) var(--pad-page-narrow) 0;
+    background: none;
+  }
+  /* Narrow draws no pin (Rail.tsx); this holds for the first paint,
+     before the app has read the width. */
+  .rail__pin {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+  }
+  .rail__pin > :last-child {
+    padding-bottom: 0;
+  }
+  .rail__toggle {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    height: var(--hit);
+    box-sizing: border-box;
+    text-align: left;
+    /* Quiet (2026-11-13): on a phone the picker is one plain line on the
+       page's own ground, not a violet slab on the chrome above every
+       Settings page. The section's name, then the chevron; the page's
+       content starts right under it. */
+    padding: 0;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--line-row);
+    border-radius: 0;
+    color: var(--ink-dim);
+  }
+  .rail__toggle:hover {
+    color: var(--ink);
+  }
+  .rail__toggle[aria-expanded="true"] {
+    margin-bottom: var(--s-2);
+  }
+}
+
+/* ==================================================================
+   Page
+   ================================================================== */
+
+.page {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: var(--pad-page) var(--pad-frame) 64px;
+}
+.page__inner {
+  max-width: var(--content-max);
+}
+/* One frame: at any width every place's edge is the top bar's (Jamie,
+   2026-11-06). A rail takes its column inside the frame, never outside it. */
+.kit-frame {
+  padding-inline: var(--pad-frame);
+}
+.kit-frame > .page {
+  padding-inline: 0;
+}
+.kit-frame > .rail + .page {
+  padding-left: var(--pad-page);
+}
+/* Without a rail there is no left edge to align to, so the column
+   centres rather than hugging one that is no longer there. Sign-in is
+   the page this shows on: a 440px card inside a left-aligned column
+   inside a centred shell reads as "off to one side" and looks broken,
+   because nothing else on screen explains the empty half. */
+.page__inner--solo {
+  margin-inline: auto;
+}
+.page__title {
+  font-family: var(--font);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  font-size: var(--t-h1-page);
+  margin: 0;
+}
+.page__lede {
+  margin: 7px 0 0;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+  max-width: 66ch;
+  text-wrap: pretty;
+}
+.page__crumb {
+  font-size: var(--t-body-sm);
+  margin-bottom: 14px;
+}
+
+@media (max-width: 900px) {
+  .page {
+    padding-block: 22px 56px;
+  }
+  .kit-frame {
+    padding-inline: 0;
+  }
+  .kit-frame > .page,
+  .kit-frame > .rail + .page {
+    padding-inline: var(--pad-frame);
+  }
+}
+/* The bar's own phone padding, at the bar's own breakpoint. */
+@media (max-width: 760px) {
+  .page,
+  .kit-frame > .page,
+  .kit-frame > .rail + .page {
+    padding-inline: var(--pad-page-narrow);
+  }
+}
+
+/* Docs strip — foot of EVERY app page, same slot, driven by one map. */
+
+/* ==================================================================
+   Panels. The kit's Panel (kit-panel, in components/kit.css) fills the
+   surface, and a table may sit inside one; bare .panel stays for Admin.
+   ================================================================== */
+
+.panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: hidden;
+}
+.panel[role="menu"] {
+  background: var(--panel-float);
+  border-radius: var(--r-control);
+  box-shadow: var(--shadow-float);
+}
+.panel__head {
+  padding: var(--s-4);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+}
+.panel__body {
+  padding: var(--s-4);
+}
+
+/* The feedback sheet (2026-10-08): one modal for sending feedback from
+   any page, Home, Stats or Clan. A panel in a native dialog,
+   so Escape and the focus trap are the browser's. */
+.feedback-sheet {
+  width: min(560px, calc(100vw - 32px));
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--panel);
+  color: var(--ink-body);
+  box-shadow: var(--shadow-modal);
+}
+.feedback-sheet::backdrop {
+  background: var(--scrim-strong);
+}
+.feedback-sheet__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.feedback-sheet__after {
+  margin: 0;
+  font-size: var(--t-body-sm);
+}
+.panel__foot {
+  padding: 11px var(--s-4);
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+
+/* Round two of polish (2026-11-13): small explanatory lines keep a reading
+   measure on a wide screen (Stats' floor note ran 190 characters, Find's
+   help 145); a phone never reaches it. */
+.panel__foot,
+.footnote,
+p.kit-tiny,
+.kit-week__quiet,
+.kit-starter__lead {
+  max-width: 76ch;
+}
+
+.callout {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  border-radius: var(--r-control);
+  padding: 13px 15px;
+  font-size: var(--t-body-sm);
+  line-height: 1.6;
+  color: var(--ink-body);
+  text-wrap: pretty;
+}
+.callout--warn {
+  background: var(--warn-fill);
+}
+.callout--info {
+  background: var(--info-fill);
+}
+.callout--bad {
+  background: var(--bad-fill);
+}
+
+/* An empty state says WHY it is empty, then offers one action. */
+.empty {
+  border-radius: var(--r-control);
+  padding: var(--s-4);
+  max-width: 60ch;
+  background: var(--panel);
+}
+.empty__title {
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.empty__body {
+  font-size: var(--t-body-sm);
+  line-height: 1.6;
+  color: var(--ink-dim);
+  margin: 0 0 13px;
+  text-wrap: pretty;
+}
+
+/* ==================================================================
+   Table — interface, not a report.
+   No card, no fills, no zebra. Hover is the only row background.
+   ================================================================== */
+
+.table {
+  width: 100%;
+  font-size: var(--t-body-sm);
+  border-collapse: collapse;
+}
+.table__scroll {
+  overflow: auto;
+  margin: 0 -2px;
+}
+
+.table th {
+  position: sticky; /* long logs keep their header */
+  top: 0;
+  z-index: 1;
+  background: var(--ground);
+  padding: 10px 14px;
+  font-size: var(--t-body-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-align: left;
+  color: var(--ink-faint);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font);
+}
+
+.table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line-row);
+  border-top: 0;
+  color: var(--ink-body);
+  white-space: nowrap;
+}
+.table td--num {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.table td.table__td--wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.table tbody tr:hover {
+  background: var(--hover-row);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 14px 2px 0;
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+  flex-wrap: wrap;
+}
+
+/* ==================================================================
+   Chips — ink and fill ALWAYS derive from one tone; no outline.
+   ================================================================== */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-caption);
+  font-weight: 600;
+  border-radius: var(--r-pill);
+  padding: var(--s-1) var(--s-3);
+}
+.chip__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-pill);
+  background: currentColor;
+  flex: 0 0 auto;
+}
+
+.chip--ok {
+  color: var(--ok);
+  background: var(--ok-fill);
+}
+.chip--warn {
+  color: var(--warn);
+  background: var(--warn-fill);
+}
+.chip--bad {
+  color: var(--bad);
+  background: var(--bad-fill);
+}
+.chip--info {
+  color: var(--accent-bright);
+  background: var(--info-fill);
+}
+/* A count or a label that carries no state: present, and quiet. */
+.chip--mute {
+  color: var(--ink-dim);
+  background: var(--panel-raised);
+}
+
+/* Gold is not a state. This is the tier badge and nothing else. */
+.chip--tier {
+  color: var(--gold-on);
+  background: var(--gold-grad);
+  font-weight: 700;
+  padding: 3px 11px;
+}
+
+/* ==================================================================
+   Meter — fill is ALWAYS --accent. Gold appears only as ink at a limit.
+   ================================================================== */
+
+.meter {
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--ground-sunken);
+  overflow: hidden;
+}
+.meter__fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Spark — a count out of a whole, one bar per period (the kit's Spark):
+   bars only, accent when the whole was nearly met, dimmer below; a period
+   the record could not read is a flat dash in the line colour. */
+.spark {
+  display: block;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.spark__bar {
+  fill: var(--accent);
+}
+.spark__bar--mid {
+  fill: var(--spark-mid);
+}
+.spark__bar--low {
+  fill: var(--line-strong);
+}
+.spark__nil {
+  fill: var(--line);
+}
+
+/* ==================================================================
+   Stat grid — mono value, and every cell carries its window.
+   ================================================================== */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--s-4);
+}
+.stats__cell {
+  padding: var(--s-3) var(--s-4) var(--s-3) 0;
+}
+.stats__value {
+  font-family: var(--font-mono);
+  font-size: var(--t-h2);
+  color: var(--ink);
+}
+.stats__note {
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+  margin-top: 5px;
+}
+
+/* Brand counters (Home, corpus totals) are the ONE place a number is gold —
+   they are a brand moment, not a reading. */
+.stats__value--brand {
+  font-family: var(--font);
+  font-size: var(--t-title);
+  background: var(--gold-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ==================================================================
+   Controls
+   ================================================================== */
+
+/* Three weights, told apart at a glance (Jamie, 2026-11-11: "Buttons
+   should be easy to distinguish"). Violet, filled, is the one thing to do
+   on a screen (.btn--primary, and .btn--gold, its legacy class name). Solid,
+   the raised neutral fill, is any other action (.btn). A link is the
+   way out (.btn--quiet, .btn--text, button.link). No button is
+   outlined: the border stays transparent so every weight is the same
+   size, and focus draws its own ring. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: var(--hit);
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+  border-radius: var(--r-control);
+  padding: 9px var(--s-4);
+  border: 1px solid transparent;
+  background: var(--control);
+  color: var(--ink);
+  font: 600 var(--t-body-sm) / 1.4 var(--font);
+}
+.btn:hover {
+  background: var(--control-hover);
+}
+.btn:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+.btn--primary {
+  background: var(--accent-bright);
+  color: var(--ground);
+  font-weight: 600;
+  padding: 9px var(--s-4);
+  box-shadow: none;
+}
+.btn--primary:hover {
+  background: var(--ink-link-hover);
+}
+.btn--quiet {
+  background: transparent;
+  color: var(--ink-link);
+}
+.btn--quiet:hover {
+  background: var(--hover-row);
+  color: var(--ink-link-hover);
+}
+/* A chosen option among buttons (a quiet one included): filled, so the
+   choice is the fill and not an edge. */
+.btn.btn--selected {
+  background: var(--accent-deep);
+  color: var(--ink);
+}
+.btn--danger {
+  background: var(--bad-fill);
+  color: var(--bad);
+}
+.btn--danger:hover {
+  background: color-mix(in srgb, var(--bad) 22%, transparent);
+}
+.btn--sm {
+  min-height: var(--hit);
+  font-size: var(--t-body-sm);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-control);
+}
+
+.btn.btn--follow {
+  min-height: var(--hit);
+  padding: 0 14px;
+  border-radius: var(--r-control);
+  background: var(--accent-bright);
+  color: var(--ground);
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+  box-shadow: none;
+}
+.btn--follow:hover {
+  background: var(--ink-link-hover);
+}
+.btn--follow[aria-pressed="true"] {
+  background: var(--panel-raised);
+  color: var(--ink-dim);
+}
+
+.input {
+  background: var(--ground-sunken);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  color: var(--ink);
+  font-size: var(--t-body);
+  padding: var(--s-3) 13px;
+}
+
+.select {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  color: var(--ink-body);
+  font-size: var(--t-body-sm);
+  padding: var(--s-2) 11px;
+}
+.input--hit,
+.select--hit {
+  min-height: var(--hit);
+}
+
+/* ==================================================================
+   Code / record panels
+   ================================================================== */
+
+.code {
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+  overflow: hidden;
+}
+.code__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 15px;
+  background: var(--panel-head);
+}
+.code__body {
+  margin: 0;
+  padding: 14px var(--s-4);
+  overflow: auto;
+  font-size: var(--t-caption);
+  line-height: 1.65;
+  color: var(--ink-code);
+}
+
+/* Freshness is honest: a timestamp, "never polled", "derived" and
+   "membership" are four different statements, not one placeholder. */
+.freshness {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-caption);
+  padding: var(--s-1) 0;
+  white-space: nowrap;
+}
+.freshness--live {
+  color: var(--ok);
+}
+.freshness--stale {
+  color: var(--warn);
+}
+.freshness--never {
+  color: var(--ink-faint);
+}
+
+/* ==================================================================
+   Transcript — the home page's signature element
+   ================================================================== */
+
+/* A fixed-height window with the conversation pinned to the BOTTOM, so a
+   long answer pushes older messages up and out instead of growing the
+   box and shoving the page down while somebody is reading it. */
+.transcript__window {
+  border-radius: var(--r-control);
+  background: var(--panel-float);
+  overflow: hidden;
+  box-shadow: var(--shadow-float);
+}
+.transcript__chrome {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 15px;
+  background: var(--ground-chrome);
+}
+.transcript__pip {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--r-pill);
+  background: var(--line);
+}
+.transcript__body {
+  padding: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 14px;
+  height: 352px;
+  overflow: hidden;
+}
+.transcript__body > [data-stage] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.transcript__user {
+  align-self: flex-end;
+  max-width: 82%;
+  background: var(--line-soft);
+  border-radius: var(--r-control);
+  padding: 11px 14px;
+  font-size: var(--t-body-sm);
+  color: var(--ink);
+}
+.transcript__agent {
+  max-width: 94%;
+  font-size: var(--t-body-sm);
+  line-height: 1.6;
+  color: var(--ink-body);
+  text-wrap: pretty;
+}
+/* :not([hidden]) because a class that sets `display` beats the UA's
+   [hidden] rule — which is how the thinking dots stayed on screen
+   underneath an answer that had already finished typing. */
+.transcript__thinking:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: var(--t-body-sm);
+  color: var(--ink-faint);
+}
+.transcript__dots {
+  display: flex;
+  gap: var(--s-1);
+}
+.transcript__dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent-bright);
+  animation: transcript-think 1s ease-in-out infinite;
+}
+.transcript__dots span:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.transcript__dots span:nth-child(3) {
+  animation-delay: 0.32s;
+}
+@keyframes transcript-think {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+.transcript__tools-set:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+}
+.transcript__tools {
+  padding: 11px 15px;
+  background: var(--ground-chrome);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+
+/* With the script off, every scripted exchange is on the page and has to
+   scroll rather than be clipped to the window's height. */
+.transcript__body:has([data-script]:not([hidden])) {
+  height: auto;
+  overflow: visible;
+}

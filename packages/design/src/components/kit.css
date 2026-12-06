@@ -1,0 +1,831 @@
+/* ==================================================================
+   The kit (the 2026-11 redesign, step 2): the one page head, freshness
+   chip, tabs, chips, panel, rows, table, empty state and stats. React
+   pieces are in packages/ui; docs/notes/2026-11-05-the-kit.md says how
+   to use them. Tokens only: no colour is defined here.
+   ================================================================== */
+
+.kit-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.kit-head__main {
+  display: grid;
+  gap: var(--s-1);
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.kit-head__main > .page__crumb {
+  margin-bottom: 6px;
+}
+/* A tag beside a page's title (an unrecorded player, 2026-11-13): the
+   smaller mono tag style, never the title's display face. */
+.kit-head__tag {
+  margin-left: 0.3em;
+  font-size: var(--t-head-tag);
+  font-weight: 500;
+  color: var(--ink-faint);
+  vertical-align: 0.15em;
+}
+.kit-head__title {
+  font: 600 var(--t-h1-page) / 1.15 var(--font);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.kit-head__sub {
+  margin: 0;
+}
+.kit-head__side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.kit-fresh {
+  position: relative;
+  max-width: 100%;
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.kit-fresh > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--hit);
+  padding: 0 10px;
+  border: 1px solid transparent;
+  background: var(--panel);
+  border-radius: var(--r-pill);
+  list-style: none;
+  cursor: pointer;
+}
+.kit-fresh > summary::-webkit-details-marker {
+  display: none;
+}
+.kit-fresh > summary::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-round);
+  background: var(--ink-faint);
+}
+.kit-fresh--live > summary::before {
+  background: var(--ok);
+}
+.kit-fresh--stale > summary::before {
+  background: var(--warn);
+}
+.kit-fresh > summary:hover {
+  background: var(--panel-raised);
+}
+.kit-fresh__pop {
+  position: absolute;
+  z-index: 15;
+  right: 0;
+  width: 280px;
+  margin-top: 6px;
+  padding: var(--s-3);
+  background: var(--panel-raised);
+  border-radius: var(--r-control);
+  color: var(--ink-body);
+  font-size: var(--t-body-sm);
+  line-height: 1.5;
+  box-shadow: var(--shadow-float);
+}
+
+.kit-tabs {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+  margin-bottom: var(--s-5);
+  overflow-x: auto;
+}
+.kit-tabs--wrap {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+.kit-tabs__tab {
+  flex: none;
+  min-height: 44px;
+  padding: 11px 15px;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.kit-tabs__tab:hover {
+  color: var(--ink);
+}
+.kit-tabs__tab:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: -2px;
+}
+.kit-tabs__tab[aria-selected="true"] {
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--mark-tab);
+}
+/* More tabs off an edge (#1016): a chevron on the page's ground over the
+   row's edge pixels, pinned there while the row scrolls, so a phone sees
+   there is more without guessing from a faded word. Decorative: a tap goes
+   through to the tab under it, and the arrow keys and a swipe scroll the
+   row. The edge fades under it rather than in the mask, which would hide
+   the chevron too. */
+.kit-tabs[data-more-right]:not(.kit-tabs--wrap) {
+  --fade-right: 0px;
+}
+.kit-tabs[data-more-left]:not(.kit-tabs--wrap) {
+  --fade-left: 0px;
+}
+.kit-tabs[data-more-right]:not(.kit-tabs--wrap)::after,
+.kit-tabs[data-more-left]:not(.kit-tabs--wrap)::before {
+  position: sticky;
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: var(--hit);
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+.kit-tabs[data-more-right]:not(.kit-tabs--wrap)::after {
+  content: "›";
+  /* Nothing for a screen reader: the tabs say themselves. */
+  content: "›" / "";
+  right: 0;
+  justify-content: flex-end;
+  margin-left: calc(-1 * var(--hit));
+  padding-right: 2px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--tabs-ground, var(--ground)) 55%
+  );
+}
+.kit-tabs[data-more-left]:not(.kit-tabs--wrap)::before {
+  content: "‹";
+  content: "‹" / "";
+  left: 0;
+  justify-content: flex-start;
+  margin-right: calc(-1 * var(--hit));
+  padding-left: 2px;
+  background: linear-gradient(
+    to left,
+    transparent,
+    var(--tabs-ground, var(--ground)) 55%
+  );
+}
+.kit-tabs__count {
+  margin-left: 6px;
+  padding: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+  font-style: normal;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.kit-tabs__mark {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: var(--r-round);
+  background: var(--accent-bright);
+  vertical-align: 0.1em;
+}
+
+.roster-table__line {
+  display: none;
+}
+.kit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kit-chip {
+  min-height: var(--hit);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: var(--t-body-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.kit-chip:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+.kit-chip:hover {
+  background: var(--control-hover);
+  color: var(--ink);
+}
+
+.kit-chip[aria-pressed="true"],
+.kit-chip[aria-current="page"] {
+  background: var(--accent-bright);
+  color: var(--ground);
+}
+/* A chip that is an address (a list's views, each its own page). */
+a.kit-chip {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.kit-chips--seg {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--r-control);
+  background: var(--panel);
+  scrollbar-width: none;
+}
+.kit-chips--seg .kit-chip {
+  flex: none;
+  border-radius: 0;
+  background: var(--panel);
+  box-shadow: inset -1px 0 0 var(--line);
+}
+.kit-chips--seg .kit-chip:last-child {
+  box-shadow: none;
+}
+.kit-chips--seg .kit-chip:hover {
+  background: var(--control-hover);
+}
+.kit-chips--seg .kit-chip[aria-pressed="true"] {
+  background: var(--accent-deep);
+  color: var(--ink);
+}
+
+.kit-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-fact {
+  padding: 2px var(--s-2);
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+  color: var(--ink-dim);
+  font-size: var(--t-caption);
+  font-weight: 600;
+}
+.kit-fact--gold {
+  color: var(--gold-light);
+}
+.kit-chip b {
+  margin-left: 3px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.kit-panel {
+  background: var(--panel);
+  border-radius: var(--r-control);
+}
+.kit-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-3);
+  padding: var(--s-3) var(--s-4) var(--s-1);
+}
+.kit-panel__title {
+  margin: 0;
+  font: 700 var(--t-body-sm) / 1.4 var(--font);
+  letter-spacing: 0;
+  color: var(--ink);
+  min-width: 0;
+}
+.kit-panel__action {
+  font-size: var(--t-body-sm);
+  min-width: 0;
+}
+.kit-panel__body {
+  padding: 14px var(--s-4);
+}
+.kit-panel__head + .kit-panel__body,
+.kit-panel__head + .panel__body {
+  padding-top: var(--s-2);
+}
+.kit-panel .panel__head {
+  padding: var(--s-3) var(--s-4) var(--s-1);
+}
+.kit-panel .panel__body {
+  padding-right: var(--s-4);
+  padding-left: var(--s-4);
+}
+.kit-panel .panel__foot,
+.kit-panel .panel__note {
+  padding-right: var(--s-4);
+  padding-left: var(--s-4);
+  background: none;
+}
+.kit-panel .table th {
+  background: var(--panel);
+}
+.kit-panel .table th:first-child,
+.kit-panel .table td:first-child {
+  padding-left: var(--s-4);
+}
+.kit-panel .table th:last-child,
+.kit-panel .table td:last-child {
+  padding-right: var(--s-4);
+}
+.kit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 46px;
+  padding: 10px var(--s-4);
+  border: 0;
+  background: none;
+  color: var(--ink-body);
+  font: inherit;
+  text-align: left;
+}
+a.kit-row:hover,
+button.kit-row:hover {
+  background: var(--panel-raised);
+  color: var(--ink-body);
+}
+button.kit-row {
+  cursor: pointer;
+}
+.kit-row__lead {
+  display: inline-flex;
+  flex: none;
+}
+.kit-row__main {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kit-row__title {
+  color: var(--ink);
+  font-weight: 500;
+}
+.kit-row__detail {
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+}
+.kit-row__right {
+  flex: none;
+  max-width: 45%;
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+  text-align: right;
+}
+.kit-row--quiet .kit-row__title {
+  color: var(--ink-faint);
+  font-weight: 400;
+}
+/* A row that is one target (G8, 2026-11-12): its title's link covers the
+   whole row, so the row is what a thumb taps, and a control on its right
+   sits above that link as a target of its own. */
+.kit-row--target {
+  position: relative;
+}
+.kit-row--target:hover {
+  background: var(--panel-raised);
+}
+.kit-row--target .kit-row__link {
+  color: inherit;
+  text-decoration: none;
+}
+.kit-row--target .kit-row__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.kit-row--target .kit-row__link:focus-visible {
+  outline: none;
+}
+.kit-row--target .kit-row__link:focus-visible::after {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: -2px;
+}
+.kit-row--target .kit-row__right {
+  position: relative;
+  z-index: 1;
+}
+
+.kit-table-box {
+  overflow-x: auto;
+}
+.kit-table {
+  min-width: var(--kit-table-min, 0);
+}
+.kit-table th {
+  white-space: nowrap;
+}
+
+.kit-table thead th {
+  font-size: var(--t-caption);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  border-bottom-color: var(--line-soft);
+}
+
+.fields.kit-kv {
+  grid-template-columns: minmax(110px, 40%) 1fr;
+  gap: var(--s-1) var(--s-3);
+}
+.fields.kit-kv dt {
+  padding: 6px 0;
+  background: none;
+  font: var(--t-body-sm) var(--font);
+  color: var(--ink-faint);
+}
+.fields.kit-kv dd {
+  padding: 6px 0;
+  color: var(--ink);
+  font-size: var(--t-body-sm);
+  font-weight: 600;
+}
+.kit-table td,
+.kit-table tbody th {
+  vertical-align: top;
+}
+.kit-table tbody th {
+  position: static;
+  padding: 10px 14px;
+  background: none;
+  border-bottom: 1px solid var(--line-row);
+  font-weight: 500;
+  color: var(--ink-body);
+}
+.kit-table .kit-table__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kit-table__after > td {
+  white-space: normal;
+}
+.kit-table__v {
+  min-width: 0;
+}
+
+/* Flat like Home (2026-11-13): an empty state is words on the page, left
+   where the page's words start, as Home's quiet lines are; not a centred
+   box. Inside a panel it keeps the panel's own inset. */
+.empty.kit-empty {
+  max-width: none;
+  padding: var(--s-1) 0 var(--s-2);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.kit-panel .empty.kit-empty {
+  padding: var(--s-3) var(--s-4) var(--s-4);
+}
+/* A padded panel's body already insets its words: an error or empty state
+   in it starts where the body's own lines do (2026-11-13). */
+.kit-panel__body > .empty.kit-empty {
+  padding: var(--s-1) 0 0;
+}
+.kit-empty .empty__body:last-child {
+  margin-bottom: 0;
+}
+.kit-empty .empty__body {
+  margin: 0;
+  max-width: 60ch;
+}
+.kit-empty__action {
+  margin-top: var(--s-3);
+}
+/* An empty or error title is Inter at the panel head's size whatever its
+   level; only a whole page's (an h1) is the page title, so a page that is
+   all empty state still has its head (round three, 2026-11-13). The h1
+   rule's display face no longer leaks into a 14px title. */
+.kit-empty .empty__title {
+  font: 600 var(--t-body-sm) / 1.4 var(--font);
+  letter-spacing: 0;
+}
+.kit-empty h1.empty__title {
+  font: 600 var(--t-h2) / 1.3 var(--font);
+  letter-spacing: 0.01em;
+  margin-bottom: var(--s-2);
+}
+
+.kit-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 14px;
+}
+.kit-stat {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+}
+.kit-stat__label {
+  font-size: var(--t-caption);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-faint);
+}
+.kit-stat__value {
+  font-size: var(--t-h2);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.kit-stat__value--sm {
+  font-size: var(--t-body);
+  font-weight: 600;
+  line-height: 1.35;
+}
+@media (max-width: 900px) {
+  .stats-tile .kit-stat__value--sm {
+    font-size: var(--t-body);
+  }
+}
+.kit-stat__value--ok {
+  color: var(--ok);
+}
+.kit-stat__value--warn {
+  color: var(--warn);
+}
+.kit-stat__value--bad {
+  color: var(--bad);
+}
+.kit-stat__of {
+  font-size: var(--t-body-sm);
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+.kit-stat__note {
+  font-size: var(--t-caption);
+  color: var(--ink-dim);
+}
+
+@media (max-width: 760px) {
+  .kit-head__title {
+    font-size: var(--t-title);
+    font: 600 var(--t-h1-page) / 1.15 var(--font);
+    letter-spacing: -0.03em;
+  }
+  .kit-fresh__pop {
+    position: static;
+    width: auto;
+  }
+  .kit-tabs__tab {
+    padding: 11px var(--s-3);
+  }
+  .kit-chip {
+    min-height: var(--hit);
+    background: transparent;
+    padding: var(--s-2) var(--s-3);
+    font-weight: 500;
+  }
+  .kit-panel__head,
+  .kit-panel .panel__head {
+    padding: var(--s-3) var(--s-4) var(--s-2);
+  }
+  .kit-panel__body,
+  .kit-panel .panel__body {
+    padding-right: var(--s-4);
+    padding-left: var(--s-4);
+  }
+  .kit-panel .panel__foot,
+  .kit-panel .panel__note {
+    padding-right: var(--s-4);
+    padding-left: var(--s-4);
+  }
+  .kit-row {
+    padding: 11px 14px;
+  }
+  .kit-panel .table th:first-child,
+  .kit-panel .table td:first-child {
+    padding-left: 14px;
+  }
+  .kit-panel .table th:last-child,
+  .kit-panel .table td:last-child {
+    padding-right: 14px;
+  }
+
+  /* Nothing scrolls sideways on a phone but Admin's old logs. */
+  .kit-table-box--cards,
+  .kit-table-box--fit {
+    overflow-x: visible;
+  }
+  .kit-table--cards,
+  .kit-table--fit {
+    min-width: 0;
+  }
+  .kit-table--fit td,
+  .kit-table--fit th {
+    padding-right: var(--s-2);
+    padding-left: var(--s-2);
+    white-space: normal;
+  }
+  .kit-table--fit .kit-table__num {
+    white-space: nowrap;
+  }
+
+  /* Rows become blocks: the lead cell is the row's title, the rest label
+     on the left and value on the right. The header stays in the tree for
+     a screen reader; the explicit roles keep the table a table to one. */
+  .kit-table--cards,
+  .kit-table--cards > tbody {
+    display: block;
+    width: 100%;
+  }
+  .kit-table--cards > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .kit-table--cards > thead > tr,
+  .kit-table--cards > thead > tr > th {
+    display: block;
+    width: 1px;
+    min-width: 0;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+  }
+  .kit-table--cards > caption {
+    display: block;
+  }
+  .kit-table--cards > tbody > tr {
+    display: block;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line-row);
+  }
+  .kit-table--cards > tbody > tr > td,
+  .kit-table--cards > tbody > tr > th,
+  .kit-panel .kit-table--cards > tbody > tr > td:first-child,
+  .kit-panel .kit-table--cards > tbody > tr > td:last-child {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--s-3);
+    padding: 2px 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: right;
+  }
+  .kit-table--cards > tbody > tr > [data-h]::before {
+    /* Drawn for the eye; a reader already has the column's header. */
+    content: attr(data-h);
+    content: attr(data-h) / "";
+    flex: 1 1 40%;
+    min-width: 0;
+    font-size: var(--t-body-sm);
+    color: var(--ink-faint);
+    text-align: left;
+  }
+  .kit-table--cards .kit-table__v {
+    max-width: 100%;
+  }
+  /* Clan's roster on a phone: two lines a member, the whole row one tap. The
+     line under the name is drawn for the phone; a wide screen has columns. */
+  .clan-rows.roster-table .kit-table--cards > tbody > tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 44px;
+  }
+  .clan-rows.roster-table .kit-table--cards > tbody > tr > .kit-table__lead {
+    grid-area: 1 / 1 / 1 / -1;
+    display: block;
+    padding: 0;
+    text-align: left;
+  }
+  .clan-rows.roster-table
+    .kit-table--cards
+    > tbody
+    > tr
+    > .roster-table__trophies {
+    grid-area: 1 / 2;
+    padding: 0;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .clan-rows.roster-table
+    .kit-table--cards
+    > tbody
+    > tr
+    > .roster-table__trophies::before {
+    content: none;
+  }
+  .clan-rows.roster-table .kit-table--cards > tbody > tr > .roster-table__wide {
+    display: none;
+  }
+  .clan-rows.roster-table .kit-table--cards a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  /* The row's Follow sits beside the trophies, above the row's one tap. */
+  .clan-rows.roster-table
+    .kit-table--cards
+    > tbody
+    > tr:has(> .roster-table__follow) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 10px;
+  }
+  .clan-rows.roster-table
+    .kit-table--cards
+    > tbody
+    > tr
+    > .roster-table__follow {
+    grid-area: 1 / 3;
+    position: relative;
+    z-index: 1;
+    padding: 0;
+    width: auto;
+  }
+  .clan-rows.roster-table
+    .kit-table--cards
+    > tbody
+    > tr
+    > .roster-table__follow::before {
+    content: none;
+  }
+  /* Connection status gets its own line so both labels leave room for the
+     member's name and trophies, including on a 320px phone. */
+  .clan-rows.roster-table
+    .kit-table--cards
+    > tbody
+    > tr:has(.kit-connection-state) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .clan-rows.roster-table
+    .kit-table--cards
+    > tbody
+    > tr:has(.kit-connection-state)
+    > .roster-table__follow {
+    grid-area: 2 / 1 / 2 / -1;
+    justify-self: end;
+    margin-top: var(--s-1);
+  }
+  .roster-table__line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--s-3);
+    margin-top: 2px;
+    font-size: var(--t-caption);
+    color: var(--ink-dim);
+  }
+  .kit-table--cards > tbody > tr > .kit-table__lead {
+    justify-content: flex-start;
+    margin-bottom: 3px;
+    color: var(--ink);
+    font-weight: 500;
+    text-align: left;
+  }
+  .kit-table--cards > tbody > tr > .kit-table__lead::before {
+    display: none;
+  }
+  .kit-table--cards > tbody > tr > td:has(> .kit-table__v:empty) {
+    display: none;
+  }
+  .kit-table--cards > tbody > .kit-table__after > td {
+    display: block;
+    text-align: left;
+  }
+}

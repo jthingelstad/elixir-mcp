@@ -1,0 +1,744 @@
+/* ---- A confirmation (redesign step 6): one question, Cancel holds focus. */
+.kit-confirm {
+  width: min(440px, calc(100% - 32px));
+  padding: var(--s-5);
+  color: var(--ink);
+  background: var(--ground-chrome);
+  border: 0;
+  border-radius: var(--r-control);
+}
+.kit-confirm::backdrop {
+  background: var(--scrim);
+}
+.kit-confirm__title {
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.kit-confirm__body {
+  margin: 0 0 var(--s-4);
+  font-size: var(--t-body-sm);
+  line-height: 1.5;
+  color: var(--ink-body);
+}
+.kit-confirm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s-2);
+}
+
+.kit-door {
+  max-width: 480px;
+  margin: 40px auto 0;
+  padding: var(--s-6) 22px;
+  border-radius: var(--r-control);
+  background: var(--panel);
+}
+.kit-door--warn {
+  box-shadow: inset 0 0 0 1px var(--warn-edge);
+}
+.kit-door .kit-door__title {
+  margin: 0;
+  font-size: var(--t-title);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.kit-door__lead {
+  margin: var(--s-2) 0 var(--s-5);
+  font-size: var(--t-body-sm);
+  line-height: 1.6;
+  color: var(--ink-dim);
+  text-wrap: pretty;
+}
+.kit-door .field-label {
+  margin-bottom: 6px;
+  font-size: var(--t-caption);
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.kit-door__input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 14px;
+  padding: var(--s-3) 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--ground-sunken);
+  color: var(--ink);
+  font-size: var(--t-body);
+}
+.kit-door__input--code {
+  padding: 14px 13px;
+  font-size: var(--t-title);
+  letter-spacing: 0.34em;
+  text-align: center;
+}
+.kit-door__go {
+  width: 100%;
+  justify-content: center;
+  padding: 13px;
+  border-radius: var(--r-control);
+  font-size: var(--t-body);
+}
+
+/* ---- Settings (redesign step 6). */
+.st-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.st-facts {
+  display: grid;
+  grid-template-columns: minmax(96px, 150px) minmax(0, 1fr);
+  margin: 0;
+}
+.st-facts > dt,
+.st-facts > dd {
+  margin: 0;
+  padding: var(--s-3) var(--s-4);
+  font-size: var(--t-body-sm);
+}
+.st-facts > dt {
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+.st-facts > dd {
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.st-facts--rows {
+  grid-template-columns: minmax(0, 1fr);
+}
+.st-facts--rows > dt {
+  padding: var(--s-3) var(--s-4) 0;
+  color: var(--ink);
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+.st-facts--rows > dd {
+  padding: var(--s-1) var(--s-4) var(--s-3);
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+  line-height: 1.5;
+}
+.st-note {
+  display: block;
+  margin-top: var(--s-1);
+  font-size: var(--t-caption);
+  line-height: 1.45;
+  color: var(--ink-faint);
+}
+.st-foot {
+  margin: 0;
+  max-width: 78ch;
+  font-size: var(--t-caption);
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+
+.st-facts + .st-foot {
+  padding: 0 var(--s-4) var(--s-4);
+}
+.st-inset {
+  padding: var(--s-4);
+  font-size: var(--t-body-sm);
+  line-height: 1.5;
+  color: var(--ink-body);
+}
+.st-inset > p {
+  margin: 0 0 var(--s-2);
+}
+.st-inset > p:last-child {
+  margin-bottom: 0;
+}
+.st-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.st-form input,
+.st-form select {
+  min-width: 0;
+  flex: 1 1 10rem;
+}
+.st-form select {
+  flex-grow: 0;
+  width: auto;
+  max-width: 100%;
+}
+/* A form's button sits on its fields' baseline row, not centred against a
+   label and its field (round two, 2026-11-13: Settings' Follow rode 11px
+   above the Friend select). */
+.st-form > .btn {
+  align-self: flex-end;
+}
+.st-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.st-group {
+  margin: 0;
+  padding: var(--s-3) var(--s-4) 2px;
+  font-size: var(--t-caption);
+  font-weight: 600;
+  color: var(--ink-faint);
+}
+.st-group span {
+  margin-left: var(--s-2);
+  font-weight: 400;
+}
+/* Settings › Profile's Your place (2026-11-14). */
+.st-place {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+  padding: var(--s-3) var(--s-4) var(--s-4);
+  border-top: 1px solid var(--line);
+}
+.st-place .st-group {
+  padding: 0 0 var(--s-2);
+}
+.st-place .input {
+  width: 100%;
+  min-height: var(--hit);
+}
+/* What members see (G8, 2026-11-12): at phone width every control on the
+   page, the lens's battle included, is a comfortable target, at least
+   44 px tall. Flat: sizes only, no new edges. */
+.st-seen__out {
+  align-self: flex-start;
+  margin-top: var(--s-1);
+}
+@media (max-width: 760px) {
+  .st-seen .btn,
+  .st-seen input,
+  .st-seen select,
+  .st-seen .battle-row {
+    min-height: 44px;
+  }
+  .st-seen .btn {
+    justify-content: center;
+  }
+  .st-seen a.battle__name,
+  .st-seen a.battle__clan {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+.st-code {
+  display: block;
+  padding: 10px var(--s-3);
+  background: var(--ground-sunken);
+  border-radius: var(--r-control);
+  overflow-wrap: anywhere;
+}
+.st-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--s-2);
+}
+@media (max-width: 720px) {
+  .st-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .st-facts > dt {
+    padding-bottom: 0;
+  }
+  .st-facts > dd {
+    padding-top: 2px;
+  }
+  .st-form input,
+  .st-form select {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+
+.st-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--t-body-sm);
+  color: var(--ink-dim);
+}
+.st-field select,
+.st-field textarea {
+  max-width: 100%;
+}
+.st-answer {
+  max-width: 70ch;
+  padding: 2px 0 2px var(--s-4);
+  border-left: 2px solid var(--accent-bright);
+}
+.st-answer > .label {
+  margin-bottom: var(--s-2);
+}
+.st-note-body {
+  max-width: 70ch;
+  font-size: var(--t-body);
+  color: var(--ink);
+}
+.st-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 96px;
+  padding: 14px var(--s-4) 0;
+}
+.st-bar {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 1px;
+  background: var(--accent);
+  border-radius: var(--r-control) var(--r-control) 0 0;
+}
+.st-bar--today {
+  background: var(--accent-bright);
+}
+.st-bars__axis {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px var(--s-4) var(--s-3);
+  font-size: var(--t-caption);
+  color: var(--ink-faint);
+}
+.st-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-body-sm);
+}
+.st-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-3);
+  padding: var(--s-2) var(--s-4);
+}
+/* Clan's answer to "am I OK?": the first thing in You in the clan. */
+.kit-step__ahead {
+  color: var(--ink-faint);
+}
+.clan-verdict {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: var(--ink);
+}
+.st-meters {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.st-meter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 10px var(--s-4);
+  font-size: var(--t-body-sm);
+}
+.st-meter__name {
+  flex: 0 1 180px;
+  /* A tool's name stays whole: the row wraps its meter underneath before a
+     name splits. */
+  min-width: min-content;
+  overflow-wrap: break-word;
+}
+.st-meter--two .st-meter__name {
+  flex-basis: 170px;
+}
+.st-meter .meter {
+  flex: 1 1 120px;
+}
+/* Your follow slots (Settings, 2026-11-12): a native progress, so the
+   bar's width is its value without an inline style. Drawn like .meter. */
+.st-slot-meter {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--ground-sunken);
+  color: var(--gold);
+  overflow: hidden;
+  appearance: none;
+}
+.st-slot-meter::-webkit-progress-bar {
+  background: var(--ground-sunken);
+  border-radius: var(--r-pill);
+}
+.st-slot-meter::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: var(--r-pill);
+}
+.st-slot-meter::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: var(--r-pill);
+}
+/* Clan › Members' head (2026-11-12): the count, Follow everyone and the
+   clan map, wrapping under the count at phone width. */
+.clan-members-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.follow-clan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--s-2);
+}
+.follow-clan__note {
+  flex-basis: 100%;
+  margin: 0;
+  max-width: 52ch;
+}
+.st-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4);
+}
+@media (max-width: 720px) {
+  .st-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- The search sheet and the help drawer (redesign step 6). */
+.kit-top__search,
+.kit-top__icon {
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  min-width: var(--hit);
+  min-height: var(--hit);
+}
+/* Too narrow for a useful prompt: the magnifier alone, its words still its name. */
+@media (max-width: 1000px) {
+  .kit-top__search {
+    flex: 0 0 auto;
+    padding: var(--s-2);
+    min-height: var(--hit);
+  }
+  .kit-top__search span,
+  .kit-top__nav .kit-top__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* The places keep their icons and names (the name is the link's name)
+     with four of them since Stats joined (2026-11-22). */
+  .kit-top__nav a {
+    padding: 0 var(--s-2);
+  }
+}
+.kit-top__search {
+  font-size: var(--t-body-sm);
+  text-align: left;
+  min-height: var(--hit);
+}
+.kit-search,
+.kit-help {
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  color: var(--ink);
+  background: var(--ground-chrome);
+  border: 0;
+}
+.kit-search::backdrop,
+.kit-help::backdrop {
+  background: var(--scrim);
+}
+.kit-search {
+  width: min(640px, calc(100% - 32px));
+  margin: 72px auto auto;
+  border-radius: var(--r-control);
+}
+.kit-search__box {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 144px);
+}
+.kit-search__field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--s-3) 14px;
+  border-bottom: 1px solid var(--line);
+}
+.kit-search__field .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.kit-search__results {
+  overflow-y: auto;
+  padding: 6px 0 var(--s-3);
+}
+.kit-search__group h2,
+.kit-help h3 {
+  margin: 0;
+  font-size: var(--t-caption);
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+.kit-search__group h2 {
+  padding: 10px var(--s-4) var(--s-1);
+}
+.kit-search__group a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: var(--hit);
+  padding: 9px var(--s-4);
+  color: var(--ink);
+  font-size: var(--t-body-sm);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.kit-search__group a:hover,
+.kit-search__group a:focus-visible {
+  background: var(--panel);
+}
+.kit-search__door {
+  flex: none;
+  max-width: 50%;
+  color: var(--ink-dim);
+  font-size: var(--t-caption);
+  text-align: right;
+}
+.kit-search__note {
+  margin: 0;
+  padding: 10px var(--s-4);
+  font-size: var(--t-body-sm);
+  color: var(--ink-body);
+}
+.kit-search__miss {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+}
+.kit-search__miss h2 {
+  margin: 0;
+  font-size: var(--t-body);
+  overflow-wrap: anywhere;
+}
+.kit-search__miss p {
+  margin: 0;
+  font-size: var(--t-body-sm);
+  line-height: 1.5;
+  color: var(--ink-body);
+}
+.kit-help {
+  width: min(420px, 100%);
+  height: 100%;
+  margin: 0 0 0 auto;
+}
+.kit-help__box {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: var(--s-4) 18px var(--s-6);
+  font-size: var(--t-body-sm);
+  line-height: 1.5;
+  color: var(--ink-body);
+}
+.kit-help__box p {
+  margin: 0;
+}
+.kit-help__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.kit-help__head h2 {
+  margin: 0;
+  font-size: var(--t-body);
+  color: var(--ink);
+}
+.kit-help__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+/* The Send button is a .btn, whose display beats the browser's own [hidden]
+   rule, so it stayed on screen after a note was sent. */
+.kit-help [hidden] {
+  display: none;
+}
+
+.kit-help form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.kit-help textarea {
+  width: 100%;
+}
+@media (max-width: 640px) {
+  .kit-search {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border-radius: 0;
+  }
+  .kit-search__box {
+    max-height: 100%;
+    height: 100%;
+  }
+  .kit-help {
+    width: 100%;
+  }
+}
+
+/* Status and data (/data): one page, jumps, and rows that never scroll a phone. */
+.data-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 22px;
+}
+.data-jump .chip {
+  text-decoration: none;
+}
+.data-sec {
+  margin: 0 0 var(--s-8);
+  scroll-margin-top: 72px;
+}
+.data-sec__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-2);
+}
+.data-sec__head h2 {
+  margin: 0;
+  font-size: var(--t-h2);
+}
+.data-sec__link {
+  font-size: var(--t-body-sm);
+}
+.data-range {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 var(--s-3);
+}
+.data-range[hidden],
+.data-chart[hidden] {
+  display: none;
+}
+.data-table summary {
+  cursor: pointer;
+  font-size: var(--t-body-sm);
+}
+.data-rows__row {
+  display: grid;
+  gap: var(--s-1) var(--s-4);
+  padding: 10px 14px;
+  font-size: var(--t-body-sm);
+  min-width: 0;
+}
+.data-rows__row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.data-rows__row--head {
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+.data-rows--days .data-rows__row {
+  grid-template-columns: 1fr auto;
+  padding: 6px 0;
+}
+@media (min-width: 720px) {
+  .data-rows--three .data-rows__row {
+    grid-template-columns: 2fr 4fr 3fr;
+  }
+  .data-rows--two .data-rows__row {
+    grid-template-columns: 2fr 5fr;
+  }
+}
+/* A class that sets display beats the browser's own [hidden] rule. */
+.chip[hidden],
+.data-chart[hidden],
+.data-range[hidden] {
+  display: none;
+}
+@media (max-width: 719px) {
+  .data-rows__row--head {
+    display: none;
+  }
+  /* The head row is gone at phone width, so each cell names its column. */
+  [data-col]::before {
+    content: attr(data-col) ": ";
+    color: var(--ink-faint);
+  }
+  .data-jump .chip {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* Updates: an entry, the month pager. */
+.updates-month {
+  margin: 26px 0 var(--s-3);
+}
+.updates-entry {
+  margin-bottom: var(--s-3);
+}
+.updates-entry .panel__head {
+  flex-wrap: wrap;
+  gap: 11px;
+}
+.updates-entry__date {
+  font-size: var(--t-body-sm);
+  color: var(--ink-faint);
+}
+.updates-entry__title {
+  margin: 0 0 6px;
+}
+.updates-entry__text {
+  color: var(--ink-body);
+  margin: 0 0 10px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.updates-entry__more {
+  font-size: var(--t-body-sm);
+}
+.updates-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: var(--s-6);
+}
+.updates-pager__older {
+  margin-left: auto;
+}
