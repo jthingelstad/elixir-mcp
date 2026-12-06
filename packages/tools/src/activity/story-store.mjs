@@ -46,10 +46,9 @@ import {
   SESSION_GAP_MS,
   buildTimeline,
   itemVisibility,
-  restoredItem,
-  storedItem,
   timelineNews,
 } from "./entries.mjs";
+import { restoredItem, storedItem } from "./story-format.mjs";
 import {
   RECORDED_PLAYERS_SQL,
   TIMELINE_CLANS_SQL,
