@@ -559,7 +559,10 @@ export const operations = {
     return result;
   },
   // The year recap (0323): the 06:35Z rule recomputes every followed
-  // player's recap of the year; by hand, one named player's.
+  // player's recap of the year, stalest first; by hand, one named
+  // player's. A run out of time is a partial result, logged with how many
+  // are left: the next night starts with them (0324), so a retry from the
+  // top would only redo the players just done.
   async year_recap(event) {
     const result = await runYearRecap(process.env.DATABASE_URL, {
       spec: event.year_recap,
@@ -567,8 +570,13 @@ export const operations = {
     });
     console.log(JSON.stringify({ year_recap: result }));
     if (result.incomplete)
-      throw new Error(
-        `year_recap_incomplete: ${result.players} players to ${result.after}`,
+      console.warn(
+        JSON.stringify({
+          year_recap_incomplete: {
+            players: result.players,
+            remaining: result.remaining,
+          },
+        }),
       );
     return result;
   },

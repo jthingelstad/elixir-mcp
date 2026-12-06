@@ -100,14 +100,41 @@ export function yearBounds(year) {
   return { fromMs: Date.UTC(year, 0, 1), toMs: Date.UTC(year + 1, 0, 1) };
 }
 
+const DAY_MS = 86_400_000;
+/** A game day starts at 10:00Z (contracts gameDay). */
+const GAME_DAY_START_MS = 10 * 3_600_000;
+
+/**
+ * When a profile reading was observed, as [first, last] instants.
+ *
+ * A player_snapshot_daily row is keyed by its game day (ingest's
+ * gameDay(fetchedAt): 10:00Z to 10:00Z), not its UTC day, so the row of
+ * 2026-12-31 can hold a read of 2027-01-01 06:00Z and the row of
+ * 2025-12-31 one of 2026-01-01 06:00Z. Its values are each the last of
+ * that game day's observations, stamped by when they were observed: the
+ * profile's columns by profile_observed_at, the roster's by
+ * roster_observed_at, the shared ones by observed_at (the newest of all).
+ * The SQL hands their least and greatest as `read_from` and `read_to`; a
+ * row with no stamp (older rows, before 0038) can only be placed within
+ * its game day.
+ */
+function readWindow(s) {
+  const start = ms(`${day(s.snapshot_date)}T00:00:00Z`) + GAME_DAY_START_MS;
+  return {
+    lo: s.read_from != null ? ms(s.read_from) : start,
+    hi: s.read_to != null ? ms(s.read_to) : start + DAY_MS - 1,
+  };
+}
+
 /** The first and last row of `rows` (in time order) whose `key` is set,
- *  as {from, to, since}: present only when two reads differ in time. */
+ *  as {from, to, since}: present only when two reads differ in time.
+ *  `since` is the UTC day of the first reading's observation. */
 function firstLast(rows, key) {
   const set = rows.filter((r) => r[key] !== null && r[key] !== undefined);
   if (set.length < 2) return null;
   const a = set[0];
   const z = set.at(-1);
-  return { from: a[key], to: z[key], since: day(a.snapshot_date) };
+  return { from: a[key], to: z[key], since: a.read_day };
 }
 
 /** A lifetime counter's rise between the year's first and last read, when
@@ -428,7 +455,9 @@ function cardsOf(battles, decks, events, snapshots) {
  * - `battles`: the player's own battles in the year (boat defenses never),
  *   each {battle_time, type, event_tag, deck_hash, round_decks?} (a
  *   duel: its rounds' decks; its battle counts once).
- * - `snapshots`: player_snapshot_daily rows in the year, in time order.
+ * - `snapshots`: player_snapshot_daily rows around the year, each with
+ *   `read_from` and `read_to` (its observation stamps' least and
+ *   greatest; readWindow); only those observed wholly in the year count.
  * - `events`: player_event rows of EVENT_TYPES in the year, `at` the
  *   event's instant (occurred_at, else its window's end).
  * - `badges`: player_badge rows. `polSeasons`: player_pol_season rows of
@@ -454,12 +483,17 @@ export function playerRecapFacts({
   const own = battles
     .filter((b) => inYear(ms(b.battle_time)))
     .map((b) => ({ ...b, mode: modeGroupOf(b.type, b.event_tag) }));
-  const reads = snapshots.filter((s) =>
-    inYear(ms(`${day(s.snapshot_date)}T00:00:00Z`)),
-  );
+  // A reading is in the year only when every value in it was observed in
+  // the year (readWindow): never by its game day's date, which runs to
+  // 10:00Z of the next UTC day.
+  const reads = snapshots
+    .map((s) => ({ s, w: readWindow(s) }))
+    .filter(({ w }) => inYear(w.lo) && inYear(w.hi))
+    .sort((a, b) => a.w.hi - b.w.hi)
+    .map(({ s, w }) => ({ ...s, read_day: day(new Date(w.lo)) }));
   const recordedDays = new Set([
     ...own.map((b) => day(new Date(ms(b.battle_time)))),
-    ...reads.map((s) => day(s.snapshot_date)),
+    ...reads.map((s) => s.read_day),
   ]);
   if (own.length < RECAP_MIN_BATTLES || recordedDays.size < RECAP_MIN_DAYS)
     return null;
@@ -467,7 +501,7 @@ export function playerRecapFacts({
   const facts = {
     since: {
       battles: iso(Math.min(...own.map((b) => ms(b.battle_time)))),
-      ...(reads.length ? { reads: day(reads[0].snapshot_date) } : {}),
+      ...(reads.length ? { reads: reads[0].read_day } : {}),
     },
     recorded_days: recordedDays.size,
     activity: activityOf(own, reads),
@@ -540,11 +574,18 @@ const battlesSql = (fromMs, toMs) =>
         where b.battle_id = bp.battle_id limit 1) b
     where ${notBoatDefenseOf("bp", "b", SIDE)}`;
 
+/** The profile readings that may fall in the year: a row is keyed by its
+ *  game day, which starts at 10:00Z, so the day before the year's first
+ *  can hold a read of its first morning. Each row's observation stamps
+ *  bound it (readWindow), and only rows wholly in the year count; least
+ *  and greatest skip a null stamp. */
 const SNAPSHOTS_SQL = `select s.player_tag, s.snapshot_date, s.trophies, s.best_trophies,
-          s.wins, s.three_crown_wins, s.collection_level, s.total_donations
+          s.wins, s.three_crown_wins, s.collection_level, s.total_donations,
+          least(s.profile_observed_at, s.roster_observed_at, s.observed_at) as read_from,
+          greatest(s.profile_observed_at, s.roster_observed_at, s.observed_at) as read_to
      from player_snapshot_daily s
     where s.player_tag = any($1::text[])
-      and s.snapshot_date >= $2::date and s.snapshot_date < $3::date
+      and s.snapshot_date >= $2::date - 1 and s.snapshot_date < $3::date
     order by s.player_tag, s.snapshot_date, s.observed_at`;
 
 /** Events by the window index (player_tag, window_end): an event's
@@ -665,15 +706,34 @@ export async function computePlayerRecaps(db, tags, year) {
   return out;
 }
 
-/** The followed players after `after` (in tag order), `limit` of them,
- *  whose recap for the year is not frozen: a claim is how a player is
- *  followed (the week_form run reads the same set). */
-const PLAYERS_SQL = `select distinct c.player_tag from claim c
-    where c.player_tag > $1
+/** The followed players (a claim is how a player is followed; the
+ *  week_form run reads the same set) whose recap for the year is not
+ *  frozen and that this run has not yet computed, stalest first: never
+ *  computed (no year_recap_attempt row), then by their last attempt,
+ *  oldest first, then by tag. $2 is the run's start: a player computed at
+ *  or after it was done by this run. */
+const STALEST = `from (select distinct c.player_tag from claim c) c
+     left join year_recap_attempt a
+       on a.subject_kind = 'player' and a.subject_tag = c.player_tag and a.year = $1
+    where (a.attempted_at is null or a.attempted_at < $2)
       and not exists (select 1 from year_recap r
                        where r.subject_kind = 'player' and r.subject_tag = c.player_tag
-                         and r.year = $3 and r.frozen_at is not null)
-    order by c.player_tag limit $2`;
+                         and r.year = $1 and r.frozen_at is not null)`;
+const PLAYERS_SQL = `select c.player_tag ${STALEST}
+    order by a.attempted_at asc nulls first, c.player_tag limit $3`;
+const REMAINING_SQL = `select count(*)::int as n ${STALEST}`;
+
+/** Stamp the batch as computed by the run that started at `at`, above the
+ *  floor or not, so the next run starts with somebody else. */
+async function markAttempted(db, year, tags, at) {
+  await db.query(
+    `insert into year_recap_attempt as a (subject_kind, subject_tag, year, attempted_at)
+     select 'player', t, $1, $3 from unnest($2::text[]) as t
+     on conflict (subject_kind, subject_tag, year) do update
+       set attempted_at = excluded.attempted_at`,
+    [year, tags, at],
+  );
+}
 
 /** Upsert the batch's rows: a new recap or one whose facts changed is
  *  written (computed_at moves only then); a frozen row never is. A player
@@ -703,10 +763,15 @@ async function writeRecaps(db, year, recaps) {
 /**
  * Store the year's recaps (`year`, default RECAP_YEAR): one named player
  * (`playerTag`, on demand, whether or not anyone follows them yet), or
- * every followed player RECAP_BATCH at a time in tag order from `after`.
+ * every followed player RECAP_BATCH at a time, stalest first (PLAYERS_SQL).
  * Idempotent: unchanged facts are not rewritten. `remainingMs` (a
  * function) stops the run between batches once under `reserveMs`; the
- * answer says `incomplete` and where it stopped (`after`).
+ * answer says `incomplete` and how many players are left (`remaining`),
+ * and the next run starts with them, because each player computed is
+ * stamped (year_recap_attempt) whatever came of it. A player below the
+ * floor is stamped too, so it waits its turn behind the rest rather
+ * than heading every night's queue. `startedAt` is the run's start
+ * (default now), which a player stamped by this run is at or after.
  */
 export async function storeYearRecaps(
   db,
@@ -714,9 +779,9 @@ export async function storeYearRecaps(
     year = RECAP_YEAR,
     playerTag = null,
     batch = RECAP_BATCH,
-    after = "",
     remainingMs = null,
     reserveMs = 60_000,
+    startedAt = new Date(),
   } = {},
 ) {
   const out = {
@@ -725,7 +790,7 @@ export async function storeYearRecaps(
     recaps: 0,
     written: 0,
     incomplete: false,
-    after,
+    remaining: 0,
   };
   if (playerTag) {
     const { rows } = await db.query(
@@ -738,18 +803,21 @@ export async function storeYearRecaps(
     out.players = 1;
     out.recaps = recaps.get(playerTag) ? 1 : 0;
     out.written = await writeRecaps(db, year, recaps);
+    await markAttempted(db, year, [playerTag], startedAt);
     return out;
   }
   for (;;) {
     const left = remainingMs?.() ?? null;
     if (left !== null && left < reserveMs) {
       out.incomplete = true;
+      const { rows } = await db.query(REMAINING_SQL, [year, startedAt]);
+      out.remaining = rows[0].n;
       return out;
     }
     const { rows: players } = await db.query(PLAYERS_SQL, [
-      out.after,
-      batch,
       year,
+      startedAt,
+      batch,
     ]);
     if (!players.length) return out;
     const tags = players.map((p) => p.player_tag);
@@ -757,9 +825,21 @@ export async function storeYearRecaps(
     out.players += tags.length;
     out.recaps += [...recaps.values()].filter(Boolean).length;
     out.written += await writeRecaps(db, year, recaps);
-    out.after = tags.at(-1);
+    await markAttempted(db, year, tags, startedAt);
     if (players.length < batch) return out;
   }
+}
+
+/** Whether a subject has a recap of `year` this build serves: the player
+ *  page's one key read, so its year tab shows only when the page behind
+ *  it has something to show. */
+export async function hasYearRecap(db, { kind = "player", tag, year }) {
+  const { rows } = await db.query(
+    `select 1 from year_recap where subject_kind = $1 and subject_tag = $2
+        and year = $3 and version = $4`,
+    [kind, tag, year, RECAP_VERSION],
+  );
+  return rows.length > 0;
 }
 
 /** A subject's stored recap of a year, or null: the readers' one
