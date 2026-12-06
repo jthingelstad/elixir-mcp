@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { MIGRATE_OP_NAMES } from "../../migrate/src/lambda.mjs";
 import { eventOps } from "../../jobs/src/job-plan.mjs";
 import {
   FUNCTIONS,
@@ -25,14 +26,7 @@ const repoRoot = path.resolve(
 const kind = (payload, fn = "migrate") => classifyOp(fn, payload).kind;
 
 test("op: the allowlist names only keys the dispatchers still have", () => {
-  const migrate = new Set(
-    [
-      ...readFileSync(
-        path.join(repoRoot, "services/migrate/src/lambda.mjs"),
-        "utf8",
-      ).matchAll(/\bif\s*\(\s*event\?\.([a-z_]+)\s*\)/g),
-    ].map((m) => m[1]),
-  );
+  const migrate = new Set(MIGRATE_OP_NAMES);
   const isJob = (key) => eventOps({ [key]: true }).includes(key);
   assert.ok(migrate.has("stats") && isJob("shape_census"));
   // Retired 2026-11-13: the jobs dispatcher no longer answers it.
