@@ -1,0 +1,349 @@
+/* A player's year in Elixir (2026-12-06): the recap's cards. A phone
+   shows one card at a time (kit-recap--story) with a progress strip and
+   Back and Next; a wide screen the same cards as one long page
+   (kit-recap--long). Each card leads with one big number or phrase in
+   the game's display face; its supporting facts are tiles under it, and
+   its date is said once at its foot. A mode's card wears its mode's
+   colour (the mode chips' tokens) as its eyebrow and a thin top edge.
+   Card and badge art is drawn whole. */
+.kit-recap {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.kit-recap__card {
+  --recap-tone: var(--accent-bright);
+  display: grid;
+  gap: var(--s-4);
+  align-content: start;
+  min-width: 0;
+  padding: var(--s-6) var(--s-5);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-control);
+  background: var(--panel);
+}
+.kit-recap__card[data-tone],
+.kit-recap__bars li[data-tone] {
+  --recap-tone: var(--accent-bright);
+}
+.kit-recap__card[data-tone="ladder"],
+.kit-recap__bars li[data-tone="ladder"] {
+  --recap-tone: var(--mode-ladder);
+}
+.kit-recap__card[data-tone="ranked"],
+.kit-recap__bars li[data-tone="ranked"] {
+  --recap-tone: var(--mode-ranked);
+}
+.kit-recap__card[data-tone="war"],
+.kit-recap__bars li[data-tone="war"] {
+  --recap-tone: var(--mode-war);
+}
+.kit-recap__card[data-tone="tournament"],
+.kit-recap__bars li[data-tone="tournament"] {
+  --recap-tone: var(--mode-tournament);
+}
+.kit-recap__bars li[data-tone="other"] {
+  --recap-tone: var(--ink-faint);
+}
+.kit-recap__card[data-tone] {
+  box-shadow: inset 0 3px 0 var(--recap-tone);
+}
+
+/* The phone's story: the card fills the space between the strip and
+   Back and Next, so the footer sits below the fold. */
+.kit-recap--story {
+  grid-template-rows: auto 1fr auto;
+  gap: var(--s-3);
+  min-height: calc(100svh - 168px);
+}
+.kit-recap--story .kit-recap__card {
+  align-content: center;
+  padding: var(--s-6) var(--s-5);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kit-recap__card--now {
+    animation: kit-recap-in 160ms ease-out;
+  }
+}
+@keyframes kit-recap-in {
+  from {
+    opacity: 0.4;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.kit-recap__head {
+  display: grid;
+  gap: var(--s-1);
+}
+.kit-recap__kicker {
+  margin: 0;
+  color: var(--recap-tone);
+  font-size: var(--t-caption);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.kit-recap__title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.15;
+}
+.kit-recap__title--big {
+  font-size: 40px;
+  line-height: 1.05;
+}
+
+/* The one big number or phrase. */
+.kit-recap__hero {
+  display: grid;
+  gap: var(--s-1);
+}
+.kit-recap__big {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 64px;
+  font-weight: 400;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.kit-recap__big--phrase {
+  font-size: 40px;
+  line-height: 1.1;
+}
+.kit-recap__hero-label {
+  margin: 0;
+  color: var(--ink-body);
+  font-size: var(--t-body);
+}
+
+.kit-recap__lede {
+  margin: 0;
+  color: var(--ink-body);
+  font-size: var(--t-body);
+}
+.kit-recap__note {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.kit-recap__since {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+
+/* Tiles: two across on a phone, an odd last tile the row's whole width;
+   on a wide screen as many across as there are, up to four. */
+.kit-recap__figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+  margin: 0;
+}
+.kit-recap__figures[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.kit-recap__figures > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+@media (min-width: 720px) {
+  .kit-recap__figures[data-count="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .kit-recap__figures[data-count="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .kit-recap__figures[data-count="3"] > :last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+}
+.kit-recap__figure {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: var(--s-1);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--panel-raised);
+}
+.kit-recap__figure dt {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.kit-recap__figure dd {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.kit-recap__value {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.kit-recap__fsince {
+  color: var(--ink-faint);
+  font-size: var(--t-caption);
+}
+/* The summary's headlines: large, on the card's own ground. */
+.kit-recap__figures--big .kit-recap__figure {
+  padding: 0;
+  background: none;
+}
+.kit-recap__figures--big .kit-recap__value {
+  font-size: 40px;
+}
+.kit-recap__figures--big > :last-child:nth-child(odd) {
+  grid-column: auto;
+}
+
+/* The modes played: a bar each in its mode's colour, by its battles. */
+.kit-recap__bars {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-recap__bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-3);
+}
+.kit-recap__bar-name {
+  color: var(--ink-body);
+  font-weight: 600;
+}
+.kit-recap__bar {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 8px;
+  fill: var(--recap-tone);
+}
+
+.kit-recap__list {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-recap__list li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  color: var(--ink-body);
+}
+.kit-recap__count {
+  color: var(--ink-dim);
+  font-size: var(--t-body-sm);
+}
+.kit-recap__badges,
+.kit-recap__cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-recap__cards li {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-1);
+}
+.kit-recap__badge {
+  display: grid;
+  justify-items: center;
+  width: 88px;
+  color: var(--ink-body);
+  font-size: var(--t-body-sm);
+  text-align: center;
+}
+.kit-recap__badge img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+.kit-recap__mastery {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+/* The summary's deck: eight small cards in one row. */
+.kit-recap__deck8 {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--s-1);
+  max-width: 420px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-recap__share {
+  display: grid;
+  gap: var(--s-2);
+}
+.kit-recap__share .kit-item-share {
+  display: grid;
+  gap: var(--s-2);
+}
+.kit-recap__share .kit-item-share__action {
+  justify-self: start;
+}
+@media (max-width: 719px) {
+  .kit-recap__share .kit-item-share__action {
+    justify-self: stretch;
+  }
+}
+
+.kit-recap__progress {
+  display: flex;
+  gap: var(--s-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-recap__tick {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--line);
+}
+.kit-recap__tick.is-on {
+  background: var(--accent);
+}
+.kit-recap__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.kit-recap__nav .btn {
+  min-width: 96px;
+}
+
+@media (max-width: 359px) {
+  .kit-recap__big {
+    font-size: 56px;
+  }
+  .kit-recap__big--phrase,
+  .kit-recap__title--big {
+    font-size: 34px;
+  }
+}

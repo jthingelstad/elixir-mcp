@@ -21,8 +21,8 @@ API (battles, profiles, clans, wars) and keeps it for a year. The game
 shows the present; Elixir keeps the history, and anyone with a free
 account can read it. Nothing is recorded that the game does not already
 publish. Without an account, [the status page](/data), the card list
-and these docs are open, and so is any single post or Timeline update a
-member shares by link.
+and these docs are open, and so is any single post, Timeline update or
+year in Elixir a member shares by link.
 
 **Your account.** Elixir keeps your email address, to sign you in and
 send you mail, and what you do here: the players you claim, who you

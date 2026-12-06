@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { ITEM_ID, SHARE_ID, shareUrl } from "./paths.mjs";
-export { publicItem, shareableItem } from "./projection.mjs";
+import { ITEM_ID, RECAP_ITEM_ID, SHARE_ID, shareUrl } from "./paths.mjs";
+export { publicItem, publicRecap, shareableItem } from "./projection.mjs";
 
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 export function mintShareId(bytes = randomBytes(24)) {
@@ -12,7 +12,10 @@ export function mintShareId(bytes = randomBytes(24)) {
  * account/referral identity stored. A random-id collision is retried.
  */
 export async function ensureShare(db, target) {
-  if (!ITEM_ID.test(String(target?.itemId ?? "")))
+  const id = String(target?.itemId ?? "");
+  // A year recap's id names its subject and year (0325), and only a
+  // recap share carries one.
+  if (!(target?.source === "recap" ? RECAP_ITEM_ID.test(id) : ITEM_ID.test(id)))
     throw new Error("invalid shared item");
   for (let attempt = 0; attempt < 3; attempt++) {
     try {

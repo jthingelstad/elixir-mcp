@@ -29,6 +29,7 @@ their follows and followers. Under it:
 | Moments | the timeline's moments: a new arena, a promotion in Ranked, a badge, a clan joined or left. A moment Elixir saw happen in a battle, like a promotion won on a 3-0, has **Open the battle** |
 | Follows | who the player's account follows, and who follows it |
 | Record | the recorded profile: the last 30 days in battles, wins, losses, trophies and the deck played most, and the profile's trophies, best and lifetime counts as of its last capture |
+| 2026 | the player's year in Elixir ([below](#a-year-in-elixir)). It's there once Elixir has made their recap |
 | Together | your verified player's recorded games with this player: **Teamed up** and **Played against**, one mode at a time. It's there whenever you've played them in the last 30 days, followed or not, with how many games on the tab, and always on a player you follow |
 
 Every item on the Timeline and Moments tabs looks just as it does on your
@@ -45,6 +46,36 @@ You can cheer a recorded item on the Timeline or Moments tab, including an older
 with **Your stats**: [your season, read back](/docs/ladder). Each of your
 players opens its own page from there. Your players' pages offer **Your stats**, and a clanmate's page
 **Open in Clan** when your clan runs Clan.
+
+## A year in Elixir
+
+The **2026** tab opens the player's year: what Elixir recorded of their
+2026, one card at a time. On a phone, swipe or tap **Next** and **Back**.
+On a computer, the cards are one long page.
+
+- **Activity:** battles, days played, sessions, wins and three-crown wins.
+- **Game modes:** every mode they played, then Trophy Road, Clan Wars, Path
+  of Legends and the other modes they climbed in.
+- **Badges:** their badge case, the badges that arrived this year and their
+  Mastery badges, with each badge's own art.
+- **Cards:** the deck they played most, by its name, the cards they played
+  most, cards levelled and their Collection Level.
+- **Giving:** the cards they donated.
+
+Each card says **since** when: Elixir only knows what it recorded, so a
+player Elixir started following in October has a year that starts in
+October. A card shows only when there is enough to tell. It's all facts
+from the game: no ratings, no rankings and no comparing players.
+
+Elixir makes the recaps overnight, for players someone follows who have
+at least 50 battles and 30 days in the record this year.
+
+### Share a year
+
+The last card has **Share**. The link opens the year for anyone, signed in
+or not: the cards and the player's game name. Nothing else about them, and
+it carries no invite code. **Share image** and **Copy for a post** work as
+they do for [a shared session](/docs/timeline#share-a-session).
 
 ## Your games together
 

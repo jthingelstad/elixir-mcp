@@ -34,6 +34,11 @@ export const sessionHref = (tag, id, at = null) =>
 export const isSessionPath = (path) =>
   /^\/home\/player\/[^/,]+\/session\/[^/]+\/?$/.test(String(path ?? ""));
 
+/** Whether a path is a player's year recap (2026-12-06):
+ *  /home/player/<tag>/<year>. */
+export const isYearRecapPath = (path) =>
+  /^\/home\/player\/[^/,]+\/20[0-9]{2}\/?$/.test(String(path ?? ""));
+
 /** A "Follow me in Elixir" link: the players' tags, comma-separated, and
  *  nothing else (DECISIONS "Invites carry no referral ids"). */
 export const followMeHref = (tags) =>

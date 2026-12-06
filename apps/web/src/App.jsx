@@ -62,7 +62,12 @@ import {
   statsTitle,
 } from "./stats/stats.js";
 import { HOME, SIGN_IN, TIMELINE, movedTo } from "./lib/moved.js";
-import { FOLLOW_ME, isPlayerPath, isSessionPath } from "./lib/player.js";
+import {
+  FOLLOW_ME,
+  isPlayerPath,
+  isSessionPath,
+  isYearRecapPath,
+} from "./lib/player.js";
 import { PASSPORT, isPassportPath } from "./lib/passport.js";
 import { ACCOUNT, accountIdOf, isAccountPath } from "./lib/account.js";
 import { normTag } from "./lib/tag-url.js";
@@ -228,6 +233,10 @@ export function barArea(path, me = null) {
     return ownPlayerPath(clean.replace(/\/session\/[^/]+$/, ""), me)
       ? "you"
       : "home";
+  // A year recap (2026-12-06) sits under its player's page, and is where
+  // that page is: Profile's for your own players, Find's for anyone else.
+  if (isYearRecapPath(path))
+    return ownPlayerPath(clean.replace(/\/[0-9]{4}$/, ""), me) ? "you" : "find";
   if (clean === FIND || isPlayerPath(path)) return "find";
   // Your passport is You's; another member's is Find's, like their page.
   if (clean === PASSPORT) return "you";
@@ -285,6 +294,7 @@ const isHome = (path) =>
   HOME_PATHS.has(path.replace(/(.)\/$/, "$1")) ||
   isPlayerPath(path) ||
   isSessionPath(path) ||
+  isYearRecapPath(path) ||
   isPassportPath(path) ||
   isAccountPath(path) ||
   MEMBER_POST_PATH.test(path) ||
@@ -349,6 +359,8 @@ export function titleFor(path) {
       return `Passport - Timeline - ${SITE}`;
     if (tab === "account") return `Account - Timeline - ${SITE}`;
     if (isSessionPath(path)) return `Session - Timeline - ${SITE}`;
+    if (isYearRecapPath(path))
+      return `${path.split("/")[4]} in Elixir - ${SITE}`;
     const name =
       tab === "player" ? "Player" : tab === "follow" ? "Follow" : null;
     return name ? `${name} - Timeline - ${SITE}` : `Timeline - ${SITE}`;
@@ -815,6 +827,17 @@ const sessionRoute = createRoute({
   ),
 });
 
+/** A player's year in Elixir (2026-12-06): their recap of a year, by the
+ *  year (`/home/player/<tag>/2026`). */
+const yearRecapRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/home/player/$tag/$year",
+  component: lazyRouteComponent(
+    () => import("./home/YearRecap.jsx"),
+    "YearRecapPage",
+  ),
+});
+
 /** A passport (#1015): yours, and anyone's by its id. */
 const passportRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -870,6 +893,7 @@ export const routeTree = rootRoute.addChildren([
   youRoute,
   playerRoute,
   sessionRoute,
+  yearRecapRoute,
   followMeRoute,
   passportRoute,
   passportViewRoute,

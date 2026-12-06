@@ -26,6 +26,7 @@ import {
   signedCount,
   trophyNet,
 } from "@elixir-mcp/ui/session-story";
+import { recapHeadlines, recapSince } from "@elixir-mcp/ui/year-recap";
 
 const SHARE_WIDTH = 1200;
 const SHARE_HEIGHT = 630;
@@ -157,6 +158,9 @@ async function artFor(read, cardArt) {
         cards.set(`${c.id}:${c.form ?? "base"}`, c);
   for (const c of sessionDeck?.cards ?? [])
     cards.set(`${c.id}:${c.form ?? "base"}`, c);
+  if (read.item?.kind === "year_recap")
+    for (const c of recapDeck(read.item)?.cards ?? [])
+      cards.set(`${c.id}:base`, c);
   for (const side of read.sides ?? [])
     for (const p of side.players)
       for (const c of shownDeck(read, p)?.cards ?? [])
@@ -979,9 +983,109 @@ function drawPlainDeck(push, f, deck, { x, y, w, gap, slots = true }) {
   });
 }
 
+/** A recap's cards to draw: its most-played deck, else its most-played
+ *  cards, each by the catalog's name (publicRecap's `cards`). Unaltered
+ *  art, base form: the recap counts cards, not their forms. */
+function recapDeck(item) {
+  const names = new Map((item.cards ?? []).map((c) => [c.id, c.name]));
+  const ids =
+    item.recap?.cards?.deck?.card_ids ??
+    (item.recap?.cards?.most_played ?? []).map((c) => c.card_id);
+  const cards = (ids ?? [])
+    .filter((id) => Number.isInteger(id))
+    .slice(0, 8)
+    .map((id) => ({ id, name: names.get(id) ?? "" }));
+  return cards.length ? { cards } : null;
+}
+
+const longDay = (d) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+/** A player's year recap (0325): their game name, "<year> in Elixir", up
+ *  to four headline counts, their deck's unaltered art and the mark.
+ *  Facts only: no rate, rank or comparison. */
+export function drawRecap(read, f) {
+  const { item } = read;
+  const out = [GROUND];
+  out.push(
+    text(PAD, 66, "Elixir", { family: "Clash", size: 38, fill: "url(#gold)" }),
+  );
+  const who = item.subjects?.find((s) => s.kind === "player");
+  out.push(
+    text(PAD, 136, fit(who?.name ?? who?.tag ?? "A player", f.bold, 40, 640), {
+      size: 40,
+      weight: 700,
+      fill: C.ink,
+    }),
+  );
+  out.push(
+    text(PAD, 178, `${item.year} in Elixir`, { size: 26, fill: C.link }),
+  );
+  const tileW = 300;
+  const tileH = 128;
+  recapHeadlines(item.recap).forEach((h, k) => {
+    const x = PAD + (k % 2) * (tileW + 16);
+    const y = 212 + Math.floor(k / 2) * (tileH + 16);
+    out.push(
+      `<rect x="${x}" y="${y}" width="${tileW}" height="${tileH}" rx="16" fill="${C.panel}" stroke="${C.line}"/>`,
+    );
+    out.push(
+      text(x + 22, y + 66, fit(h.value, f.bold, 46, tileW - 44), {
+        size: 46,
+        weight: 700,
+        fill: C.ink,
+      }),
+    );
+    out.push(
+      text(x + 22, y + 102, fit(h.label, f.regular, 19, tileW - 44), {
+        size: 19,
+        fill: C.dim,
+      }),
+    );
+  });
+  const deck = recapDeck(item);
+  if (deck)
+    drawPlainDeck((s) => out.push(s), f, deck, {
+      slots: false,
+      x: 730,
+      y: 212,
+      w: 96,
+      gap: 9,
+    });
+  const since = recapSince(item.recap);
+  out.push(
+    text(
+      PAD,
+      548,
+      fit(
+        [since ? `Since ${longDay(since)}` : null, "elixir.poapkings.com"]
+          .filter(Boolean)
+          .join(" · "),
+        f.regular,
+        19,
+        1090,
+      ),
+      { size: 19, fill: C.link },
+    ),
+  );
+  out.push(
+    text(PAD, 596, fit(DISCLAIMER, f.regular, 12, 1090), {
+      size: 12,
+      fill: C.dim,
+    }),
+  );
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">${out.join("\n")}</svg>`;
+}
+
 /** One item, no comments, history, reader identity or private Clan state. */
 export function drawItem(read, f) {
   const { item, url } = read;
+  if (item.kind === "year_recap") return drawRecap(read, f);
   if (item.kind === "battle")
     return drawBattle(
       { ...item, battle: { ...item.battle, url, image: `${url}.png` } },

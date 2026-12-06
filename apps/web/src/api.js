@@ -331,6 +331,13 @@ export const api = {
   /** A player's page (#764): their record, follows, followers and badges. */
   playerPage: (tag) =>
     request("GET", `/api/player?tag=${encodeURIComponent(tag)}`),
+  /** A player's recap of a year (0323): the stored facts, with the
+   *  names and art of the cards and badges they name. 404 when none. */
+  yearRecap: (tag, year) =>
+    request(
+      "GET",
+      `/api/player/year?${new URLSearchParams({ tag, year: String(year) })}`,
+    ),
   playerPair: (params) =>
     request(
       "GET",

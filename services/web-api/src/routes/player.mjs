@@ -39,6 +39,7 @@ import { PAIR_DAYS, playerPairCount } from "@elixir-mcp/record/player-pair";
 import { annotateFeed, proofOf, scoresOf, sparkOf } from "../feed.mjs";
 import { claimantsOf } from "../account-page.mjs";
 import { json } from "../http.mjs";
+import { RECAP_YEAR, hasYearRecap } from "@elixir-mcp/record/year-recap";
 import { withTimelineSocial } from "../timeline-social.mjs";
 
 /**
@@ -683,6 +684,12 @@ async function readPlayerPage(
     // nobody's player or an owner with no passport yet. One statement,
     // never a write (packages/stamps store.mjs).
     passport: await readPlayerPassport(db, tag),
+    // The year whose recap this player has (0323), for the page's year
+    // tab; null while the run has computed none, or the player is below
+    // its floor. One statement by key.
+    year_recap: (await hasYearRecap(db, { tag, year: RECAP_YEAR }))
+      ? RECAP_YEAR
+      : null,
   };
 }
 

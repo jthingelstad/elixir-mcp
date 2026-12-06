@@ -210,6 +210,18 @@ export function PlayerView({
         : []),
     ]),
     ...(inClan.clan ? [CLAN_TAB] : []),
+    // Their year in Elixir (2026-12-06): a tab that is an address, drawn
+    // only when the nightly run has stored a recap of that year.
+    ...(Number.isInteger(page.year_recap)
+      ? [
+          {
+            key: "year",
+            label: String(page.year_recap),
+            ariaLabel: `${page.year_recap} in Elixir`,
+            href: `${playerHref(p.tag)}/${page.year_recap}`,
+          },
+        ]
+      : []),
   ];
   return (
     <div className="kit-home kit-player">

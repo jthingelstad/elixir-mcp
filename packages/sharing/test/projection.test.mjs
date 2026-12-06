@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ATTESTED_FACT_TYPES } from "@elixir-mcp/contracts";
-import { publicItem, shareableItem } from "../src/projection.mjs";
+import {
+  PRIVATE,
+  publicItem,
+  publicRecap,
+  shareableItem,
+} from "../src/projection.mjs";
 
 const ID = "tl_0123456789abcdef0123";
 const TAG = "#0QU8VGV";
@@ -262,4 +267,40 @@ test("earned public Stamps contain no exact progress, place, account pointer or 
     publicItem(moment({ kind: "future_people_kind", section: "people" })),
     null,
   );
+});
+
+test("a recap's public projection: its facts, the game name, the art it names, and nothing more", () => {
+  const facts = {
+    since: { battles: "2026-03-03T18:00:00.000Z", reads: "2026-03-03" },
+    recorded_days: 40,
+    activity: { battles: 80, since: "2026-03-03T18:00:00.000Z" },
+  };
+  const out = publicRecap({
+    player_tag: TAG,
+    name: "Ada",
+    year: 2026,
+    facts,
+    computed_at: "2026-12-06T06:35:00.000Z",
+    email: "someone@example.test",
+    cards: [{ id: 26000000, name: "Knight", level: 14, owner: "x" }],
+    badge_art: [{ name: "Classic12Wins", level: 1, art: "/a.png", x: 1 }],
+    mastery_cards: [{ badge: "MasteryKnight", card_id: 26000000, y: 2 }],
+  });
+  assert.deepEqual(out, {
+    id: "yr_player_0QU8VGV_2026",
+    kind: "year_recap",
+    year: 2026,
+    subject_tag: TAG,
+    subjects: [{ kind: "player", tag: TAG, name: "Ada" }],
+    recap: facts,
+    cards: [{ id: 26000000, name: "Knight" }],
+    badge_art: [{ name: "Classic12Wins", level: 1, art: "/a.png" }],
+    mastery_cards: [{ badge: "MasteryKnight", card_id: 26000000 }],
+  });
+  assert.equal(publicRecap({ player_tag: TAG, year: 2026 }), null);
+  assert.equal(publicRecap({ player_tag: "nope", year: 2026, facts }), null);
+  // The filter a recap key must never match (services/web-api's
+  // year-recap-share test walks a full year's keys against it).
+  assert.equal(PRIVATE.test("holds"), true);
+  assert.equal(PRIVATE.test("battles"), false);
 });

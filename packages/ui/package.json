@@ -11,7 +11,8 @@
     "./session-story": "./src/session-story.ts",
     "./item-link": "./src/item-link.mjs",
     "./time": "./src/time.ts",
-    "./verification-mark.json": "./src/verification-mark.json"
+    "./verification-mark.json": "./src/verification-mark.json",
+    "./year-recap": "./src/year-recap.mjs"
   },
   "scripts": {
     "test": "vitest run"
