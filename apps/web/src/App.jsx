@@ -69,7 +69,7 @@ import { normTag } from "./lib/tag-url.js";
 import { AppShell, ShellFrame } from "./shell/Shell.jsx";
 import { Unavailable } from "./shell/Unavailable.jsx";
 import { StatsInvite } from "./stats/Invite.jsx";
-import { FollowInvite } from "./home/FollowMe.jsx";
+import { FollowInvite } from "./home/FollowInvite.jsx";
 import { SignIn } from "./views/SignIn.jsx";
 import { takeLoginToken } from "./url-hygiene.js";
 import { useRefreshOnOpen } from "./lib/own-refresh.js";
