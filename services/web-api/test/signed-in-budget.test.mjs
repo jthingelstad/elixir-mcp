@@ -78,8 +78,9 @@ async function writeStories() {
     );
 }
 const clearStories = async () => {
-  await seed.db.query("delete from timeline_story");
-  await seed.db.query("delete from timeline_story_subject");
+  // Start the next case with empty indexes too. An open snapshot can keep
+  // deleted fixture rows in the index and charge their reads to that case.
+  await seed.db.query("truncate timeline_story, timeline_story_subject");
 };
 
 const tool = (name, args) => ({
