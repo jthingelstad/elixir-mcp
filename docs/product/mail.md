@@ -51,6 +51,7 @@ something for that role to do.
 | **Actions waiting** (`clan_actions_waiting`) | A clan's verified leaders with an Action that became theirs | When an Action waits, at most once a day per clan |
 | **An answer to your feedback** | The person who filed it | When it is answered, one mail per answer |
 | **Cheers on your play** (`activity_today`, 2026-11-16) | A person whose verified players had cheers or new followers they have not seen; on by default | At most once a day, in their evening; never an empty one |
+| **Your 2026 is ready** (`year_recap_ready`, 2026-12-06) | A person with a year recap of their own, or of a player they follow; on by default | Once, by hand, on 2026-12-27 |
 
 - **The digest is the one scheduled mail.** "One digest email and
   merging clan and those you follow is really needed since it will be

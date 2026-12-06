@@ -2,6 +2,7 @@ import { visibleFriendSql } from "@elixir-mcp/claims";
 import { dailySql } from "@elixir-mcp/record/daily-sql";
 import { recentCompleteness } from "@elixir-mcp/tools/coverage";
 import { DIGEST_EMAIL_KINDS, emailKindDefault } from "@elixir-mcp/contracts";
+import { emailOnSql } from "@elixir-mcp/mail/prefs";
 import { STARTER_HIDDEN_DAYS } from "./people.mjs";
 
 // Readiness is derived from the record, never a second onboarding state to
@@ -142,15 +143,9 @@ export async function firstAnswer(db, accountId, playerTag = null) {
               'chosen_at', (select max(changed_at) from account_email_pref
                              where account_id = $1 and kind = any($3::text[])
                                and via <> 'ops'),
-              'daily', coalesce((select enabled from account_email_pref
-                                  where account_id = $1 and kind = 'digest_daily'),
-                                $4::boolean),
-              'weekly', coalesce((select enabled from account_email_pref
-                                   where account_id = $1 and kind = 'tracking_report'),
-                                 $5::boolean),
-              'season', coalesce((select enabled from account_email_pref
-                                   where account_id = $1 and kind = 'digest_season'),
-                                 $6::boolean)) as emails,
+              'daily', ${emailOnSql("$1", "'digest_daily'", "$4::boolean")},
+              'weekly', ${emailOnSql("$1", "'tracking_report'", "$5::boolean")},
+              'season', ${emailOnSql("$1", "'digest_season'", "$6::boolean")}) as emails,
             (select starter_hidden_at + make_interval(days => $2) from account
               where account_id = $1) as starter_hidden_until`,
     [

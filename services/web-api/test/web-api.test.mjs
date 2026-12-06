@@ -1,4 +1,5 @@
 import { test, before, after } from "node:test";
+import { emailOnSql } from "@elixir-mcp/mail/prefs";
 import assert from "node:assert/strict";
 import pg from "pg";
 import crypto from "node:crypto";
@@ -1509,6 +1510,7 @@ test("emails sent to me: the list, one record with its archived body (pixel stri
     "digest_season",
     "feedback_answer",
     "tracking_report",
+    "year_recap_ready",
   ]);
   assert.equal(kind("tracking_report").last_send_id, null);
   for (const k of ["digest_daily", "tracking_report", "digest_season"])
@@ -1536,6 +1538,9 @@ test("emails sent to me: the list, one record with its archived body (pixel stri
   assert.equal(kind("activity_today").sends, null);
   assert.equal(kind("activity_today").enabled, true);
   assert.equal(kind("activity_today").product, "Timeline");
+  // "Your 2026 is ready" (2026-12-06): one mail, on by default.
+  assert.equal(kind("year_recap_ready").enabled, true);
+  assert.equal(kind("year_recap_ready").sends, null);
   assert.deepEqual(Object.keys(kind("collector_activity").sends).sort(), [
     "every",
     "time",
@@ -1552,6 +1557,23 @@ test("emails sent to me: the list, one record with its archived body (pixel stri
   assert.ok(
     parse(await get("/api/me/email")).kinds.every((k) => k.enabled === false),
   );
+  // Every email off holds for a kind born after it (0327): with only the
+  // `all` row to go by, the page and every recipient read say off.
+  await db.query(
+    `delete from account_email_pref where account_id = $1 and kind = 'year_recap_ready'`,
+    [accountId],
+  );
+  assert.equal(
+    parse(await get("/api/me/email")).kinds.find(
+      (k) => k.kind === "year_recap_ready",
+    ).enabled,
+    false,
+  );
+  const { rows: held } = await db.query(
+    `select ${emailOnSql("$1::uuid", "'year_recap_ready'", "true")} as on`,
+    [accountId],
+  );
+  assert.equal(held[0].on, false);
   assert.equal((await put({ kind: "all", enabled: true })).statusCode, 200);
   assert.ok(
     parse(await get("/api/me/email")).kinds.every((k) => k.enabled === true),

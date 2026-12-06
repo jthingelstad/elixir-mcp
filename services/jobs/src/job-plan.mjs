@@ -29,6 +29,9 @@ const JOBS = {
   // The year recap reads a year of 20 players per batch and stops 60
   // seconds before its deadline.
   year_recap: { limits: BATCH },
+  // "Your 2026 is ready" (0327), by hand once: a mail and a notice per
+  // account, stopping 90 seconds before its deadline; a rerun carries on.
+  year_recap_mail: { limits: MAIL },
   // Whole-table analytics and the payload anti-join retain the function's
   // original 300-second statement ceiling.
   shape_census: { limits: HEAVY },

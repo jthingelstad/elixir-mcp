@@ -160,7 +160,11 @@ async function setPref(
   // as it stood when the kind ended (2026-11-12): the digest reads the
   // clan report's and Arena week's rows so no one gets more mail than
   // before, and Every email off and on again must not change that.
-  const kinds = kind === "all" ? [...ACTIVE_PRODUCT_EMAIL_KINDS] : [kind];
+  // The `all` row (0327) is Every email's own switch, beside the kinds'
+  // rows, so a kind born after Every email went off is off too
+  // (@elixir-mcp/mail/prefs, emailOnSql).
+  const kinds =
+    kind === "all" ? [...ACTIVE_PRODUCT_EMAIL_KINDS, "all"] : [kind];
   for (const k of kinds)
     await db.query(
       `insert into account_email_pref (account_id, kind, enabled, via, changed_at)
@@ -260,6 +264,8 @@ export function emailRoutes({
         [account.accountId],
       );
       const by = new Map(rows.map((r) => [r.kind, r]));
+      // Every email off (0327) holds for a kind with no row of its own.
+      const allOff = by.get("all")?.enabled === false;
       const last = new Map(lastSent.map((r) => [r.kind, r.send_id]));
       return json(200, {
         kinds: ACTIVE_PRODUCT_EMAIL_KINDS.map((kind) => ({
@@ -272,7 +278,8 @@ export function emailRoutes({
           last_send_id: last.get(kind) ?? null,
           // An absent row is the kind's default (contracts
           // emailKindDefault: the activity mail's is one constant).
-          enabled: by.get(kind)?.enabled ?? emailKindDefault(kind),
+          enabled:
+            by.get(kind)?.enabled ?? (allOff ? false : emailKindDefault(kind)),
           changed_at: by.get(kind)?.changed_at ?? null,
           applies:
             kind === "collector_activity"

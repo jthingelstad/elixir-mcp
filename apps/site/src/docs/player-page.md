@@ -70,6 +70,21 @@ from the game: no ratings, no rankings and no comparing players.
 Elixir makes the recaps overnight, for players someone follows who have
 at least 50 battles and 30 days in the record this year.
 
+### When your year is ready
+
+On December 27, 2026, Elixir tells you once that your 2026 is ready:
+
+- **A card on your Timeline:** your player's year and your clan's, with a
+  few facts and a link to each. If you only follow players (a parent, say),
+  it shows up to three of their years instead. Tap **Dismiss** to put it
+  away. Otherwise it stays until January 31, 2027.
+- **A line in the bell:** "Your 2026 in Elixir is ready".
+- **One email**, [Your 2026 is ready](/docs/email), unless you turned it
+  or every email off.
+
+Nothing is told if there's no year to show: no recap of your own and none
+for the players you follow.
+
 ### Share a year
 
 The last card has **Share**. The link opens the year for anyone, signed in

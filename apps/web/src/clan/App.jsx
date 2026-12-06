@@ -113,6 +113,14 @@ export function parseClanPath(path) {
   return { tag, section: m[2] ?? null, tab: m[3] ?? null };
 }
 
+/** Whether a `/clan/<TAG>/<year>` path is a clan's year, which anyone
+ *  signed in reads, in the clan or not (review of #1301, 2026-12-06: a
+ *  shared clan year's link sent everyone else to the directory). */
+export function isClanYearPath(path) {
+  const parsed = parseClanPath(path);
+  return Boolean(parsed && !parsed.tab && /^\d{4}$/.test(parsed.section ?? ""));
+}
+
 /** The clan a `/clan/<TAG>...` path names, if it is one of the person's. */
 export function clanFromPath(path, clans = []) {
   const parsed = parseClanPath(path);
@@ -235,9 +243,19 @@ export function ClanPage() {
   const navigate = useNav();
   const { pathname, search } = useLocation();
   const parsed = parseClanPath(pathname);
-  if (!me?.ok || !parsed) return null;
-  const clan = clanFromPath(pathname, me.clans);
-  if (!clan) return null;
+  if (!parsed) return null;
+  const clan = me?.ok ? clanFromPath(pathname, me.clans) : null;
+  // A clan's year for someone not in it: the same story, without "Your
+  // part" (the read adds it only for members) and without the clan's head.
+  if (!clan && isClanYearPath(pathname) && me?.signed_in && !me.unavailable)
+    return (
+      <ClanYearPage
+        key={`${parsed.tag}-${parsed.section}`}
+        clanTag={parsed.tag}
+        year={Number(parsed.section)}
+      />
+    );
+  if (!me?.ok || !clan) return null;
   const base = clanPath(clan.clan_tag);
   const who = {
     player_tag: clan.acting_as,
@@ -547,6 +565,9 @@ export function ClanLayout() {
     }
     if (me.unavailable) return;
     const segment = app.split("/")[1];
+    // A clan's year is open to anyone signed in: no gate, notice or
+    // directory turns its address away.
+    if (isClanYearPath(path) && !clanFromPath(path, me.clans ?? [])) return;
     const searched = (tag) =>
       `${CLAN}/directory?q=${encodeURIComponent(tag.slice(1))}`;
     if (!me.ok) {
@@ -608,7 +629,7 @@ export function ClanLayout() {
   // The head and tabs belong to the clan being read.
   const inClan =
     Boolean(me?.signed_in && me.ok && me.selected) &&
-    Boolean(parseClanPath(path));
+    Boolean(clanFromPath(path, me.clans));
 
   return (
     <SessionContext.Provider

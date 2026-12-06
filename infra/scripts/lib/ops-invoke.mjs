@@ -104,6 +104,10 @@ const MIGRATE_READS = {
     exactly(v, {
       player_tag: (t) => typeof t === "string",
       year: Number.isInteger,
+    }) ||
+    exactly(v, {
+      clan_tag: (t) => typeof t === "string",
+      year: Number.isInteger,
     }),
   retention_dry_run: (v) => v === true,
   visibility_check: (v) => v === true,
@@ -141,7 +145,9 @@ const MIGRATE_READS = {
 
 /** Jobs ops that only read: none since {series_metrics} retired
  *  (2026-11-13). Every jobs key sends mail, sweeps or writes a census
- *  table, so each takes the lock. */
+ *  table, so each takes the lock. {year_recap_mail} takes it in all three
+ *  forms: its dry run and preview read only, but one op name is one
+ *  class, and the lock costs a by-hand run nothing. */
 const JOBS_READS = {};
 
 const READS = { migrate: MIGRATE_READS, jobs: JOBS_READS };

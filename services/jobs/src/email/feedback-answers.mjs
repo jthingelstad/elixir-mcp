@@ -19,6 +19,7 @@
 import { openJobsClient } from "../db.mjs";
 import { upsertIssue } from "@elixir-mcp/mail/ledger";
 import { deliver } from "@elixir-mcp/mail/deliver";
+import { emailOnSql } from "@elixir-mcp/mail/prefs";
 import { MAIL_PATHS } from "@elixir-mcp/mail/paths";
 import { accountWindowItems, digest } from "./digest.mjs";
 
@@ -86,9 +87,7 @@ export async function runFeedbackAnswers({
               f.response_seen_at,
               coalesce(btrim(f.response), '') <> '' as has_words,
               a.email, a.timezone, a.kind, a.status as account_status, a.is_owner,
-              not exists (select 1 from account_email_pref p
-                           where p.account_id = f.account_id
-                             and p.kind = 'feedback_answer' and not p.enabled) as enabled
+              ${emailOnSql("f.account_id", "'feedback_answer'", "true")} as enabled
          from feedback f join account a on a.account_id = f.account_id
         where f.responded_at is not null
           and f.responded_at is distinct from f.response_mailed_at

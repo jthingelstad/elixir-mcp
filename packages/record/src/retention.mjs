@@ -163,6 +163,10 @@ export const TRIMMED = Object.freeze([
     ...plain("year_recap_attempt", "attempted_at", YEAR),
     note: "when the year_recap run last computed a subject (0324); a row a year past its last attempt has no year left to compute",
   },
+  {
+    ...plain("year_recap_notice", "noticed_at", YEAR),
+    note: "the one \"Your year is ready\" an account was told (0327): the year_recap_mail op's sent marker and the bell's line",
+  },
   // Comments (0282) go at a year like cheers; one an owner or an admin
   // removed goes 30 days after its removal (sweepOperational).
   plain("timeline_comment", "created_at", YEAR),

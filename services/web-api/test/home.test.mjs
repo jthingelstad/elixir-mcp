@@ -1632,3 +1632,80 @@ test("your week counts the cheers other people gave your player's items this wee
   );
   assert.equal(chip.week.cheers, undefined, "a chip's read leaves them out");
 });
+
+test("Home's year card (0327): absent before the mail day, the account's year in its window, a parent's followed players", async () => {
+  const YEAR_OWN = "#0Q2L8";
+  const YEAR_FOLLOWED = "#0YY9P";
+  const { db } = scratch;
+  for (const [tag, name] of [
+    [YEAR_OWN, "Year Player"],
+    [YEAR_FOLLOWED, "Year Kid"],
+  ])
+    await db.query(
+      "insert into player(player_tag,name) values ($1,$2) on conflict do nothing",
+      [tag, name],
+    );
+  const facts = {
+    activity: { battles: 321 },
+    modes: { played: ["ladder", "war"], trophy_road: { best_trophies: 9000 } },
+  };
+  for (const tag of [YEAR_OWN, YEAR_FOLLOWED])
+    await db.query(
+      `insert into year_recap (subject_kind, subject_tag, year, version, facts)
+       values ('player', $1, 2026, 1, $2)`,
+      [tag, facts],
+    );
+  const own = await person("home-year-own");
+  await db.query(
+    `insert into claim(account_id,player_tag,status,relationship,is_primary)
+     values ($1,$2,'verified','primary',true)`,
+    [own, YEAR_OWN],
+  );
+  const parent = await person("home-year-parent");
+  await db.query(
+    `insert into claim(account_id,player_tag,relationship,is_primary)
+     values ($1,$2,'friend',false)`,
+    [parent, YEAR_FOLLOWED],
+  );
+  // Before the mail day: the first answer alone, as today.
+  const early = await call(handler, own, "GET", "/api/me/home");
+  assert.equal(data(early).year_recap, undefined);
+  const open = makeHandler({
+    databaseUrl: scratch.url,
+    secret: "test",
+    clan: createClanRequest({ origin: "https://elixir.poapkings.com" }),
+    yearCardNow: () => new Date("2026-12-28T12:00:00Z"),
+  });
+  const mine = data(await call(open, own, "GET", "/api/me/home")).year_recap;
+  assert.equal(mine.shape, "player");
+  assert.equal(mine.player.tag, YEAR_OWN);
+  assert.deepEqual(mine.player.headlines, [
+    "321 battles",
+    "2 game modes",
+    "a best of 9,000 trophies",
+  ]);
+  const theirs = data(
+    await call(open, parent, "GET", "/api/me/home"),
+  ).year_recap;
+  assert.equal(theirs.shape, "following");
+  assert.deepEqual(
+    theirs.followed.map((f) => [f.tag, f.name]),
+    [[YEAR_FOLLOWED, "Year Kid"]],
+  );
+  // Nothing to show: no card.
+  const empty = await person("home-year-empty");
+  assert.equal(
+    data(await call(open, empty, "GET", "/api/me/home")).year_recap,
+    undefined,
+  );
+  // After January: gone.
+  const late = makeHandler({
+    databaseUrl: scratch.url,
+    secret: "test",
+    yearCardNow: () => new Date("2027-02-01T00:00:00Z"),
+  });
+  assert.equal(
+    data(await call(late, own, "GET", "/api/me/home")).year_recap,
+    undefined,
+  );
+});

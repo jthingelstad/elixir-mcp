@@ -12,6 +12,7 @@ import {
   LADDER,
   clanRecapFacts,
   computeClanRecap,
+  donatedInStays,
   memberLine,
   yourPartInClan,
 } from "../src/clan-year-recap.mjs";
@@ -365,7 +366,7 @@ test("a thin clan is below the floor; a young clan keeps only what clears", asyn
   assert.equal(y.months, undefined, "under three milestones");
 });
 
-test("the nightly run stores followed clans after players, once", async () => {
+test("the nightly run stores followed clans with the players, once", async () => {
   const startedAt = new Date(NOW);
   const run = await storeYearRecaps(scratch.db, { year: 2026, startedAt });
   assert.equal(run.clans, 3);
@@ -505,4 +506,91 @@ test("the ladder: every current member gets exactly one line, whatever the recor
   });
   assert.equal(facts.lines.length, 50);
   assert.equal(new Set(facts.lines.map((l) => l.player_tag)).size, 50);
+});
+
+test("donations count only within a stay: a member who left and came back", async () => {
+  // Two stays in YOUNG for the player who left BIG: February to May 1,
+  // then from August 1. In between they gave 3,800 cards in another clan
+  // (no readings here).
+  const { db } = scratch;
+  const tag = LEAVER;
+  await db.query(
+    `insert into clan_membership(clan_tag,player_tag,joined_observed_at,left_observed_at,baseline)
+     values ($1,$2,'2026-02-01T00:00:00Z','2026-05-01T09:00:00Z',false),
+            ($1,$2,'2026-08-01T00:00:00Z',null,false)`,
+    [YOUNG, tag],
+  );
+  for (const [date, given] of [
+    ["2026-03-01", 1000],
+    ["2026-04-30", 1200],
+    ["2026-08-02", 5000],
+    ["2026-11-01", 5300],
+  ])
+    await db.query(
+      `insert into player_snapshot_daily(player_tag,snapshot_date,clan_tag,total_donations)
+       values ($1,$2,$3,$4)`,
+      [tag, date, YOUNG, given],
+    );
+  const part = await yourPartInClan(db, {
+    clanTag: YOUNG,
+    playerTag: tag,
+    year: 2026,
+    nowMs: NOW,
+  });
+  assert.equal(part.donated, 500, "200 in the first stay, 300 in the second");
+
+  const reads = [
+    { snapshot_date: "2026-03-01", total_donations: 1000 },
+    { snapshot_date: "2026-04-30", total_donations: 1200 },
+    { snapshot_date: "2026-08-02", total_donations: 5000 },
+    { snapshot_date: "2026-11-01", total_donations: 5300 },
+  ];
+  const stays = [
+    { joined_observed_at: "2026-08-01T00:00:00Z", left_observed_at: null },
+    {
+      joined_observed_at: "2026-02-01T00:00:00Z",
+      left_observed_at: "2026-05-01T09:00:00Z",
+    },
+  ];
+  assert.equal(donatedInStays(reads, stays), 500);
+  assert.equal(donatedInStays(reads, undefined), 4300, "one stay: as before");
+  // One reading a stay: nothing established, nothing claimed.
+  assert.equal(donatedInStays([reads[1], reads[2]], stays), null);
+  // A day a stay ended and the next began is ambiguous and dropped.
+  assert.equal(
+    donatedInStays(
+      [
+        { snapshot_date: "2026-04-01", total_donations: 10 },
+        { snapshot_date: "2026-05-01", total_donations: 900 },
+        { snapshot_date: "2026-06-01", total_donations: 950 },
+      ],
+      [
+        {
+          joined_observed_at: "2026-01-01",
+          left_observed_at: "2026-05-01T09:00:00Z",
+        },
+        { joined_observed_at: "2026-05-01T18:00:00Z", left_observed_at: null },
+      ],
+    ),
+    null,
+  );
+  // The ladder line: 3,800 across the gap would have cleared 1,000.
+  const line = memberLine(
+    {
+      player_tag: tag,
+      joined_observed_at: "2026-08-01T00:00:00Z",
+      baseline: false,
+      reads,
+      stays,
+      gap: true,
+    },
+    {
+      fromMs: Date.parse("2026-01-01T00:00:00Z"),
+      from: "2026-01-01T00:00:00.000Z",
+      nowMs: NOW,
+      weeks: [],
+      firstReadMs: null,
+    },
+  );
+  assert.notEqual(line.rung, "donated");
 });

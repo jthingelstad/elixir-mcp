@@ -237,6 +237,9 @@ export function makeHandler({
   /** (db, accountId) => the website visit mark (visit-day.mjs
    *  makeVisitMarker); null = one of its own, remembered per instance. */
   markVisit = null,
+  /** () => the instant Home's year card asks whether it is in its window
+   *  (year-recap-ready.mjs yearCardOpen); a test names a day. */
+  yearCardNow = () => new Date(),
 }) {
   database ??= makeDatabase({
     connectionString: databaseUrl,
@@ -452,6 +455,7 @@ export function makeHandler({
       productUpdates,
       wakeStory: storyWake,
       wakeClan: storyClanWake,
+      yearCardNow,
     }),
     ...playerRoutes({
       resolveAccount,

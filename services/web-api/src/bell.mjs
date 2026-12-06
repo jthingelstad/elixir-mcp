@@ -35,6 +35,8 @@
  *    (account_stamp_earned), never from account_event, so a Stamp never
  *    reaches the MCP timeline, Settings' log, the funnel, mail or the
  *    digest; a backfilled (legacy) level is never a notice.
+ *  - Your year (0327): one "Your 2026 in Elixir is ready" line, from the
+ *    notice the by-hand year_recap_mail op wrote for the account.
  *
  * Reactions, followers and answers are read through
  * @elixir-mcp/tools/activity/bell, which the activity mail and push read too
@@ -158,8 +160,8 @@ export function foldAccountLines(rows, seen) {
  *  passes filed them. One statement for both. */
 async function readStampLines(db, accountId, seen) {
   const { rows } = await db.query(
-    `(select false as ready, stamp_id, max(level)::int as level, earned_at,
-             null::int as stamps
+    `(select 'stamp' as line, stamp_id, max(level)::int as level, earned_at,
+             null::int as stamps, null::jsonb as notice
         from account_stamp_earned
        where account_id = $1::uuid and legacy_before is null
          and earned_at > now() - make_interval(days => $2::int)
@@ -167,20 +169,55 @@ async function readStampLines(db, accountId, seen) {
        order by earned_at desc, stamp_id
        limit $3::int)
      union all
-     (select true, null, null, min(earned_at),
-             count(distinct stamp_id)::int
+     (select 'passport', null, null, min(earned_at),
+             count(distinct stamp_id)::int, null
         from account_stamp_earned
        where account_id = $1::uuid and legacy_before is not null
-      having min(earned_at) > now() - make_interval(days => $2::int))`,
+      having min(earned_at) > now() - make_interval(days => $2::int))
+     union all
+     (select 'year', null, null, n.noticed_at, null,
+             jsonb_build_object('year', n.year, 'shape', n.shape,
+               'player_tag', n.player_tag, 'clan_tag', n.clan_tag,
+               'clan_name', (select c.name from clan c
+                              where c.clan_tag = n.clan_tag))
+        from year_recap_notice n
+       where n.account_id = $1::uuid
+         and n.noticed_at > now() - make_interval(days => $2::int))`,
     [accountId, ACCOUNT_DAYS, LIST_CAP],
   );
   return [
     ...stampLines(
-      rows.filter((r) => !r.ready),
+      rows.filter((r) => r.line === "stamp"),
       seen,
     ),
-    ...passportReadyLine(rows.find((r) => r.ready) ?? null, seen),
+    ...passportReadyLine(rows.find((r) => r.line === "passport") ?? null, seen),
+    ...rows
+      .filter((r) => r.line === "year")
+      .map((r) => yearRecapReadyLine(r, seen)),
   ];
+}
+
+/** "Your 2026 in Elixir is ready" (0327): the one notice the
+ *  year_recap_mail op wrote, whether or not its mail went, while it is
+ *  recent like the rest of the account's lines. Pure, for the tests. */
+export function yearRecapReadyLine(row, seen) {
+  const at = new Date(row.earned_at).toISOString();
+  const seenMs = seen ? new Date(seen).getTime() : null;
+  const n = row.notice ?? {};
+  return {
+    kind: "year_recap_ready",
+    year: Number(n.year),
+    shape: n.shape ?? null,
+    player_tag: n.player_tag ?? null,
+    clan_tag: n.clan_tag ?? null,
+    clan_name: n.clan_name ?? null,
+    at,
+    events: 1,
+    players: 0,
+    clans: 0,
+    subjects: [],
+    new: seenMs === null || Date.parse(at) > seenMs,
+  };
 }
 
 /** The legacy rows' first instant and Stamp count → the line. */

@@ -465,6 +465,7 @@ test("a dry run is the default: it reports what would go and writes nothing", as
     feedback: 1,
     collector_version_event: 0,
     email_send: 1,
+    year_recap_notice: 0,
     account_email_pref: 0,
     account_event: 2, // signed_in, and agent_connected (their AI client's grant)
     account_visit_day: 2,

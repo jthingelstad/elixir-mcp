@@ -1,0 +1,17 @@
+{
+  "year": 2026,
+  "shape": "leader",
+  "player": {
+    "tag": "#0PGQ2UYL",
+    "name": "Invented Ada",
+    "headlines": ["1,057 battles", "12 game modes", "a best of 9,000 trophies"]
+  },
+  "clan": {
+    "tag": "#0GRJCUV",
+    "name": "Example Clan",
+    "headline": "52 war weeks raced, 3 first places. And a line for every member.",
+    "leads": true
+  },
+  "alts": [{ "tag": "#0PYLQ2", "name": "Invented Alt" }],
+  "followed": []
+}

@@ -12,7 +12,8 @@
     "./deliver": "./src/deliver.mjs",
     "./ledger": "./src/ledger.mjs",
     "./clan-mail": "./src/clan-mail.mjs",
-    "./paths": "./src/paths.mjs"
+    "./paths": "./src/paths.mjs",
+    "./prefs": "./src/prefs.mjs"
   },
   "scripts": {
     "test": "node --test '**/*.test.mjs'"

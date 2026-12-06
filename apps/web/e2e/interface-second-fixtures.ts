@@ -101,6 +101,7 @@ export const EMAILS = {
     ["clan_actions_waiting", "Clan actions waiting", "Clan", null, null],
     ["feedback_answer", "Answers to your feedback", "Account", null, null],
     ["activity_today", "Cheers on your play", "Timeline", null, null],
+    ["year_recap_ready", "Your 2026 is ready", "Timeline", null, null],
   ].map(([kind, label, product, weekday, every]) => ({
     kind,
     label,

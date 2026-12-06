@@ -263,6 +263,11 @@ const STEPS = [
     table: "email_send",
     from: `email_send where account_id = any($1::uuid[])`,
   },
+  // The year recap's one notice (0327).
+  {
+    table: "year_recap_notice",
+    from: `year_recap_notice where account_id = any($1::uuid[])`,
+  },
   {
     table: "account_email_pref",
     from: `account_email_pref where account_id = any($1::uuid[])`,
