@@ -82,6 +82,22 @@ before(async () => {
       [CLAN, season, section, REGULAR],
     );
   }
+  // The week being raced now: started, no finish, no close, no rank, a
+  // score from the live poll and decks already played. Never counted.
+  await db.query(
+    `insert into war_week(clan_tag,season_id,section_index,is_colosseum,started_observed_at)
+     values ($1,150,0,false,$2)`,
+    [CLAN, iso(NOW - 2 * DAY)],
+  );
+  await db.query(
+    `insert into war_week_clan(clan_tag,season_id,section_index,participant_clan_tag,clan_score)
+     values ($1,150,0,$1,9000)`,
+    [CLAN],
+  );
+  await db.query(
+    "insert into war_participation(clan_tag,season_id,section_index,player_tag,decks_used) values ($1,150,0,$2,8)",
+    [CLAN, REGULAR],
+  );
   // Enough war battles over enough days for the member's own recap.
   for (let k = 0; k < 60; k += 1) {
     const at = iso(Date.parse("2026-03-03T12:00:00Z") + k * DAY);
@@ -126,7 +142,11 @@ test("a week with no closed_at counts by when it was seen finished, else started
     "2026-02-24T10:00:00Z",
   );
   const facts = await computeClanRecap(scratch.db, CLAN, 2026, NOW);
-  assert.equal(facts.war.weeks, WEEKS, "every week, closed_at or not");
+  assert.equal(
+    facts.war.weeks,
+    WEEKS,
+    "every week that is over, closed_at or not; never the one being raced",
+  );
   assert.equal(facts.war.since, "2026-02-24");
   const part = await yourPartInClan(scratch.db, {
     clanTag: CLAN,
