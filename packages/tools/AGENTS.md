@@ -11,7 +11,7 @@ document) is `packages/contracts`; the tool fingerprint
 
 - **Layout:** `src/tools.mjs` assembles the registry from the per-group
   modules in `src/tools/`; a declaration (JSON Schema, description) sits
-  with its handler, and its output schema in `src/output-schemas.mjs`.
+  with its handler, and its output schema in `src/output-schemas/`, assembled by `src/output-schemas.mjs`.
   Every tool is in a group in `contracts/src/tool-groups.ts`, and the site
   has one generated reference page per group.
 - **Conventions** are in `docs/ENGINEERING.md` ("Tool conventions") and are
