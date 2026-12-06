@@ -30,6 +30,12 @@ import { badgeRung, TWELVE_WIN_BADGES } from "@elixir-mcp/record/badge-names";
 import { gameDay, inPreResetWindow } from "@elixir-mcp/contracts";
 import { inSeasonRollWindow } from "@elixir-mcp/record/war-clock";
 import { ensureSeason, parseProgressKey } from "@elixir-mcp/record/season";
+import {
+  BEST_TROPHIES_BAND,
+  CAREER_WINS_STEP,
+  collectionLevelStep,
+  crossed,
+} from "@elixir-mcp/record/profile-milestones";
 import { snapshotColumns } from "@elixir-mcp/record/snapshot-columns";
 import { payloadHash } from "./hash.mjs";
 import { emitEvent } from "./events.mjs";
@@ -812,33 +818,6 @@ export async function rankedFinishAfterBattles(
 }
 
 /**
- * Snapshot-derived moments, written to the ledger with their values so the
- * timeline can name them. Thresholds are the
- * disclosed rungs: a personal best counts at each 500 band, career wins at
- * each thousand, collection level at each fifth level; an arena change and a
- * ranked promotion count as themselves. A season reset dropping the league
- * is not a demotion worth a row.
- *
- * `prev` is the latest observation before this poll (any day); absent means
- * this is the player's first snapshot, and everything would read as a
- * milestone. Same flood guard as the badges.
- */
-const BEST_TROPHIES_BAND = 500;
-const CAREER_WINS_STEP = 1000;
-const crossed = (before, after, step) =>
-  typeof before === "number" &&
-  typeof after === "number" &&
-  Math.floor(after / step) > Math.floor(before / step);
-/**
- * Collection level steps widen with the level: every 5 below 100, every
- * 50 to 1,000, every 100 above. A maxed account gains five levels in a
- * day and was writing a "milestone" daily (2026-09-16); a beginner's
- * first hundred are the ones worth a nod one by one.
- */
-export const collectionLevelStep = (level) =>
-  level < 100 ? 5 : level < 1000 ? 50 : 100;
-
-/**
  * The battle that DID it (Jamie, 2026-09-15: "you can identify and speak
  * to the specific battle that DID result in someone leveling up"; and on
  * the result: "facts being attached to a timeline event is a huge win for
@@ -1167,6 +1146,8 @@ export async function pinArenaMoment(db, { playerTag, arenaName, fetchedAt }) {
   return rowCount > 0 ? moment.event_id : null;
 }
 
+/** Record milestones since the preceding observation. The first snapshot
+ *  establishes the baseline for later crossings. */
 async function ledgerMilestones(
   db,
   { playerTag, prev, payload, fetchedAt, receiptId },
