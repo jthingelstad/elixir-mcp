@@ -17,7 +17,7 @@
  * they do not need the leader band. docs/notes/2026-10-12-clan-role-freshness.md.
  */
 
-import { ManageError } from "./manage/service.mjs";
+import { ManageError } from "./manage/error.mjs";
 
 /** The assumption (2026-10-12): an hour-old roster is recent enough to
  *  act on. One constant; a different bound is this line. */

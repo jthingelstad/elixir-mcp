@@ -30,7 +30,7 @@
  *   shows its former owner's place to its new owner or on a clan map.
  */
 
-import { ManageError } from "./service.mjs";
+import { ManageError } from "./error.mjs";
 
 const LEADERS = new Set(["leader", "coLeader"]);
 

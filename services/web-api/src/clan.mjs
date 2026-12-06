@@ -9,7 +9,7 @@ import { createDiscordService } from "@elixir-mcp/clan/manage/discord.mjs";
 import { clanDiscordWake } from "@elixir-mcp/clan/discord-wake.mjs";
 import { discordQuality } from "@elixir-mcp/syndication/quality";
 import { createActivityService } from "@elixir-mcp/clan/manage/activity.mjs";
-import { ManageError } from "@elixir-mcp/clan/manage/service.mjs";
+import { ManageError } from "@elixir-mcp/clan/manage/error.mjs";
 import {
   FeedbackError,
   discordRatings,

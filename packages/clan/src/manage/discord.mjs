@@ -64,7 +64,8 @@ import {
 import { createBox } from "../sealed.mjs";
 import { parseWebhook, validRoleId } from "../discord-webhook.mjs";
 import { DISCORD_REQUEST_LIFETIME_MS } from "../discord-bridge.mjs";
-import { ManageError, rateWith, ratingsOf } from "./service.mjs";
+import { ManageError } from "./error.mjs";
+import { rateWith, ratingsOf } from "./service.mjs";
 
 const LEADERS = new Set(["leader", "coLeader"]);
 /** Posts and edits handed to the relay in one request; the rest wait. */

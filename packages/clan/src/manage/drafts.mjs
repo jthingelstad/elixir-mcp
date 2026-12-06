@@ -49,7 +49,7 @@ import {
   memberLines,
   recentWeeksFor,
 } from "@elixir-mcp/clan-engine";
-import { ManageError } from "./service.mjs";
+import { ManageError } from "./error.mjs";
 import {
   confirmedDeparture,
   createActionStore,

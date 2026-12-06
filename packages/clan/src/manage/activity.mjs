@@ -31,7 +31,8 @@ import {
   cleanVoice,
   editorAnswer,
 } from "@elixir-mcp/clan-engine";
-import { ManageError, rateWith, ratingsOf } from "./service.mjs";
+import { ManageError } from "./error.mjs";
+import { rateWith, ratingsOf } from "./service.mjs";
 import { ACTIVITY_USES_PER_DAY } from "./model.mjs";
 
 const LEADERS = new Set(["leader", "coLeader"]);

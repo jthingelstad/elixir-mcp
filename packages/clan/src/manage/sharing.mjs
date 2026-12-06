@@ -23,7 +23,7 @@
  */
 
 import { leaderMessage } from "@elixir-mcp/clan-engine";
-import { ManageError } from "./service.mjs";
+import { ManageError } from "./error.mjs";
 
 /** What each kind records in Elixir, when, and who sees it there. */
 const SHARE_TYPES = {

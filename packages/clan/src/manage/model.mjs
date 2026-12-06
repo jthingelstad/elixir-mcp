@@ -71,7 +71,7 @@ import {
   modelFor,
   modelName,
 } from "@elixir-mcp/clan-engine";
-import { ManageError } from "./service.mjs";
+import { ManageError } from "./error.mjs";
 import { PRICES_AS_OF, roundUsd, costOfUse } from "./prices.mjs";
 import { THINKING_ROOM } from "../anthropic.mjs";
 
