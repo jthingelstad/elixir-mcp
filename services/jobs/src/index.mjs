@@ -559,8 +559,8 @@ export const operations = {
     return result;
   },
   // The year recap (0323): the 06:35Z rule recomputes every followed
-  // player's recap of the year, stalest first; by hand, one named
-  // player's. A run out of time is a partial result, logged with how many
+  // player's recap of the year, then every followed clan's, stalest
+  // first; by hand, one named player's or clan's. A run out of time is a partial result, logged with how many
   // are left: the next night starts with them (0324), so a retry from the
   // top would only redo the players just done.
   async year_recap(event) {
@@ -574,6 +574,7 @@ export const operations = {
         JSON.stringify({
           year_recap_incomplete: {
             players: result.players,
+            clans: result.clans,
             remaining: result.remaining,
           },
         }),

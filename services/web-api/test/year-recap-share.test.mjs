@@ -8,12 +8,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createSession } from "@elixir-mcp/auth";
 import { playerRecapFacts } from "@elixir-mcp/record/year-recap";
-import { publicRecap } from "@elixir-mcp/sharing";
+import { publicClanRecap, publicRecap } from "@elixir-mcp/sharing";
 import { PRIVATE } from "@elixir-mcp/sharing/projection";
 import { scratchDb } from "../../../packages/ingest/test/helpers.mjs";
 import {
   postFixture,
   AUTHOR_TAG,
+  READER_TAG,
   STRANGER_TAG,
 } from "../../../packages/posts/test/fixture.mjs";
 import { makeHandler } from "../src/handler.mjs";
@@ -345,5 +346,226 @@ test("the share picture: name, the year, headline counts, the deck's art, the ma
   // Every deck card's art, as the mirror holds it: unaltered.
   assert.equal(svg.match(/href="data:image\/png;base64,AAAA"/g)?.length, 8);
   for (const banned of ["rank", "better than", "percent"])
+    assert.equal(svg.includes(banned), false, banned);
+});
+
+// ------------------------------------------------------ a clan's year
+
+const CLAN = "#0GQ2YRL"; // invented
+const GONE = "#0VJ8LQ"; // invented: left after the night's run
+const CLAN_FACTS = {
+  year: 2026,
+  clan_tag: CLAN,
+  war: {
+    weeks: 6,
+    first_places: 5,
+    colosseum_weeks: 1,
+    colosseum_first_places: 1,
+    strip: [
+      { day: "2026-10-05", place: 1 },
+      { day: "2026-10-12", place: 2 },
+      { day: "2026-10-19", place: 1 },
+      { day: "2026-10-26", place: 1, colosseum: true },
+      { day: "2026-11-02", place: 1 },
+      { day: "2026-11-09", place: 1 },
+    ],
+    trophies: { from: 140, to: 400 },
+    since: "2026-09-29",
+  },
+  growth: {
+    since: "2026-10-01",
+    days: 60,
+    members: { from: 29, to: 50, full_from: "2026-11-20" },
+    score: { from: 60000, to: 104000, best: 104000, best_day: "2026-11-30" },
+    required_trophies: {
+      from: 5000,
+      to: 7000,
+      changes: [{ day: "2026-11-01", from: 5000, to: 7000 }],
+    },
+    donations_per_week: { from: 2000, to: 6400 },
+  },
+  members_now: 2,
+  lines: [
+    {
+      player_tag: AUTHOR_TAG,
+      rung: "climb",
+      group: "climbs",
+      value: 1200,
+      from: 6000,
+      to: 7200,
+    },
+    { player_tag: READER_TAG, rung: "all_year", group: "all_year" },
+    { player_tag: GONE, rung: "since", group: "since", day: "2026-05-01" },
+  ],
+  roster: {
+    joined: { count: 1, players: [GONE] },
+    joins_since: "2026-10-08",
+    promotions: [{ player_tag: READER_TAG, role: "elder", month: "2026-11" }],
+    moved_on: 4,
+  },
+  war_cards: {
+    decks: 40,
+    cards: [{ card_id: DECK[0], decks: 30 }],
+    members: 12,
+    of: 50,
+    since: "2026-09-29",
+  },
+  awards: [
+    {
+      player_tag: AUTHOR_TAG,
+      award: "War Champ",
+      season_id: 141,
+      place: 1,
+      day: "2026-11-03",
+    },
+    { player_tag: GONE, award: "Iron King", season_id: 141, day: "2026-11-03" },
+  ],
+};
+const CLAN_RECAP = {
+  source: "recap",
+  subject: { kind: "clan", tag: CLAN },
+  year: 2026,
+};
+
+async function seedClan() {
+  const { db } = ctx;
+  if (
+    (await db.query("select 1 from clan where clan_tag = $1", [CLAN])).rows
+      .length
+  )
+    return;
+  await db.query(
+    "insert into clan(clan_tag,name) values ($1,'Invented Clan')",
+    [CLAN],
+  );
+  await db.query(
+    "insert into player(player_tag,name) values ($1,'Gone Player')",
+    [GONE],
+  );
+  for (const [tag, left] of [
+    [AUTHOR_TAG, null],
+    [READER_TAG, null],
+    [GONE, "2026-12-05T00:00:00Z"],
+  ])
+    await db.query(
+      "insert into clan_membership(clan_tag,player_tag,joined_observed_at,left_observed_at,baseline) values ($1,$2,'2026-05-01T00:00:00Z',$3,true)",
+      [CLAN, tag, left],
+    );
+  await db.query(
+    "insert into year_recap(subject_kind,subject_tag,year,version,facts) values ('clan',$1,2026,1,$2)",
+    [CLAN, CLAN_FACTS],
+  );
+}
+
+test("no clan recap fact trips the private filter", () => {
+  assert.deepEqual(
+    keysOf(CLAN_FACTS).filter((k) => PRIVATE.test(k)),
+    [],
+  );
+});
+
+test("a clan recap share: the clan's facts, its current members by game name, never your part", async () => {
+  await seedClan();
+  const mine = await call("GET", "/api/clan/year", { query: { tag: CLAN } });
+  assert.equal(mine.statusCode, 200, mine.body);
+  assert.equal(JSON.parse(mine.body).your_part.player_tag, READER_TAG);
+
+  const a = await share(CLAN_RECAP);
+  assert.equal(a.statusCode, 200, a.body);
+  const { url } = JSON.parse(a.body);
+  const id = url.split("/").at(-1);
+  const {
+    rows: [row],
+  } = await ctx.db.query(
+    "select item_id, subject_kind, subject_tag from timeline_share where subject_kind = 'clan'",
+  );
+  assert.deepEqual(row, {
+    item_id: `yr_clan_${CLAN.slice(1)}_2026`,
+    subject_kind: "clan",
+    subject_tag: CLAN,
+  });
+  const r = await call("GET", `/api/public/shared-items/${id}`, {
+    cookie: false,
+  });
+  assert.equal(r.statusCode, 200, r.body);
+  const body = JSON.parse(r.body);
+  assert.equal(body.item.subject_kind, "clan");
+  assert.deepEqual(body.item.subjects, [
+    { kind: "clan", tag: CLAN, name: "Invented Clan" },
+  ]);
+  assert.deepEqual(
+    body.item.recap.lines.map((l) => l.player_tag).sort(),
+    [AUTHOR_TAG, READER_TAG].sort(),
+  );
+  assert.deepEqual(
+    body.item.players.map((p) => p.tag).sort(),
+    [AUTHOR_TAG, READER_TAG].sort(),
+  );
+  assert.deepEqual(
+    body.item.recap.awards.map((x) => x.player_tag),
+    [AUTHOR_TAG],
+  );
+  assert.equal(body.item.recap.roster.moved_on, 4);
+  assert.equal(body.member_url, `/clan/${CLAN.slice(1)}/2026`);
+  const text = JSON.stringify(body);
+  for (const banned of [
+    GONE,
+    "Gone Player",
+    "your_part",
+    "email",
+    "example.test",
+    "nickname",
+  ])
+    assert.equal(text.includes(banned), false, banned);
+
+  const page = await call("GET", `/share/${id}`, { cookie: false });
+  assert.equal(page.statusCode, 200, page.body);
+  assert.match(
+    page.body,
+    /<title>Invented Clan's 2026 in Elixir - Elixir<\/title>/,
+  );
+  assert.match(
+    page.body,
+    /The clan's 2026 in Clash Royale: 5 of 6 war weeks in first place/,
+  );
+});
+
+test("the clan share picture: name, the year, headline facts, the war strip, the mark", async () => {
+  const sources = shareSources();
+  const metric = async (k) => fontMetrics(await readFile(sources[k]));
+  const f = {
+    regular: await metric("interRegular"),
+    bold: await metric("interBold"),
+    clash: await metric("clash"),
+    art: new Map(),
+  };
+  const item = publicClanRecap({
+    clan_tag: CLAN,
+    name: "Invented Clan",
+    year: 2026,
+    facts: { ...CLAN_FACTS, lines: [], awards: [] },
+  });
+  const svg = drawItem(
+    {
+      item,
+      url: "https://elixir.poapkings.com/share/abcdefghijklmnopqrstuvwx",
+    },
+    f,
+  );
+  assert.match(svg, /width="1200" height="630"/);
+  assert.match(svg, />Invented Clan</);
+  assert.match(svg, />Elixir · 2026</);
+  assert.match(svg, />5 of 6</);
+  assert.match(svg, />members now</);
+  assert.match(svg, />104,000</);
+  assert.match(svg, />6,400</);
+  // The strip in the war mode's pink and the accent's lavender, said in
+  // words; gold is the brand's alone.
+  assert.match(svg, /pink is a River Race/);
+  assert.match(svg, /lavender a Colosseum/);
+  assert.match(svg, /stroke="#f472b6"/);
+  assert.equal(/<rect[^>]*fill="#f5c84c"/.test(svg), false);
+  assert.match(svg, /Since September 29, 2026 · elixir\.poapkings\.com/);
+  for (const banned of ["rank", "better than", "percent", AUTHOR_TAG])
     assert.equal(svg.includes(banned), false, banned);
 });

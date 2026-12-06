@@ -45,8 +45,9 @@ export const waitingFor = (me) =>
 const TAB_KEYS = ["feed", "standings", "war", "members", "rules", "run"];
 
 /** The tabs, in order, for the selected clan. Feed's count is attention: the
- *  actions waiting for you, which the feed shows first. */
-export function clanTabs(me) {
+ *  actions waiting for you, which the feed shows first. `year` adds the
+ *  clan's year (`/clan/<TAG>/2026`), only when its recap exists. */
+export function clanTabs(me, { year = null } = {}) {
   const clan = me?.selected ?? null;
   if (!clan) return [];
   const base = clanPath(clan.clan_tag);
@@ -64,6 +65,8 @@ export function clanTabs(me) {
     { key: "members", label: "Members", href: `${base}/members` },
     { key: "rules", label: "Rules", href: `${base}/rules` },
   ];
+  if (Number.isInteger(year))
+    tabs.push({ key: "year", label: String(year), href: `${base}/${year}` });
   if (leads(clan)) tabs.push({ key: "run", label: "Run", href: `${base}/run` });
   return tabs;
 }
@@ -71,7 +74,7 @@ export function clanTabs(me) {
 /** `/clan/<TAG>/<section>[/<tab>]` as its parts, or null. */
 function parts(path) {
   const m =
-    /^\/([^/]+)(?:\/([a-z]+)(?:\/([a-z0-9-]+)(?:\/([0-9a-z]{3,12}))?)?)?\/?$/i.exec(
+    /^\/([^/]+)(?:\/([a-z]+|\d{4})(?:\/([a-z0-9-]+)(?:\/([0-9a-z]{3,12}))?)?)?\/?$/i.exec(
       appPath(path) ?? "",
     );
   if (!m || !tagOf(m[1])) return null;
@@ -86,6 +89,7 @@ export function tabOf(path) {
   const p = parts(path);
   if (!p) return null;
   if (p.section === "actions") return "feed";
+  if (/^\d{4}$/.test(p.section ?? "")) return p.tab ? null : "year";
   return TAB_KEYS.includes(p.section) ? p.section : null;
 }
 

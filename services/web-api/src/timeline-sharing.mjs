@@ -10,6 +10,7 @@ import { readPublishedPost, readVisiblePost } from "@elixir-mcp/posts";
 import {
   ensureShare,
   publicItem,
+  publicClanRecap,
   publicRecap,
   readShare,
   shareableItem,
@@ -20,7 +21,7 @@ import {
   recapOfItemId,
   shareUrl,
 } from "@elixir-mcp/sharing/paths";
-import { readRecapView } from "./year-recap-view.mjs";
+import { readClanRecapView, readRecapView } from "./year-recap-view.mjs";
 import { itemPerson as person, readRecordedItem } from "./timeline-items.mjs";
 import { readSitting } from "./routes/player.mjs";
 import { readPublicBattle } from "./battle-page.mjs";
@@ -81,7 +82,14 @@ async function canonicalItem(
  *  serves. */
 async function sharedRecap(db, itemId) {
   const ref = recapOfItemId(itemId);
-  if (!ref || ref.kind !== "player") return null;
+  if (!ref) return null;
+  if (ref.kind === "clan") {
+    // A clan's year (2026-12-06): its current members only, never the
+    // sharer's own part (publicClanRecap).
+    const view = await readClanRecapView(db, { tag: ref.tag, year: ref.year });
+    return view ? publicClanRecap({ id: itemId, ...view }) : null;
+  }
+  if (ref.kind !== "player") return null;
   const view = await readRecapView(db, { tag: ref.tag, year: ref.year });
   return view ? publicRecap({ id: itemId, ...view }) : null;
 }
@@ -90,7 +98,8 @@ async function sharedRecap(db, itemId) {
  *  (routes/year-recap.mjs), so every member can share it. Nothing the
  *  client sends is kept but the subject and year that pick the row. */
 async function createRecapShare(db, input) {
-  if (input.subject?.kind !== "player") return null;
+  const kind = input.subject?.kind;
+  if (kind !== "player" && kind !== "clan") return null;
   let tag;
   try {
     tag = normalizeTag(String(input.subject.tag ?? ""));
@@ -98,13 +107,13 @@ async function createRecapShare(db, input) {
     return null;
   }
   const year = Number(input.year);
-  const itemId = recapItemId("player", tag, year);
+  const itemId = recapItemId(kind, tag, year);
   if (!itemId || !(await sharedRecap(db, itemId))) return null;
   return ensureShare(db, {
     itemId,
     kind: "year_recap",
     source: "recap",
-    subjectKind: "player",
+    subjectKind: kind,
     subjectTag: tag,
     anchorAt: new Date(Date.UTC(year, 0, 1)).toISOString(),
   });
@@ -190,7 +199,10 @@ export async function readSharedItem(db, id, options = {}) {
       ? {
           item: recap,
           url: shareUrl(id),
-          member_url: `/home/player/${encodeURIComponent(of.tag.slice(1))}/${of.year}`,
+          member_url:
+            of.kind === "clan"
+              ? `/clan/${encodeURIComponent(of.tag.slice(1))}/${of.year}`
+              : `/home/player/${encodeURIComponent(of.tag.slice(1))}/${of.year}`,
         }
       : null;
   }

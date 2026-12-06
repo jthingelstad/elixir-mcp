@@ -346,4 +346,198 @@
   .kit-recap__title--big {
     font-size: 34px;
   }
+  /* Two headlines side by side, each a whole number on its line. */
+  .kit-recap__figures--big .kit-recap__value {
+    font-size: 30px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* A clan's year (2026-12-06). A card taller than a phone (the line for
+   every member, the months) scrolls inside itself on the story, so Back
+   and Next stay where they are; it starts at its top. */
+.kit-recap--story .kit-recap__card--scroll {
+  /* Rows keep their content's height: a row that scrolls sideways (the
+     group chips) would otherwise shrink to nothing in a card that is
+     shorter than what it holds. */
+  grid-auto-rows: max-content;
+  align-content: start;
+  max-height: calc(100svh - 220px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* An app page's story on a phone (kit-recap--held) fills exactly the
+   space between the top bar and the tab bar, over the page, its footer
+   and its links: the page does not scroll while it is open
+   (html.kit-recap-open), Back and Next sit at the foot of that space,
+   and every card scrolls inside itself. The bar heights are the shell's
+   (.kit-top's --kit-top-stuck, .kit-bottom's 60px and its rule); the
+   shell reads no safe-area inset, and neither does this. */
+html.kit-recap-open,
+html.kit-recap-open body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.kit-recap--held {
+  position: fixed;
+  top: var(--kit-top-stuck);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  max-width: none;
+  min-height: 0;
+  padding: var(--s-2) var(--s-3) var(--s-2);
+  background: var(--ground);
+}
+.kit-shell--in .kit-recap--held,
+html[data-session="in"] .kit-recap--held {
+  bottom: 61px;
+}
+.kit-recap--held .kit-recap__card {
+  align-content: safe center;
+  min-height: 0;
+  max-height: none;
+  padding: var(--s-5) var(--s-4);
+}
+.kit-recap--held .kit-recap__card--scroll[data-card="everyone"],
+.kit-recap--held .kit-recap__card--scroll[data-card="months"] {
+  align-content: start;
+}
+.kit-recap--held .kit-recap__card > .disclaimer {
+  margin-top: var(--s-4);
+}
+/* The war weeks as a row of squares that wraps, in the war mode's colour
+   and a Colosseum in the accent (never gold: gold is the brand's). A
+   first place is a filled square, any other week its outline. */
+.kit-recap__weeks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-recap__weeks li {
+  --week: var(--mode-war);
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--week);
+  border-radius: 3px;
+}
+.kit-recap__weeks li.is-colosseum {
+  --week: var(--accent-bright);
+}
+.kit-recap__weeks li.is-first {
+  background: var(--week);
+}
+.kit-recap__months,
+.kit-recap__lines {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kit-recap__months li {
+  display: grid;
+  gap: 2px;
+  color: var(--ink-body);
+}
+.kit-recap__months b {
+  color: var(--ink);
+}
+.kit-recap__milestones {
+  color: var(--ink-link);
+  font-size: var(--t-body-sm);
+}
+.kit-recap__groups {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.kit-recap__groups section {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.kit-recap__group {
+  margin: 0;
+  color: var(--recap-tone);
+  font-size: var(--t-body-sm);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.kit-recap__line {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-3);
+  line-height: 1.3;
+}
+.kit-recap__line.is-you {
+  padding: var(--s-2);
+  border: 1px solid var(--recap-tone);
+  border-radius: var(--r-control);
+}
+.kit-recap__initial {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  background: var(--line-soft);
+  color: var(--ink);
+  font-weight: 700;
+}
+.kit-recap__who {
+  display: grid;
+  min-width: 0;
+  color: var(--ink-body);
+  overflow-wrap: anywhere;
+}
+.kit-recap__who b {
+  color: var(--ink);
+}
+.kit-recap__you {
+  color: var(--ink-dim);
+  font-weight: 400;
+}
+
+/* The everyone card's group chips are small, so the lines get the card:
+   at most two rows, which scroll sideways when the groups need more. */
+.kit-recap__chips {
+  gap: 4px;
+}
+.kit-recap__chips .kit-chip {
+  min-height: 30px;
+  padding: 3px var(--s-2);
+  font-size: var(--t-caption);
+}
+.kit-recap__chips--two {
+  display: grid;
+  grid-auto-columns: max-content;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, auto);
+  justify-content: start;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.kit-recap__card[data-card="everyone"] {
+  gap: var(--s-3);
+}
+.kit-recap__card[data-card="everyone"] .kit-recap__lines {
+  gap: var(--s-2);
+}
+.kit-recap__card[data-card="everyone"] .kit-recap__groups {
+  gap: var(--s-3);
+}
+.kit-recap__card[data-card="everyone"] .kit-recap__groups section {
+  gap: var(--s-1);
 }

@@ -9,6 +9,7 @@ import { followMeHref } from "../lib/player.js";
 import { BattleView } from "./Battle.jsx";
 import { FeedItem } from "../home/FeedItem.jsx";
 import { recapFromShared, YearRecapView } from "../home/YearRecap.jsx";
+import { ClanYearView, clanRecapFromShared } from "../home/ClanYearRecap.jsx";
 import { memberPostKey, useMemberPost } from "../lib/queries.js";
 
 export function SharedItemPage() {
@@ -92,7 +93,12 @@ export function SharedItem({
           {read.item.at ? (
             <p className="kit-tiny">{when(read.item.at)}</p>
           ) : null}
-          {read.item.kind === "year_recap" ? (
+          {read.item.kind === "year_recap" &&
+          read.item.subject_kind === "clan" ? (
+            // A clan's year (2026-12-06): the clan's facts and its
+            // members' game names; no one's own part, nobody who left.
+            <ClanYearView recap={clanRecapFromShared(read.item)} publicView />
+          ) : read.item.kind === "year_recap" ? (
             // A player's year (0325): the summary and every card, with
             // their game name and game facts alone.
             <YearRecapView recap={recapFromShared(read.item)} publicView />
@@ -133,9 +139,12 @@ export function SharedItem({
                   <Link className="btn btn--primary" to={read.member_url}>
                     {read.item?.kind === "battle"
                       ? "Open battle"
-                      : read.item?.kind === "year_recap"
-                        ? "Open their year"
-                        : "Open item and comments"}
+                      : read.item?.kind === "year_recap" &&
+                          read.item?.subject_kind === "clan"
+                        ? "Open the clan’s year"
+                        : read.item?.kind === "year_recap"
+                          ? "Open their year"
+                          : "Open item and comments"}
                   </Link>
                 ) : null}
                 <SharedFollow item={read?.item} claims={me.claims} />

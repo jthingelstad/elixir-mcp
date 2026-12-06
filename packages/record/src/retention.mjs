@@ -111,6 +111,10 @@ export const TRIMMED = Object.freeze([
     note: "a week's stored form goes with the battles it read (0311)",
   },
   {
+    ...plain("week_form_run", "week_start", YEAR),
+    note: "the week_form run's place in a week (0326) goes with the week's readings",
+  },
+  {
     table: "war_week",
     column: "coalesce(closed_at, finished_observed_at, started_observed_at)",
     columns: ["closed_at", "finished_observed_at", "started_observed_at"],

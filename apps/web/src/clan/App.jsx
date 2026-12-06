@@ -46,6 +46,7 @@ import { YouHere } from "./views/YouHere.jsx";
 import { Season } from "./views/Season.jsx";
 import { Run } from "./views/Run.jsx";
 import { MembersBack } from "./views/Members.jsx";
+import { ClanYearPage } from "../home/ClanYearRecap.jsx";
 import { VerifyPlayer } from "../components/VerifyPlayer.jsx";
 import { Unavailable } from "../shell/Unavailable.jsx";
 import { SETTINGS } from "../lib/settings.js";
@@ -104,7 +105,7 @@ export function parseClanPath(path) {
     return { tag, section: "run", tab: "members", player };
   }
   const m =
-    /^\/([^/]+)(?:\/(feed|standings|war|members|rules|run|actions)(?:\/([a-z0-9-]+))?)?\/?$/i.exec(
+    /^\/([^/]+)(?:\/(feed|standings|war|members|rules|run|actions|\d{4})(?:\/([a-z0-9-]+))?)?\/?$/i.exec(
       app,
     );
   const tag = m ? tagOf(m[1]) : null;
@@ -316,6 +317,15 @@ export function ClanPage() {
           />
         </section>
       </div>
+    );
+  // The clan's year (2026-12-06): /clan/<TAG>/2026, the year's tab.
+  if (/^\d{4}$/.test(section ?? ""))
+    return (
+      <ClanYearPage
+        key={`${clan.clan_tag}-${section}`}
+        clanTag={clan.clan_tag}
+        year={Number(section)}
+      />
     );
   if (section === "rules")
     return (

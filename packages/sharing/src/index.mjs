@@ -1,6 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { ITEM_ID, RECAP_ITEM_ID, SHARE_ID, shareUrl } from "./paths.mjs";
-export { publicItem, publicRecap, shareableItem } from "./projection.mjs";
+export {
+  publicClanRecap,
+  publicItem,
+  publicRecap,
+  shareableItem,
+} from "./projection.mjs";
 
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 export function mintShareId(bytes = randomBytes(24)) {

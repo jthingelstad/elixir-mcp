@@ -124,8 +124,10 @@ test("the payload: a started year from 2026, a tag normalized", () => {
   assert.deepEqual(yearRecapSpec(true, NOW), {
     year: 2026,
     playerTag: null,
+    clanTag: null,
   });
   assert.equal(yearRecapSpec({ player_tag: "0rj0qu2c" }, NOW).playerTag, NAMED);
+  assert.equal(yearRecapSpec({ clan_tag: "0rj0qu2c" }, NOW).clanTag, NAMED);
   assert.throws(() => yearRecapSpec({ year: 2025 }, NOW), /2026 or later/);
   assert.throws(() => yearRecapSpec({ year: 2027 }, NOW), /started/);
   assert.throws(() => yearRecapSpec({ year: "2026" }, NOW), /2026 or later/);

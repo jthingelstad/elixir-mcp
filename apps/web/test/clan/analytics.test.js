@@ -20,6 +20,11 @@ describe("analytics", () => {
       path: "/clan/actions/detail",
       url: `${o}/clan/actions/detail?clan=%230QC8RCGY&id=37`,
     });
+    // A clan's year is one page, whatever the year (2026-12-06).
+    expect(analyticsLocation("/clan/0QC8RCGY/2026", o)).toEqual({
+      path: "/clan/year",
+      url: `${o}/clan/year?clan=%230QC8RCGY&id=2026`,
+    });
     expect(analyticsLocation("/clan/0QC8RCGY/actions", o).path).toBe(
       "/clan/actions",
     );

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ATTESTED_FACT_TYPES } from "@elixir-mcp/contracts";
 import {
   PRIVATE,
+  publicClanRecap,
   publicItem,
   publicRecap,
   shareableItem,
@@ -303,4 +304,45 @@ test("a recap's public projection: its facts, the game name, the art it names, a
   // year-recap-share test walks a full year's keys against it).
   assert.equal(PRIVATE.test("holds"), true);
   assert.equal(PRIVATE.test("battles"), false);
+});
+
+test("a clan recap's public projection: the clan's facts, members by game name, never your part", () => {
+  const CLAN = "#0GQ2YRL";
+  const facts = {
+    year: 2026,
+    clan_tag: CLAN,
+    war: { weeks: 40, first_places: 39, since: "2026-02-10" },
+    lines: [{ player_tag: TAG, rung: "all_year", group: "all_year" }],
+    roster: { joined: { count: 0, players: [] }, promotions: [], moved_on: 3 },
+    awards: [{ player_tag: TAG, award: "War Champ", day: "2026-04-07" }],
+    your_part: { war_decks: 120 },
+    hold_until: "2026-12-30",
+    note: "a leader's note",
+  };
+  const out = publicClanRecap({
+    clan_tag: CLAN,
+    name: "Invented Clan",
+    badge_id: 16000000,
+    year: 2026,
+    facts,
+    your_part: { war_decks: 120 },
+    players: [{ tag: TAG, name: "Ada", nickname: "Ace" }],
+    cards: [{ id: 26000000, name: "Knight", level: 14 }],
+  });
+  assert.equal(out.id, "yr_clan_0GQ2YRL_2026");
+  assert.equal(out.kind, "year_recap");
+  assert.equal(out.subject_kind, "clan");
+  assert.deepEqual(out.subjects, [
+    { kind: "clan", tag: CLAN, name: "Invented Clan", badge_id: 16000000 },
+  ]);
+  assert.deepEqual(out.players, [{ tag: TAG, name: "Ada" }]);
+  assert.deepEqual(out.cards, [{ id: 26000000, name: "Knight" }]);
+  assert.equal(out.your_part, undefined);
+  assert.equal(out.recap.your_part, undefined);
+  assert.equal(out.recap.hold_until, undefined);
+  assert.equal(out.recap.note, undefined);
+  assert.deepEqual(out.recap.lines, facts.lines);
+  assert.deepEqual(out.recap.awards, facts.awards);
+  assert.equal(JSON.stringify(out).includes("Ace"), false);
+  assert.equal(publicClanRecap({ clan_tag: CLAN, year: 2026 }), null);
 });

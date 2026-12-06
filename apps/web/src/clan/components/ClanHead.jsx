@@ -80,6 +80,9 @@ export function ClanHead({ me, path, navigate, select, selecting }) {
   const who = you || role;
   const ruleChips = me.policy?.chips ?? [];
   const racing = raceChip(race);
+  // The year's tab shows only when the clan's recap is stored: Clan's me
+  // read says which year (2026-12-06).
+  const year = Number.isInteger(me.year_recap) ? me.year_recap : null;
   return (
     <header className="clan-head">
       <div className="clan-head__card">
@@ -166,7 +169,11 @@ export function ClanHead({ me, path, navigate, select, selecting }) {
           </Link>
         </div>
       ) : null}
-      <Tabs label="Clan" items={clanTabs(me)} value={tabOf(path) ?? ""} />
+      <Tabs
+        label="Clan"
+        items={clanTabs(me, { year })}
+        value={tabOf(path) ?? ""}
+      />
     </header>
   );
 }

@@ -145,3 +145,41 @@ export function publicRecap(recap) {
     ),
   };
 }
+
+/**
+ * A clan's year recap as a shared link shows it (0325, 2026-12-06): the
+ * clan's facts as the nightly run stored them, its current members' lines
+ * and roster by game name, the awards it granted them, and the war cards'
+ * names. Never `your_part` (the reader's own, computed when read), anyone
+ * who has left (the view, readClanRecapView, keeps current members only),
+ * or Clan state: the facts hold none, and the same key filter as every
+ * shared item runs over them all the same. Null without a subject, a year
+ * or facts.
+ */
+export function publicClanRecap(recap) {
+  const id = recapItemId("clan", recap?.clan_tag, recap?.year);
+  if (!id || !recap.facts || typeof recap.facts !== "object") return null;
+  // The reader's own part is theirs alone, never on a link.
+  const facts = { ...recap.facts };
+  delete facts.your_part;
+  return {
+    id,
+    kind: "year_recap",
+    year: recap.year,
+    subject_kind: "clan",
+    subject_tag: recap.clan_tag,
+    subjects: [
+      {
+        kind: "clan",
+        tag: recap.clan_tag,
+        ...(recap.name ? { name: recap.name } : {}),
+        ...(Number.isInteger(recap.badge_id)
+          ? { badge_id: recap.badge_id }
+          : {}),
+      },
+    ],
+    recap: clean(facts),
+    players: (recap.players ?? []).map((p) => pick(p, ["tag", "name"])),
+    cards: (recap.cards ?? []).map((c) => pick(c, ["id", "name"])),
+  };
+}

@@ -26,7 +26,13 @@ import {
   signedCount,
   trophyNet,
 } from "@elixir-mcp/ui/session-story";
-import { recapHeadlines, recapSince } from "@elixir-mcp/ui/year-recap";
+import {
+  clanRecapHeadlines,
+  clanRecapSince,
+  clanWeeksLegend,
+  recapHeadlines,
+  recapSince,
+} from "@elixir-mcp/ui/year-recap";
 
 const SHARE_WIDTH = 1200;
 const SHARE_HEIGHT = 630;
@@ -1082,10 +1088,116 @@ export function drawRecap(read, f) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">${out.join("\n")}</svg>`;
 }
 
+/** A clan's year recap (2026-12-06, after ShareClan): "Elixir · <year>",
+ *  the clan's name, up to four headline facts, a square for every war
+ *  week of the year (lavender for a Colosseum, filled for first place) and
+ *  the mark. Facts only: no member, rival or comparison. */
+export function drawClanRecap(read, f) {
+  const { item } = read;
+  const out = [GROUND];
+  out.push(
+    text(PAD, 66, `Elixir · ${item.year}`, {
+      family: "Clash",
+      size: 38,
+      fill: "url(#gold)",
+    }),
+  );
+  const clan = item.subjects?.find((s) => s.kind === "clan");
+  out.push(
+    text(PAD, 136, fit(clan?.name ?? clan?.tag ?? "A clan", f.bold, 44, 1090), {
+      size: 44,
+      weight: 700,
+      fill: C.ink,
+    }),
+  );
+  out.push(
+    text(PAD, 178, `The clan's ${item.year} in Elixir`, {
+      size: 26,
+      fill: C.link,
+    }),
+  );
+  const tileW = 300;
+  const tileH = 128;
+  clanRecapHeadlines(item.recap).forEach((h, k) => {
+    const x = PAD + (k % 2) * (tileW + 16);
+    const y = 212 + Math.floor(k / 2) * (tileH + 16);
+    out.push(
+      `<rect x="${x}" y="${y}" width="${tileW}" height="${tileH}" rx="16" fill="${C.panel}" stroke="${C.line}"/>`,
+    );
+    out.push(
+      text(x + 22, y + 66, fit(h.value, f.bold, 46, tileW - 44), {
+        size: 46,
+        weight: 700,
+        fill: C.ink,
+      }),
+    );
+    out.push(
+      text(x + 22, y + 102, fit(h.label, f.regular, 19, tileW - 44), {
+        size: 19,
+        fill: C.dim,
+      }),
+    );
+  });
+  const strip = (item.recap?.war?.strip ?? []).slice(0, 53);
+  if (strip.length) {
+    const per = 11;
+    const size = 26;
+    const gap = 8;
+    strip.forEach((w, k) => {
+      const x = 730 + (k % per) * (size + gap);
+      const y = 212 + Math.floor(k / per) * (size + gap);
+      // The war mode's pink, a Colosseum the accent's lavender (never
+      // gold, the brand's); a first place filled, any other week outlined.
+      const tone = w.colosseum ? C.link : MODE_DOT.war;
+      const fill = w.place === 1 ? tone : "none";
+      out.push(
+        `<rect x="${x + 1.5}" y="${y + 1.5}" width="${size - 3}" height="${size - 3}" rx="6" fill="${fill}" stroke="${tone}" stroke-width="3"/>`,
+      );
+    });
+    const rows = Math.ceil(strip.length / per);
+    wrap(clanWeeksLegend(item.year), f.regular, 17, 370)
+      .slice(0, 3)
+      .forEach((line, k) =>
+        out.push(
+          text(730, 212 + rows * (size + gap) + 22 + k * 24, line, {
+            size: 17,
+            fill: C.dim,
+          }),
+        ),
+      );
+  }
+  const since = clanRecapSince(item.recap);
+  out.push(
+    text(
+      PAD,
+      548,
+      fit(
+        [since ? `Since ${longDay(since)}` : null, "elixir.poapkings.com"]
+          .filter(Boolean)
+          .join(" · "),
+        f.regular,
+        19,
+        1090,
+      ),
+      { size: 19, fill: C.link },
+    ),
+  );
+  out.push(
+    text(PAD, 596, fit(DISCLAIMER, f.regular, 12, 1090), {
+      size: 12,
+      fill: C.dim,
+    }),
+  );
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">${out.join("\n")}</svg>`;
+}
+
 /** One item, no comments, history, reader identity or private Clan state. */
 export function drawItem(read, f) {
   const { item, url } = read;
-  if (item.kind === "year_recap") return drawRecap(read, f);
+  if (item.kind === "year_recap")
+    return item.subject_kind === "clan"
+      ? drawClanRecap(read, f)
+      : drawRecap(read, f);
   if (item.kind === "battle")
     return drawBattle(
       { ...item, battle: { ...item.battle, url, image: `${url}.png` } },
