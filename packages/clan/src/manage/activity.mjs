@@ -32,7 +32,7 @@ import {
   editorAnswer,
 } from "@elixir-mcp/clan-engine";
 import { ManageError } from "./error.mjs";
-import { rateWith, ratingsOf } from "./service.mjs";
+import { rateWith, ratingsOf } from "./ratings.mjs";
 import { ACTIVITY_USES_PER_DAY } from "./model.mjs";
 
 const LEADERS = new Set(["leader", "coLeader"]);

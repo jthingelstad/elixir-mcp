@@ -6,6 +6,8 @@ import { createHandler } from "@elixir-mcp/clan/handler.mjs";
 import { createMemoryLedger } from "@elixir-mcp/clan-state";
 import {
   createManageService,
+  ratingsOf,
+  rateWith,
   ManageError,
 } from "@elixir-mcp/clan/manage/service.mjs";
 import { createScout } from "@elixir-mcp/clan/manage/scout.mjs";
@@ -3391,4 +3393,17 @@ test("Home's needs: the top two of Actions' own order, only what this person can
   const ec = await leader(eh);
   const elder = (await api(eh, ec, "GET", "/api/clans/0QC8RCGY/home")).body;
   assert.ok(!elder.needs.some((n) => n.type === "removal"));
+});
+
+test("delivery ratings tolerate a failed history read and reject a malformed write", async () => {
+  const ratings = {
+    mine() {
+      throw new Error("unavailable");
+    },
+  };
+  assert.deepEqual(await ratingsOf(ratings, [{ ledger_id: "post-1" }]), {});
+  await assert.rejects(rateWith(ratings, "activity", "#CLAN", null), {
+    status: 400,
+    code: "bad_request",
+  });
 });
