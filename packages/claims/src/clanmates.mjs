@@ -1,6 +1,6 @@
 /** Automatic member connections are observed current roster facts. They are
  * never claims, follows, recording reasons, quota or notification settings. */
-import { blockedSql, visibleFriendSql } from "./blocks.mjs";
+import { blockedSql, visibleFriendSql } from "./block-visibility.mjs";
 
 const parameter = (value) => {
   if (!/^\$[1-9][0-9]*$/.test(value)) throw new Error("Expected SQL parameter");
