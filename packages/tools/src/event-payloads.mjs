@@ -36,8 +36,7 @@ function roleDirection(before, after) {
 const pick = (obj) =>
   Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
 
-/** The crossing battle as describeBattle wrote it (ingest/snapshots.mjs),
- *  for a batch of (battle_id, player_tag) pairs. */
+/** Look up the score and opponents for the crossing battles linked by ingest. */
 async function describeBattles(db, pairs) {
   if (pairs.length === 0) return new Map();
   const { rows } = await db.query(

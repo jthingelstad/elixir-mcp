@@ -859,8 +859,8 @@ export async function rankedFinishAfterBattles(
  */
 async function windowBattles(db, { playerTag, since, until }) {
   const { rows } = await db.query(
-    `select me.battle_id, me.battle_time, me.type, me.side, b.arena, b.league_number,
-            me.outcome, me.crowns, me.trophy_change, me.starting_trophies
+    `select me.battle_id, me.battle_time, me.type, b.arena, b.league_number,
+            me.outcome, me.trophy_change, me.starting_trophies
        from battle_participant me
        join battle b on b.battle_id = me.battle_id
       where me.player_tag = $1
@@ -869,47 +869,6 @@ async function windowBattles(db, { playerTag, since, until }) {
     [playerTag, since, until],
   );
   return rows;
-}
-
-/** The chosen battle as facts: who it was against, the score, the change. */
-async function describeBattle(db, playerTag, b) {
-  const { rows: others } = await db.query(
-    `select bp.player_tag, p.name, bp.side, bp.crowns, bp.starting_trophies
-       from battle_participant bp left join player p on p.player_tag = bp.player_tag
-      where bp.battle_id = $1 and bp.player_tag <> $2
-      order by bp.side, bp.player_tag`,
-    [b.battle_id, playerTag],
-  );
-  const opponents = others.filter((o) => o.side !== b.side);
-  const opponent =
-    opponents.length === 1
-      ? {
-          player_tag: opponents[0].player_tag,
-          name: opponents[0].name ?? null,
-          starting_trophies: opponents[0].starting_trophies ?? null,
-        }
-      : null;
-  return {
-    battle_id: b.battle_id,
-    battle_time: b.battle_time.toISOString(),
-    type: b.type,
-    opponent,
-    ...(opponent
-      ? {}
-      : {
-          opponents: opponents.map((o) => ({
-            player_tag: o.player_tag,
-            name: o.name ?? null,
-          })),
-        }),
-    crowns: b.crowns,
-    crowns_against: opponents[0]?.crowns ?? null,
-    trophy_change: b.trophy_change,
-    ...(typeof b.starting_trophies === "number" &&
-    typeof b.trophy_change === "number"
-      ? { trophies_after: b.starting_trophies + b.trophy_change }
-      : {}),
-  };
 }
 
 /** The first Trophy Road win whose result reaches `floor`. */
@@ -948,34 +907,31 @@ async function arenaFloor(db, battles, { arenaId, arenaName }) {
   return floors.length ? Math.min(...floors) : null;
 }
 
-async function promotionBattle(db, { playerTag, battles, arenaId, arenaName }) {
+async function promotionBattle(db, { battles, arenaId, arenaName }) {
   if (battles.length === 0) return null;
   const floor = await arenaFloor(db, battles, { arenaId, arenaName });
   if (floor === null) return null;
   const win = firstWinReaching(battles, floor);
   if (!win) return null;
-  return { ...(await describeBattle(db, playerTag, win)), arena_floor: floor };
+  return {
+    battle_id: win.battle_id,
+    battle_time: win.battle_time.toISOString(),
+    arena_floor: floor,
+  };
 }
 
-async function bandBattle(db, { playerTag, battles, band }) {
-  const win = firstWinReaching(battles, band);
-  return win ? describeBattle(db, playerTag, win) : null;
-}
-
-async function rankedBattle(db, { playerTag, battles, league }) {
+function rankedBattle(battles, league) {
   const stamped = battles.filter(
     (b) => b.type === "pathOfLegend" && b.league_number === league - 1,
   );
   const last = stamped.at(-1);
-  if (!last || last.outcome !== "win") return null;
-  return describeBattle(db, playerTag, last);
+  return last?.outcome === "win" ? last : null;
 }
 
-async function nthWinBattle(db, { playerTag, battles, prevWins, wins, step }) {
+function nthWinBattle(battles, { prevWins, wins, step }) {
   const won = battles.filter((b) => b.outcome === "win");
   if (won.length !== wins - prevWins) return null;
-  const nth = won[step - prevWins - 1];
-  return nth ? describeBattle(db, playerTag, nth) : null;
+  return won[step - prevWins - 1] ?? null;
 }
 
 /**
@@ -1069,7 +1025,6 @@ export async function arenaChangedMoment(
       until: windowEnd,
     }));
   const promotion = await promotionBattle(db, {
-    playerTag,
     battles: list,
     arenaId: to,
     arenaName: toName,
@@ -1122,7 +1077,6 @@ export async function pinArenaMoment(db, { playerTag, arenaName, fetchedAt }) {
     until: fetchedAt,
   });
   const promotion = await promotionBattle(db, {
-    playerTag,
     battles,
     arenaId: moment.arena_to,
     arenaName,
@@ -1179,8 +1133,11 @@ async function ledgerMilestones(
       windowStart,
       windowEnd: fetchedAt,
       receiptId,
-      occurredAt: battle?.battle_time ?? null,
-      payload: { ...extra, ...(battle ? { [key]: battle } : {}) },
+      occurredAt: battle?.battle_time.toISOString() ?? null,
+      payload: {
+        ...extra,
+        ...(battle ? { [key]: { battle_id: battle.battle_id } } : {}),
+      },
     });
 
   const arena = payload.arena?.id ?? null;
@@ -1200,11 +1157,7 @@ async function ledgerMilestones(
     const band =
       Math.floor(payload.bestTrophies / BEST_TROPHIES_BAND) *
       BEST_TROPHIES_BAND;
-    const crossing = await bandBattle(db, {
-      playerTag,
-      battles: await inWindow(),
-      band,
-    });
+    const crossing = firstWinReaching(await inWindow(), band);
     await pinned(
       "best_trophies_band",
       { best: payload.bestTrophies, band },
@@ -1215,9 +1168,7 @@ async function ledgerMilestones(
 
   if (crossed(prev.wins, payload.wins, CAREER_WINS_STEP)) {
     const step = Math.floor(payload.wins / CAREER_WINS_STEP) * CAREER_WINS_STEP;
-    const nth = await nthWinBattle(db, {
-      playerTag,
-      battles: await inWindow(),
+    const nth = nthWinBattle(await inWindow(), {
       prevWins: prev.wins,
       wins: payload.wins,
       step,
@@ -1274,11 +1225,7 @@ async function ledgerMilestones(
     typeof prev.pol_league === "number" &&
     league > prev.pol_league
   ) {
-    const promotion = await rankedBattle(db, {
-      playerTag,
-      battles: await inWindow(),
-      league,
-    });
+    const promotion = rankedBattle(await inWindow(), league);
     await pinned(
       "ranked_promotion",
       { from: prev.pol_league, to: league },
