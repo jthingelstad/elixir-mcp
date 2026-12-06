@@ -81,6 +81,7 @@ import {
 } from "@elixir-mcp/clan-engine";
 import { newId } from "@elixir-mcp/clan-state";
 import { createActionStore } from "./actions.mjs";
+import { ManageError } from "./error.mjs";
 import { createSharing } from "./sharing.mjs";
 import { createHash } from "node:crypto";
 import {
@@ -88,6 +89,8 @@ import {
   historyGaps,
   memberHeader,
 } from "./member-history.mjs";
+
+export { ManageError };
 
 export const EVALUATION_TTL_MS = 5 * 60_000;
 const PARTICIPATION_WEEKS = 8;
@@ -101,15 +104,6 @@ const DECLINE_REASONS = [
 const LEADERS = new Set(["leader", "coLeader"]);
 const ELDER_PLUS = new Set(["leader", "coLeader", "elder"]);
 const DAY_MS = 86400_000;
-
-export class ManageError extends Error {
-  constructor(status, code, message, detail = null) {
-    super(message ?? code);
-    this.status = status;
-    this.code = code;
-    this.detail = detail;
-  }
-}
 
 /** The viewer's ratings of a delivery history's posts, `{ledger_id:
  *  {rating, feedback_id}}`; none when the host gave no `ratings` or it

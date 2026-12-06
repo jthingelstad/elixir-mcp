@@ -2,7 +2,7 @@
  * The HTTP handler proves the caller's clan; the roster proves the subject.
  * Project only facts in the current observed stint, never private Clan state. */
 import { normalizeTag } from "./gate.mjs";
-import { ManageError } from "./manage/service.mjs";
+import { ManageError } from "./manage/error.mjs";
 
 const iso = (value) =>
   typeof value === "string" && Number.isFinite(Date.parse(value))

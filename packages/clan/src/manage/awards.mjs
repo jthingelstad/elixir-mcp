@@ -23,12 +23,8 @@ import {
   awardAnnouncementParts,
   validateAwards,
 } from "@elixir-mcp/clan-engine";
-import {
-  ManageError,
-  EVALUATION_TTL_MS,
-  noteClanSize,
-  tooFewMembers,
-} from "./service.mjs";
+import { ManageError } from "./error.mjs";
+import { EVALUATION_TTL_MS, noteClanSize, tooFewMembers } from "./service.mjs";
 import { MIN_MEMBERS } from "@elixir-mcp/clan-engine";
 import { createActionStore } from "./actions.mjs";
 import { createHash } from "node:crypto";

@@ -26,7 +26,8 @@ import {
   validateCopy,
   validatePitch,
 } from "@elixir-mcp/clan-engine";
-import { ManageError, fetchRoster } from "./service.mjs";
+import { ManageError } from "./error.mjs";
+import { fetchRoster } from "./service.mjs";
 
 export const FACTS_TTL_MS = 6 * 3600_000;
 /** A leader's refresh is floored: live reads are quota. */

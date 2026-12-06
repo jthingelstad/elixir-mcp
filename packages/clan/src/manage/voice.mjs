@@ -18,7 +18,7 @@
  */
 
 import { VOICE_MAX, tidyVoice } from "@elixir-mcp/clan-engine";
-import { ManageError } from "./service.mjs";
+import { ManageError } from "./error.mjs";
 
 const LEADERS = new Set(["leader", "coLeader"]);
 

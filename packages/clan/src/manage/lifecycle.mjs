@@ -7,7 +7,7 @@ import {
   openRemovalAtLeave,
   validTribute,
 } from "@elixir-mcp/clan-engine";
-import { ManageError } from "./service.mjs";
+import { ManageError } from "./error.mjs";
 
 const iso = (t) => new Date(t).toISOString();
 const roleFor = { promotion: "member", demotion: "elder" };
