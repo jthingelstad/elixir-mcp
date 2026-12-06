@@ -4,6 +4,7 @@ import { cp, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { parseDocument } from "yaml";
 import {
   argumentRefusal,
   parseDeployArgs,
@@ -37,11 +38,37 @@ import {
   webBuildParameters,
 } from "../../../infra/scripts/parameters.mjs";
 
-const templateUrl = new URL("../../../infra/template.yaml", import.meta.url);
+const template = await readFile(
+  new URL("../../../infra/template.yaml", import.meta.url),
+  "utf8",
+);
+const document = parseDocument(template);
+assert.deepEqual(document.errors, []);
+const resources = document.get("Resources");
+
+function resourceNode(logicalId) {
+  const node = resources.get(logicalId);
+  assert.ok(node, `missing CloudFormation resource ${logicalId}`);
+  return node;
+}
+
+// Keep CloudFormation's intrinsic tags and block scalars verbatim for source assertions.
+function sourceOf(node) {
+  const [start, end] = node.range;
+  return template.slice(start, end);
+}
+
+const distributionConfig = resourceNode("SiteDistribution").getIn([
+  "Properties",
+  "DistributionConfig",
+]);
+
+function resource(logicalId) {
+  return sourceOf(resourceNode(logicalId));
+}
 
 test("the model relay can distinguish unwritten replies without reading other outbox bodies", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const role = resource(template, "EmailRelayRole", "EmailRelayFunction");
+  const role = resource("EmailRelayRole");
   assert.match(
     role,
     /Action: s3:ListBucket\n\s+Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-\$\{AWS::AccountId\}\n\s+Condition:\n\s+StringLike:\n\s+s3:prefix:\n\s+- clan-model\/reply\/\*\n\s+- clan-model\/claim\/\*\n\s+- clan-discord\/reply\/\*\n\s+- clan-discord\/claim\/\*\n\s+- timeline-discord-state\/\*\n\s+NumericLessThanEquals:\n\s+s3:max-keys: "1"/,
@@ -71,60 +98,49 @@ test("the model relay can distinguish unwritten replies without reading other ou
   );
 });
 
-function resource(template, logicalId, nextLogicalId) {
-  return template.slice(
-    template.indexOf(`  ${logicalId}:`),
-    template.indexOf(`  ${nextLogicalId}:`),
-  );
-}
-
 test("SQS visibility outlasts each Lambda timeout by six times", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const emailQueue = resource(template, "EmailQueue", "EmailDlq");
-
-  assert.match(emailQueue, /^      VisibilityTimeout: 360$/m);
-  for (const [queue, next] of [
-    ["ClanModelQueue", "EmailDlq"],
-    ["TimelineSyncQueue", "TimelineHoldQueue"],
-    ["TimelineHoldQueue", "TimelineSyncDlq"],
-    ["TimelineDiscordQueue", "TimelineDiscordDlq"],
-  ])
-    assert.match(
-      resource(template, queue, next),
-      /^      VisibilityTimeout: 360$/m,
+  for (const queue of [
+    "EmailQueue",
+    "ClanModelQueue",
+    "TimelineSyncQueue",
+    "TimelineHoldQueue",
+    "TimelineDiscordQueue",
+  ]) {
+    assert.equal(
+      resourceNode(queue).getIn(["Properties", "VisibilityTimeout"]),
+      360,
       queue,
     );
+  }
   assert.doesNotMatch(template, /^  Editor(?:Function|Queue|EventSource):/m);
   // A clan's held stories (2026-10-11): five minutes on their own queue,
   // into the sync's dead letters, read by the same function.
-  const hold = resource(template, "TimelineHoldQueue", "TimelineSyncDlq");
+  const hold = resource("TimelineHoldQueue");
   assert.match(hold, /^      DelaySeconds: 300$/m);
   assert.match(hold, /deadLetterTargetArn: !GetAtt TimelineSyncDlq\.Arn/);
   assert.match(
-    resource(template, "TimelineHoldEventSource", "TimelineEditorEventSource"),
+    resource("TimelineHoldEventSource"),
     /FunctionName: !Ref TimelineSyncFunction\n\s+EventSourceArn: !GetAtt TimelineHoldQueue\.Arn/,
   );
   // A clan whose own model edits (2026-10-11): its own queue, one clan
   // an invocation, into the sync's dead letters; the function has room
   // for three rounds of 50 s and the queue hides a message longer.
-  const editor = resource(template, "TimelineEditorQueue", "TimelineSyncDlq");
-  assert.match(editor, /^      VisibilityTimeout: 360$/m);
+  const editor = resource("TimelineEditorQueue");
+  assert.equal(
+    resourceNode("TimelineEditorQueue").getIn([
+      "Properties",
+      "VisibilityTimeout",
+    ]),
+    360,
+  );
   assert.doesNotMatch(editor, /DelaySeconds/);
   assert.match(editor, /deadLetterTargetArn: !GetAtt TimelineSyncDlq\.Arn/);
-  const mapping = resource(
-    template,
-    "TimelineEditorEventSource",
-    "MigrateLogGroup",
-  );
+  const mapping = resource("TimelineEditorEventSource");
   assert.match(
     mapping,
     /FunctionName: !Ref TimelineSyncFunction\n\s+EventSourceArn: !GetAtt TimelineEditorQueue\.Arn\n\s+BatchSize: 1$/m,
   );
-  const fn = resource(
-    template,
-    "TimelineSyncFunction",
-    "TimelineSyncEventSource",
-  );
+  const fn = resource("TimelineSyncFunction");
   const timeout = Number(/^ +(?:Timeout|TimeoutSeconds): (\d+)$/m.exec(fn)[1]);
   assert.ok(timeout >= 3 * 50 + 25 && timeout < 360, `timeout ${timeout}`);
   assert.match(
@@ -136,12 +152,7 @@ test("SQS visibility outlasts each Lambda timeout by six times", async () => {
 test("the clan's model requests have a queue of their own, one request a relay run, inside the relay's timeout", async () => {
   // 2026-10-11: a leader's draft may wait 50 s for the provider
   // (`DEFERRED_RELAY_MS`); batched with mail it could outlast the run.
-  const template = await readFile(templateUrl, "utf8");
-  const mapping = resource(
-    template,
-    "ClanModelEventSource",
-    "TimelineDiscordEventSource",
-  );
+  const mapping = resource("ClanModelEventSource");
   assert.match(mapping, /EventSourceArn: !GetAtt ClanModelQueue\.Arn/);
   assert.match(mapping, /^      BatchSize: 1$/m);
   assert.match(
@@ -152,7 +163,7 @@ test("the clan's model requests have a queue of their own, one request a relay r
     template,
     /Queue: !GetAtt EmailQueue\.Arn\n\s+Filter:\n\s+S3Key: \{ Rules: \[\{ Name: prefix, Value: clan-model\//,
   );
-  const relay = resource(template, "EmailRelayFunction", "EmailEventSource");
+  const relay = resource("EmailRelayFunction");
   const timeout = Number(
     /^ +(?:Timeout|TimeoutSeconds): (\d+)$/m.exec(relay)[1],
   );
@@ -172,18 +183,11 @@ test("the clan's model requests have a queue of their own, one request a relay r
 });
 
 test("database-facing Lambda concurrency remains bounded", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const expected = [
-    ["SchedulerFunction", "SchedulerRule", 1],
-    ["MigrateFunction", "JobsLogGroup", 1],
-    ["JobsFunction", "EmailClanReportRule", 1],
-  ];
-
-  for (const [logicalId, nextLogicalId, concurrency] of expected) {
-    assert.match(
-      resource(template, logicalId, nextLogicalId),
-      new RegExp(`^      ReservedConcurrentExecutions: ${concurrency}$`, "m"),
-      logicalId,
+  for (const id of ["SchedulerFunction", "MigrateFunction", "JobsFunction"]) {
+    assert.equal(
+      resourceNode(id).getIn(["Properties", "ReservedConcurrentExecutions"]),
+      1,
+      id,
     );
   }
 });
@@ -191,12 +195,12 @@ test("database-facing Lambda concurrency remains bounded", async () => {
 test("the jobs Lambda's async retries are stated: two, inside an hour", async () => {
   // Review 2026-09-27 §6.7: a mail run that stops short of its
   // recipients fails on purpose, and the retry carries on from the ledger.
-  const template = await readFile(templateUrl, "utf8");
-  const block = resource(template, "JobsInvokeConfig", "EditorLogGroup");
+  const block = resource("JobsInvokeConfig");
   assert.match(block, /Type: AWS::Lambda::EventInvokeConfig/);
   assert.match(block, /FunctionName: !Ref JobsFunction/);
-  assert.match(block, /^      MaximumEventAgeInSeconds: 3600$/m);
-  assert.match(block, /^      MaximumRetryAttempts: 2$/m);
+  const props = resourceNode("JobsInvokeConfig").get("Properties");
+  assert.equal(props.get("MaximumEventAgeInSeconds"), 3600);
+  assert.equal(props.get("MaximumRetryAttempts"), 2);
 });
 
 test("every database-facing Lambda names its connections and bounds its statements under its own timeout", async () => {
@@ -204,22 +208,17 @@ test("every database-facing Lambda names its connections and bounds its statemen
   // application_name and, the invoker's budget aside, no statement bound,
   // so a statement a Lambda abandoned ran on (0099, 2026-09-15; two `pop`
   // backends of 42 and 57 minutes, 2026-09-18).
-  const template = await readFile(templateUrl, "utf8");
   const functions = [
-    ["WebApiWebRevision", "CollectorLogGroup", "elixir-mcp-web-api"],
-    ["CollectorWebRevision", "McpLogGroup", "elixir-mcp-collector"],
-    ["McpWebRevision", "SchedulerLogGroup", "elixir-mcp-mcp"],
-    ["SchedulerFunction", "SchedulerRule", "elixir-mcp-scheduler"],
-    ["MigrateFunction", "JobsLogGroup", "elixir-mcp-migrate"],
-    ["JobsFunction", "EmailClanReportRule", "elixir-mcp-jobs"],
-    [
-      "TimelineSyncFunction",
-      "TimelineSyncEventSource",
-      "elixir-mcp-timeline-sync",
-    ],
+    ["WebApiWebRevision", "elixir-mcp-web-api"],
+    ["CollectorWebRevision", "elixir-mcp-collector"],
+    ["McpWebRevision", "elixir-mcp-mcp"],
+    ["SchedulerFunction", "elixir-mcp-scheduler"],
+    ["MigrateFunction", "elixir-mcp-migrate"],
+    ["JobsFunction", "elixir-mcp-jobs"],
+    ["TimelineSyncFunction", "elixir-mcp-timeline-sync"],
   ];
-  for (const [logicalId, nextLogicalId, name] of functions) {
-    const block = resource(template, logicalId, nextLogicalId);
+  for (const [logicalId, name] of functions) {
+    const block = resource(logicalId);
     assert.match(block, /DATABASE_URL:/, logicalId);
     assert.match(
       block,
@@ -252,11 +251,10 @@ test("every database-facing Lambda names its connections and bounds its statemen
 });
 
 test("the collector door is its own function, role and route on the site API (2026-09-29)", async () => {
-  const template = await readFile(templateUrl, "utf8");
   // The role puts payloads, mail and the timeline sync's wakes and
   // nothing else: a write-once put needs no read, and the door lists
   // nothing.
-  const role = resource(template, "CollectorRole", "McpRole");
+  const role = resource("CollectorRole");
   assert.match(role, /RoleName: elixir-mcp-collector\n/);
   assert.deepEqual(
     [...role.matchAll(/^ {16}Action: (.+)$/gm)].map((m) => m[1]),
@@ -272,10 +270,10 @@ test("the collector door is its own function, role and route on the site API (20
   );
   assert.match(role, /elixir-mcp-outbox-\$\{AWS::AccountId\}\/email\/\*\n/);
   assert.match(
-    resource(template, "CollectorWebRevision", "McpLogGroup"),
+    resource("CollectorWebRevision"),
     /ExecutionRoleArn: !GetAtt CollectorRole\.Arn/,
   );
-  const behaviours = cacheBehaviours(template);
+  const behaviours = cacheBehaviours();
   const collector = behaviours.find(
     ([path]) => path === "/api/collector/*",
   )?.[1];
@@ -284,11 +282,7 @@ test("the collector door is its own function, role and route on the site API (20
     behaviours.findIndex(([p]) => p === "/api/collector/*") <
       behaviours.findIndex(([p]) => p === "/api/*"),
   );
-  const endpoint = resource(
-    template,
-    "CollectorWebEndpoint",
-    "CollectorLocalLogGroup",
-  );
+  const endpoint = resource("CollectorWebEndpoint");
   assert.match(endpoint, /AuthType: IamAuth/);
   assert.match(endpoint, /EndpointType: HomeRegion/);
   assert.match(endpoint, /RevisionId: !GetAtt CollectorWebRevision.RevisionId/);
@@ -297,15 +291,12 @@ test("the collector door is its own function, role and route on the site API (20
   assert.doesNotMatch(template, /^  SubmitIngestErrorAlarm:/m);
   // The writer sends If-None-Match before the policy demands it.
   assert.match(
-    resource(template, "ArchiveBucketPolicy", "GlueArchiveDatabase"),
+    resource("ArchiveBucketPolicy"),
     /DependsOn: CollectorWebFunction\n/,
   );
   // The web-api no longer serves the door (2026-09-29): no payloads/
   // grant on its role, and no ingest filter on its log.
-  assert.doesNotMatch(
-    resource(template, "WebApiRole", "CollectorRole"),
-    /\$\{Arn\}\/payloads\//,
-  );
+  assert.doesNotMatch(resource("WebApiRole"), /\$\{Arn\}\/payloads\//);
   assert.doesNotMatch(template, /^  SubmitIngestErrorFilter:/m);
   assert.doesNotMatch(
     template,
@@ -855,12 +846,7 @@ test("ci gate: a run not yet created or still going is waited for, up to the dea
 });
 
 test("the failures the doors handle themselves are counted (#71)", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const filter = resource(
-    template,
-    "McpHandledFailureFilter",
-    "WebApiHandledFailureFilter",
-  );
+  const filter = resource("McpHandledFailureFilter");
   assert.match(filter, /LogGroupName: !Ref McpLogGroup/);
   assert.match(filter, /"tool_failed_unexpectedly"/);
   assert.match(filter, /"db_connect_failed"/);
@@ -868,22 +854,16 @@ test("the failures the doors handle themselves are counted (#71)", async () => {
 });
 
 /** Every alarm resource in the template, by logical id. */
-function alarms(template) {
-  const found = new Map();
-  const heads = [
-    ...template.matchAll(/^  (\w+):\n    Type: AWS::CloudWatch::Alarm\n/gm),
-  ];
-  for (const head of heads) {
-    const rest = template.slice(head.index + head[0].length);
-    const end = rest.search(/^(  \w+:$|\S)/m);
-    found.set(head[1], head[0] + (end === -1 ? rest : rest.slice(0, end)));
-  }
-  return found;
+function alarms() {
+  return new Map(
+    resources.items
+      .filter(({ value }) => value.get("Type") === "AWS::CloudWatch::Alarm")
+      .map(({ key, value }) => [key.value, sourceOf(value)]),
+  );
 }
 
 test("the stack keeps two alarms, and each pages the ops queue (2026-11-03, 2026-11-30)", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const all = alarms(template);
+  const all = alarms();
   // The account keeps alarms only where someone acts on them (Jamie,
   // 2026-11-03): the first two are Elixir's since then. Database free
   // storage moved to otto-ops' hourly check-cloud-metrics the same day.
@@ -925,12 +905,7 @@ test("the stack keeps two alarms, and each pages the ops queue (2026-11-03, 2026
 });
 
 test("a sign-in mail Turnstile drops at the relay is counted, with no alarm of its own (2026-11-28, 2026-11-30)", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const filter = resource(
-    template,
-    "TurnstileMailDroppedFilter",
-    "McpDurationFilter",
-  );
+  const filter = resource("TurnstileMailDroppedFilter");
   assert.match(filter, /LogGroupName: !Ref EmailRelayLogGroup/);
   // The pattern itself is held to the relay's real lines in
   // services/email-relay/test/turnstile.test.mjs.
@@ -941,28 +916,22 @@ test("a sign-in mail Turnstile drops at the relay is counted, with no alarm of i
   // The metric is counted each day by otto-ops' check-cloud-metrics
   // (log_metrics in its config/cloud-metrics.yaml). Its CloudWatch alarm
   // was removed on 2026-11-30 and none comes back.
-  assert.equal(alarms(template).has("TurnstileMailDroppedAlarm"), false);
+  assert.equal(alarms().has("TurnstileMailDroppedAlarm"), false);
   assert.doesNotMatch(template, /elixir-mcp-turnstile-mail-dropped/);
   // Counting never changes the mode: enforce is its own decision.
-  assert.match(
-    resource(template, "TurnstileMode", "SecretEpoch"),
-    /^    Default: observe$/m,
+  assert.equal(
+    document.getIn(["Parameters", "TurnstileMode", "Default"]),
+    "observe",
   );
 });
 
 test("the stack owns no CloudWatch dashboard; Grafana on Otto reads its metrics (2026-11-02)", async () => {
-  const template = await readFile(templateUrl, "utf8");
   assert.doesNotMatch(template, /AWS::CloudWatch::Dashboard/);
   assert.doesNotMatch(template, /^  OpsDashboard:$/m);
 });
 
 test("the distribution carries the shared edge web ACL, imported from projects-sysadmin (2026-11-02)", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const distribution = resource(
-    template,
-    "SiteDistribution",
-    "WebAccessLogGroup",
-  );
+  const distribution = resource("SiteDistribution");
   assert.match(
     distribution,
     /^        WebACLId: !ImportValue edge-waf-WebAclArn$/m,
@@ -972,8 +941,7 @@ test("the distribution carries the shared edge web ACL, imported from projects-s
 });
 
 test("checkpoints every fifteen minutes, on the parameter group the database already has (2026-10-21)", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const group = resource(template, "DbParameterGroup", "DbPostgresLogGroup");
+  const group = resource("DbParameterGroup");
   assert.match(group, /^        checkpoint_timeout: 900$/m);
   // Description and Family replace the group, and a new group reaches
   // the instance only at a reboot: neither moves with a parameter.
@@ -986,8 +954,7 @@ test("checkpoints every fifteen minutes, on the parameter group the database alr
 });
 
 test("the micro's shared buffers are pinned at 128 MB, under RDS's quarter of memory (2026-12-02, #1285)", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const group = resource(template, "DbParameterGroup", "DbPostgresLogGroup");
+  const group = resource("DbParameterGroup");
   // 16,384 pages of 8 kB. RDS's own value on the micro is 23,081 (180
   // MB), which left too little for six to ten new backends at once.
   assert.match(group, /^        shared_buffers: 16384$/m);
@@ -996,18 +963,13 @@ test("the micro's shared buffers are pinned at 128 MB, under RDS's quarter of me
 });
 
 test("CloudFront access logs reach CloudWatch for 24 months, without IP or query (2026-10-28)", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const group = resource(template, "WebAccessLogGroup", "WebAccessLogSource");
+  const group = resource("WebAccessLogGroup");
   assert.match(group, /^      LogGroupName: \/elixir-mcp\/web-access$/m);
   assert.match(group, /^      RetentionInDays: 731$/m);
-  const source = resource(
-    template,
-    "WebAccessLogSource",
-    "WebAccessLogDestination",
-  );
+  const source = resource("WebAccessLogSource");
   assert.match(source, /^      LogType: ACCESS_LOGS$/m);
   assert.match(source, /distribution\/\$\{SiteDistribution\}$/m);
-  const delivery = resource(template, "WebAccessLogDelivery", "SpaRouter");
+  const delivery = resource("WebAccessLogDelivery");
   const fields = [...delivery.matchAll(/^        - (.+)$/gm)].map((m) => m[1]);
   assert.deepEqual(fields, [
     "timestamp(ms)",
@@ -1023,12 +985,7 @@ test("CloudFront access logs reach CloudWatch for 24 months, without IP or query
 });
 
 test("the legacy S3 edge log is retired: no client IP or query string kept (2026-10-28)", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const distribution = resource(
-    template,
-    "SiteDistribution",
-    "WebAccessLogGroup",
-  );
+  const distribution = resource("SiteDistribution");
   // Standard logging v2 (WebAccessLogDelivery) is the only access log;
   // the legacy Logging block wrote client IPs and query strings to S3.
   assert.match(distribution, /^        Comment: elixir\.poapkings\.com$/m);
@@ -1037,7 +994,6 @@ test("the legacy S3 edge log is retired: no client IP or query string kept (2026
 });
 
 test("the database connections verify the server against the bundled RDS roots (#71)", async () => {
-  const template = await readFile(templateUrl, "utf8");
   const urls = template.match(/^          DATABASE_URL: .+$/gm) ?? [];
   assert.equal(urls.length, 7);
   for (const url of urls) assert.match(url, /\?sslmode=verify-full"$/, url);
@@ -1068,12 +1024,10 @@ test("the database connections verify the server against the bundled RDS roots (
 });
 
 test("secrets rotate without a sign-out: previous values and the epoch are wired (#71)", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const block = (id, next) => resource(template, id, next);
-  const webApi = block("WebApiWebRevision", "CollectorLogGroup");
-  const collector = block("CollectorWebRevision", "McpLogGroup");
-  const mcp = block("McpWebRevision", "SchedulerLogGroup");
-  const jobs = block("JobsFunction", "EmailClanReportRule");
+  const webApi = resource("WebApiWebRevision");
+  const collector = resource("CollectorWebRevision");
+  const mcp = resource("McpWebRevision");
+  const jobs = resource("JobsFunction");
   for (const door of [webApi, mcp]) {
     assert.match(
       door,
@@ -1104,16 +1058,11 @@ test("secrets rotate without a sign-out: previous values and the epoch are wired
       .length,
     8,
   );
-  assert.match(
-    template.slice(
-      template.indexOf("  SiteDistribution:"),
-      template.indexOf(
-        "    Properties:",
-        template.indexOf("  SiteDistribution:"),
-      ),
-    ),
-    /DependsOn: \[WebApiWebEndpoint, McpWebEndpoint, CollectorWebEndpoint\]/,
-  );
+  assert.deepEqual(resourceNode("SiteDistribution").get("DependsOn").toJSON(), [
+    "WebApiWebEndpoint",
+    "McpWebEndpoint",
+    "CollectorWebEndpoint",
+  ]);
   for (const key of [
     "OriginSecretPrevious",
     "SessionSecretPreviousInSecret",
@@ -1178,20 +1127,13 @@ test("a preserved parameter's first deploy takes its default; a rotation carries
 });
 
 test("every stack parameter has exactly one deploy classification", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const parameters = template
-    .split("\nParameters:\n")[1]
-    .split("\nConditions:\n")[0];
-  const names = [...parameters.matchAll(/^  ([A-Za-z0-9]+):$/gm)].map(
-    (m) => m[1],
-  );
+  const names = document.get("Parameters").items.map(({ key }) => key.value);
   const classified = [...REQUIRED_PARAMETERS, ...PRESERVED_PARAMETERS];
   assert.equal(new Set(classified).size, classified.length);
   assert.deepEqual(names.sort(), classified.sort());
 });
 
 test("native bundle identity changes only its own revision; shared configuration remains a dependency", async () => {
-  const template = await readFile(templateUrl, "utf8");
   const codeKeys = {
     "web-api": "code/web-api/one.zip",
     mcp: "code/mcp/one.zip",
@@ -1199,9 +1141,9 @@ test("native bundle identity changes only its own revision; shared configuration
   };
   const first = webBuildParameters(codeKeys);
   const doors = [
-    ["WebApi", "web-api", "CollectorLogGroup"],
-    ["Mcp", "mcp", "SchedulerLogGroup"],
-    ["Collector", "collector", "McpLogGroup"],
+    ["WebApi", "web-api"],
+    ["Mcp", "mcp"],
+    ["Collector", "collector"],
   ];
   for (const [door, name] of doors) {
     assert.match(first[`${door}Build`], /^[0-9a-f]{16}$/);
@@ -1213,8 +1155,8 @@ test("native bundle identity changes only its own revision; shared configuration
       (key) => first[key] !== next[key],
     );
     assert.deepEqual(changed, [`${door}Build`]);
-    for (const [otherDoor, , end] of doors) {
-      const revision = resource(template, `${otherDoor}WebRevision`, end);
+    for (const [otherDoor] of doors) {
+      const revision = resource(`${otherDoor}WebRevision`);
       assert.match(revision, new RegExp(`Description: !Ref ${otherDoor}Build`));
       assert.match(revision, new RegExp(`APP_BUILD: !Ref ${otherDoor}Build`));
       assert.equal(
@@ -1240,23 +1182,16 @@ test("native bundle identity changes only its own revision; shared configuration
 });
 
 /** The distribution's ordered cache behaviours, as [path, block] pairs. */
-function cacheBehaviours(template) {
-  const start = template.indexOf("        CacheBehaviors:");
-  const end = template.indexOf("\n  SpaRouter:", start);
-  return template
-    .slice(start, end)
-    .split("\n          - PathPattern: ")
-    .slice(1)
-    .map((block) => [block.slice(0, block.indexOf("\n")).trim(), block]);
+function cacheBehaviours() {
+  const behaviours = distributionConfig.get("CacheBehaviors");
+  return behaviours.items.map((node) => [
+    node.get("PathPattern"),
+    sourceOf(node),
+  ]);
 }
 
 test("the edge preserves no-referrer for shared HTML, API and PNG, with the usual fallback", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const security = resource(
-    template,
-    "SecurityHeadersPolicy",
-    "SiteDistribution",
-  );
+  const security = resource("SecurityHeadersPolicy");
   const match =
     /ReferrerPolicy:\n\s+Override: (true|false)\n\s+ReferrerPolicy: (\S+)/.exec(
       security,
@@ -1270,7 +1205,7 @@ test("the edge preserves no-referrer for shared HTML, API and PNG, with the usua
   // https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-cloudfront-responseheaderspolicy-referrerpolicy.html
   const edgeHeader = (originHeader) =>
     override || !originHeader ? fallback : originHeader;
-  const behaviours = cacheBehaviours(template);
+  const behaviours = cacheBehaviours();
   for (const path of [
     "/share/abcdefghijklmnopqrstuvwx",
     "/share/abcdefghijklmnopqrstuvwx.png",
@@ -1310,11 +1245,13 @@ const CACHING_OPTIMIZED = "658327ea-f89d-4fab-a63d-7e88639e58f6";
 
 test("the static router only resolves documents; native app behaviors bypass it", async () => {
   const { runInNewContext } = await import("node:vm");
-  const template = await readFile(templateUrl, "utf8");
-  const router = resource(template, "SpaRouter", "OauthQueryNormalizer");
+  const router = resource("SpaRouter");
   assert.match(router, /Name: elixir-mcp-spa-router/);
   assert.doesNotMatch(router, /app\.html|key === '\/(?:console|clan|ladder)'/);
-  const source = router.split("FunctionCode: |\n")[1].split("\n  #")[0];
+  const source = resourceNode("SpaRouter").getIn([
+    "Properties",
+    "FunctionCode",
+  ]);
   const handler = runInNewContext(`${source}\nhandler`);
   for (const [uri, document] of [
     ["/", "/index.html"],
@@ -1327,7 +1264,7 @@ test("the static router only resolves documents; native app behaviors bypass it"
     assert.equal(handler({ request }), request);
     assert.equal(request.uri, document);
   }
-  const behaviors = cacheBehaviours(template);
+  const behaviors = cacheBehaviours();
   for (const root of ["home", "timeline", "settings", "clan"])
     for (const pattern of [`/${root}`, `/${root}/*`]) {
       const behavior = behaviors.find(([path]) => path === pattern)?.[1];
@@ -1353,9 +1290,10 @@ test("the static router only resolves documents; native app behaviors bypass it"
 
 test("the static router answers scanner paths 404 itself; documents and files pass (#451)", async () => {
   const { runInNewContext } = await import("node:vm");
-  const template = await readFile(templateUrl, "utf8");
-  const router = resource(template, "SpaRouter", "OauthQueryNormalizer");
-  const source = router.split("FunctionCode: |\n")[1].split("\n  #")[0];
+  const source = resourceNode("SpaRouter").getIn([
+    "Properties",
+    "FunctionCode",
+  ]);
   const handler = runInNewContext(`${source}\nhandler`);
   // Read off the web API's 404s for the week to 10-21.
   for (const uri of [
@@ -1437,8 +1375,7 @@ test("the static router answers scanner paths 404 itself; documents and files pa
 });
 
 test("every behaviour compresses; only identical-for-everyone reads are cached (2026-10-21)", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const behaviours = cacheBehaviours(template);
+  const behaviours = cacheBehaviours();
   for (const [path, block] of behaviours)
     assert.match(block, /\n\s+Compress: true\n/, `${path} compresses`);
   const cached = behaviours.filter(([, block]) =>
@@ -1470,8 +1407,7 @@ test("every behaviour compresses; only identical-for-everyone reads are cached (
 });
 
 test("every public read is cached at the edge by one /api/public/* behaviour (#73)", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const behaviours = cacheBehaviours(template);
+  const behaviours = cacheBehaviours();
   const paths = behaviours.map(([p]) => p);
   // CloudFront takes the FIRST pattern that matches, so the public
   // behaviour must come before the CachingDisabled /api/v1/* and /api/*.
@@ -1497,8 +1433,7 @@ test("every public read is cached at the edge by one /api/public/* behaviour (#7
 });
 
 test("Clan always uses the shared account door and never falls back to the retired runtime", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const behaviours = cacheBehaviours(template);
+  const behaviours = cacheBehaviours();
   const paths = behaviours.map(([p]) => p);
   // Clan is part of Elixir: /api/clan/* is the site API's own /api/*
   // behaviour, with no behaviour of its own and none before /api/* that
@@ -1517,18 +1452,10 @@ test("Clan always uses the shared account door and never falls back to the retir
   );
   // Clan's own feedback lane retired into the one system (0204).
   assert.doesNotMatch(template, /ClanMaintainerTags|CLAN_MAINTAINER_TAGS/);
-  const shared = resource(
-    template,
-    "SiteApiOriginRequestPolicy",
-    "OauthAuthorizeOriginRequestPolicy",
-  );
+  const shared = resource("SiteApiOriginRequestPolicy");
   assert.match(shared, /CookiesConfig: \{ CookieBehavior: all \}/);
   assert.match(shared, /x-elixir-client/);
-  const external = resource(
-    template,
-    "McpOriginRequestPolicy",
-    "SecurityHeadersPolicy",
-  );
+  const external = resource("McpOriginRequestPolicy");
   assert.match(external, /CookieBehavior: none/);
   // The app takes two patterns, never /clan*, which would take /clans.
   assert.deepEqual(
@@ -1543,12 +1470,11 @@ test("Clan always uses the shared account door and never falls back to the retir
 // not part of the cache key; the one cache policy these behaviours use
 // keys on Authorization alone, so the new headers split no cache.
 test("both cookie doors are sent origin and sec-fetch-site, within CloudFront's ten", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  for (const [policy, next] of [
-    ["SiteApiOriginRequestPolicy", "OauthAuthorizeOriginRequestPolicy"],
-    ["OauthAuthorizeOriginRequestPolicy", "McpOriginRequestPolicy"],
+  for (const policy of [
+    "SiteApiOriginRequestPolicy",
+    "OauthAuthorizeOriginRequestPolicy",
   ]) {
-    const block = resource(template, policy, next);
+    const block = resource(policy);
     const list = /Headers:\s*\[([^\]]*)\]/.exec(block);
     assert.ok(list, policy);
     const headers = list[1]
@@ -1559,16 +1485,10 @@ test("both cookie doors are sent origin and sec-fetch-site, within CloudFront's 
     assert.ok(headers.includes("sec-fetch-site"), `${policy}: sec-fetch-site`);
     assert.ok(headers.length <= 10, `${policy}: ${headers.length} headers`);
   }
-  // The policy's own block: what follows the blank line is the next
-  // resource's comment, and the RSS policy's says "origin" in prose.
-  const [cache] = resource(
-    template,
-    "WebPrivateCachePolicy",
-    "RssFeedCachePolicy",
-  ).split("\n\n");
+  const cache = resource("WebPrivateCachePolicy");
   assert.match(cache, /Headers: \[Authorization\]/);
   assert.doesNotMatch(cache, /\b(origin|sec-fetch-site)\b/i);
-  const behaviours = cacheBehaviours(template);
+  const behaviours = cacheBehaviours();
   for (const [path, block] of behaviours) {
     if (
       !/OriginRequestPolicyId: !Ref (SiteApi|OauthAuthorize)OriginRequestPolicy/.test(
@@ -1584,6 +1504,17 @@ test("both cookie doors are sent origin and sec-fetch-site, within CloudFront's 
   }
 });
 
+function functionsContaining(pattern) {
+  return resources.items
+    .filter(
+      ({ value }) =>
+        ["AWS::Lambda::Function", "AWS::Lambda::WebFunctionRevision"].includes(
+          value.get("Type"),
+        ) && pattern.test(sourceOf(value)),
+    )
+    .map(({ key }) => key.value);
+}
+
 // The jobs Lambda joined on 2026-10-10: the morning run posts a clan's
 // Actions to its Discord, through a webhook sealed under this secret. It
 // already holds the session secret, so no stronger key came with it.
@@ -1591,16 +1522,7 @@ test("both cookie doors are sent origin and sec-fetch-site, within CloudFront's 
 // the clan's own model goes through Clan's model bridge, whose request
 // it seals. It holds the database password already, and logs no key.
 test("the private sealing secret is limited to the web API, the morning run, the timeline sync and the egress relay", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const functions = [
-    ...template.matchAll(/^  (\w+(?:Function|Revision)):\n/gm),
-  ];
-  const consumers = functions
-    .filter((entry, index) => {
-      const block = template.slice(entry.index, functions[index + 1]?.index);
-      return /CLAN_MODEL_SECRET:/.test(block);
-    })
-    .map((entry) => entry[1]);
+  const consumers = functionsContaining(/CLAN_MODEL_SECRET:/);
   assert.deepEqual(consumers, [
     "WebApiWebRevision",
     "EmailRelayFunction",
@@ -1618,7 +1540,6 @@ test("the private sealing secret is limited to the web API, the morning run, the
 });
 
 test("the stored Timeline has no switch left, and its sweep has a rule of its own", async () => {
-  const template = await readFile(templateUrl, "utf8");
   // Every reader reads the stored stories and every clan is written
   // (2026-11-28): no TimelineStory parameter, variable or classing.
   assert.doesNotMatch(template, /TimelineStory|TIMELINE_STORY/);
@@ -1632,19 +1553,11 @@ test("the stored Timeline has no switch left, and its sweep has a rule of its ow
 });
 
 test("Turnstile: only the relay holds the secret, only once the app secret carries it; the doors and relay share one mode", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const functions = [
-    ...template.matchAll(/^  (\w+(?:Function|Revision)):\n/gm),
-  ];
-  const holding = (re) =>
-    functions
-      .filter((entry, index) =>
-        re.test(template.slice(entry.index, functions[index + 1]?.index)),
-      )
-      .map((entry) => entry[1]);
   // The doors reach only the NAT-free VPC; the relay is the one function
   // that can ask Cloudflare, so it alone holds the secret.
-  assert.deepEqual(holding(/TURNSTILE_SECRET_KEY:/), ["EmailRelayFunction"]);
+  assert.deepEqual(functionsContaining(/TURNSTILE_SECRET_KEY:/), [
+    "EmailRelayFunction",
+  ]);
   assert.match(
     template,
     /TURNSTILE_SECRET_KEY: !If\n\s+- HasTurnstileKey\n.+turnstile_secret_key\}\}"\n\s+- !Ref AWS::NoValue/,
@@ -1653,7 +1566,7 @@ test("Turnstile: only the relay holds the secret, only once the app secret carri
     template,
     /^  HasTurnstileKey: !Equals \[!Ref TurnstileKeyInSecret, "true"\]$/m,
   );
-  assert.deepEqual(holding(/TURNSTILE_MODE: !Ref TurnstileMode/), [
+  assert.deepEqual(functionsContaining(/TURNSTILE_MODE: !Ref TurnstileMode/), [
     "WebApiWebRevision",
     "McpWebRevision",
     "EmailRelayFunction",
@@ -1665,11 +1578,7 @@ test("Turnstile: only the relay holds the secret, only once the app secret carri
   for (const key of ["TurnstileKeyInSecret", "TurnstileMode"])
     assert.ok(PRESERVED_PARAMETERS.includes(key), key);
   // The relay keeps verdicts under its own prefix, and nothing else.
-  const relayRole = resource(
-    template,
-    "EmailRelayRole",
-    "SenderConfigurationSet",
-  );
+  const relayRole = resource("EmailRelayRole");
   assert.match(relayRole, /mail-delivery\/turnstile\/\*/);
   // The site's CSP lets the console load Cloudflare's script and frame.
   assert.match(
@@ -1746,19 +1655,17 @@ test("CI builds the site once per job (#73)", async () => {
 });
 
 test("the one-minute mail rule also drains answers to feedback (0204)", async () => {
-  const template = await readFile(templateUrl, "utf8");
   assert.match(
-    resource(template, "CollectorUpgradeRule", "CollectorUpgradePermission"),
+    resource("CollectorUpgradeRule"),
     // With web push off (its switch, 2026-11-16) the rule's input is this.
     /- '\{"collector_upgrades": true, "feedback_answers": true\}'/,
   );
 });
 
 test("web push (2026-11-16): one stack switch, the relay alone reads the one secret, and the lanes it uses", async () => {
-  const template = await readFile(templateUrl, "utf8");
   // The minute rule drains web push only while the switch is on.
   assert.match(
-    resource(template, "CollectorUpgradeRule", "CollectorUpgradePermission"),
+    resource("CollectorUpgradeRule"),
     /Input: !If\n\s+- WebPushOn\n\s+- '\{"collector_upgrades": true, "feedback_answers": true, "web_push": true\}'/,
   );
   assert.match(template, /WebPushOn: !Equals \[!Ref WebPush, "on"\]/);
@@ -1766,7 +1673,7 @@ test("web push (2026-11-16): one stack switch, the relay alone reads the one sec
   // and the moderation key's (below).
   const reads = [...template.matchAll(/secretsmanager:GetSecretValue/g)];
   assert.equal(reads.length, 2);
-  const relay = resource(template, "EmailRelayRole", "SenderConfigurationSet");
+  const relay = resource("EmailRelayRole");
   assert.match(relay, /secretsmanager:GetSecretValue/);
   assert.match(
     relay,
@@ -1784,19 +1691,18 @@ test("web push (2026-11-16): one stack switch, the relay alone reads the one sec
 });
 
 test("comments' moderation key (2026-11-17): its own secret, read by the relay at runtime, never an environment variable", async () => {
-  const template = await readFile(templateUrl, "utf8");
   // No environment variable carries the key or a reference to it.
   assert.doesNotMatch(template, /MODERATION_API_KEY/);
   assert.doesNotMatch(template, /moderation_api_key\}\}/);
   assert.doesNotMatch(template, /SecretString:moderation_api_key/);
   // The relay gets the secret's name, only while comments are on.
-  const fn = resource(template, "EmailRelayFunction", "EmailEventSource");
+  const fn = resource("EmailRelayFunction");
   assert.match(
     fn,
     /MODERATION_SECRET_ID:\n\s+!If \[HasComments, elixir-mcp\/moderation, !Ref AWS::NoValue\]/,
   );
   // Its role reads that one secret, under the same switch.
-  const relay = resource(template, "EmailRelayRole", "SenderConfigurationSet");
+  const relay = resource("EmailRelayRole");
   assert.match(
     relay,
     /- !If\n\s+- HasComments\n\s+- Effect: Allow\n\s+Action: secretsmanager:GetSecretValue\n\s+Resource: !Sub arn:aws:secretsmanager:\$\{AWS::Region\}:\$\{AWS::AccountId\}:secret:elixir-mcp\/moderation-\?\?\?\?\?\?\n\s+- !Ref AWS::NoValue/,
@@ -1807,7 +1713,6 @@ test("comments' moderation key (2026-11-17): its own secret, read by the relay a
 });
 
 test("posts (2026-11-17): off by default, effective only with comments on, preserved across deploys, no new secret or grant", async () => {
-  const template = await readFile(templateUrl, "utf8");
   assert.match(
     template,
     /  PostsEnabled:\n\s+Type: String\n\s+Default: "false"\n\s+AllowedValues: \["true", "false"\]/,
@@ -1825,11 +1730,11 @@ test("posts (2026-11-17): off by default, effective only with comments on, prese
   assert.equal(env.length, 3);
   assert.equal([...template.matchAll(/POSTS_ENABLED/g)].length, 3);
   assert.match(
-    resource(template, "McpWebRevision", "McpWebEndpoint"),
+    resource("McpWebRevision"),
     /POSTS_ENABLED: !If \[HasPosts, "true", !Ref AWS::NoValue\]/,
   );
   assert.match(
-    resource(template, "JobsFunction", "JobsInvokeConfig"),
+    resource("JobsFunction"),
     /POSTS_ENABLED: !If \[HasPosts, "true", !Ref AWS::NoValue\]/,
   );
   const { PRESERVED_PARAMETERS } =
@@ -1838,25 +1743,18 @@ test("posts (2026-11-17): off by default, effective only with comments on, prese
 });
 
 test("a site miss fails over to the site's 404 page, on the site behaviour alone", async () => {
-  const template = await readFile(templateUrl, "utf8");
   // The default (site) behaviour targets the group: the bucket first,
   // then the web API, which answers 404.html with a true 404.
-  const group = template.slice(
-    template.indexOf("        OriginGroups:"),
-    template.indexOf("        DefaultCacheBehavior:"),
-  );
+  const group = sourceOf(distributionConfig.get("OriginGroups"));
   assert.match(group, /- Id: site-or-miss\n/);
   assert.match(group, /Items: \[403, 404\]/);
   assert.match(group, /- OriginId: site\n\s+- OriginId: api\n/);
-  const defaults = template.slice(
-    template.indexOf("        DefaultCacheBehavior:"),
-    template.indexOf("        CacheBehaviors:"),
-  );
+  const defaults = sourceOf(distributionConfig.get("DefaultCacheBehavior"));
   assert.match(defaults, /TargetOriginId: site-or-miss\n/);
   // No other behaviour fails over: the API, MCP and OAuth doors keep
   // their own refusals, and CustomErrorResponses, which are
   // distribution-wide, stay out.
-  for (const [p, block] of cacheBehaviours(template))
+  for (const [p, block] of cacheBehaviours())
     assert.doesNotMatch(
       block,
       /TargetOriginId: site-or-miss/,
@@ -1871,12 +1769,7 @@ test("a site miss fails over to the site's 404 page, on the site behaviour alone
 });
 
 test("Discord posts refused or lost across every webhook are counted from the relay's log", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  const filter = resource(
-    template,
-    "DiscordUndeliveredFilter",
-    "SchedulerMissingAlarm",
-  );
+  const filter = resource("DiscordUndeliveredFilter");
   assert.match(filter, /LogGroupName: !Ref EmailRelayLogGroup/);
   assert.match(filter, /FilterPattern: '"discord_undelivered"'/);
   assert.match(filter, /MetricName: Undelivered\n/);
@@ -1885,10 +1778,10 @@ test("Discord posts refused or lost across every webhook are counted from the re
 
 test("OAuth form spaces normalize before origin signing without changing literal pluses or repeats", async () => {
   const { runInNewContext } = await import("node:vm");
-  const template = await readFile(templateUrl, "utf8");
-  const source = resource(template, "OauthQueryNormalizer", "AlarmTopic")
-    .split("FunctionCode: |\n")[1]
-    .split("\n  #")[0];
+  const source = resourceNode("OauthQueryNormalizer").getIn([
+    "Properties",
+    "FunctionCode",
+  ]);
   const handler = runInNewContext(`${source}\nhandler`);
   const request = {
     querystring: {
@@ -1928,8 +1821,7 @@ test("the RSS link's behaviour forwards no cookie, so a reader's If-None-Match r
   // On /api/*, which forwards them all, five reader polls in a row were
   // 200s of one size and none a 304 (2026-11-22). The link's token is in
   // its path, so its own behaviour forwards none.
-  const template = await readFile(templateUrl, "utf8");
-  const behaviours = cacheBehaviours(template);
+  const behaviours = cacheBehaviours();
   const paths = behaviours.map(([p]) => p);
   const takes = (pattern, path) =>
     new RegExp(`^${pattern.replace(/\*/g, ".*")}$`).test(path);
@@ -1941,11 +1833,7 @@ test("the RSS link's behaviour forwards no cookie, so a reader's If-None-Match r
   assert.match(block, /AllowedMethods: \[GET, HEAD\]\n/);
   assert.match(block, /CachePolicyId: !Ref RssFeedCachePolicy\n/);
   assert.match(block, /OriginRequestPolicyId: !Ref McpOriginRequestPolicy\n/);
-  const forwarded = resource(
-    template,
-    "McpOriginRequestPolicy",
-    "SecurityHeadersPolicy",
-  );
+  const forwarded = resource("McpOriginRequestPolicy");
   assert.match(forwarded, /CookiesConfig: \{ CookieBehavior: none \}/);
   // The link's own settings need the session and stay on the site API's
   // door.
@@ -1959,8 +1847,7 @@ test("the edge keeps each RSS link's feed for at most an hour, keyed by its path
   // The owner asked for the feed to be cached per user; one hour bounds
   // how long a reset, a turned-off link, a closed account, a removed post
   // or a block can linger at the edge, with no invalidation and no IAM.
-  const template = await readFile(templateUrl, "utf8");
-  const policy = resource(template, "RssFeedCachePolicy", "WebApiLogGroup");
+  const policy = resource("RssFeedCachePolicy");
   assert.match(policy, /Type: AWS::CloudFront::CachePolicy\n/);
   assert.match(policy, /Name: elixir-mcp-rss-feed\n/);
   assert.match(policy, /\n\s+MinTTL: 0\n/);
@@ -1976,7 +1863,7 @@ test("the edge keeps each RSS link's feed for at most an hour, keyed by its path
   assert.match(policy, /EnableAcceptEncodingBrotli: true\n/);
   assert.doesNotMatch(policy, /Authorization/);
 
-  const behaviours = cacheBehaviours(template);
+  const behaviours = cacheBehaviours();
   const rss = behaviours.find(([p]) => p === "/api/rss/*")?.[1];
   assert.match(rss, /CachePolicyId: !Ref RssFeedCachePolicy\n/);
   // The policy is the feed's alone.
@@ -1990,11 +1877,7 @@ test("the edge keeps each RSS link's feed for at most an hour, keyed by its path
   const api = behaviours.find(([p]) => p === "/api/*")?.[1];
   assert.match(api, /CachePolicyId: !Ref WebPrivateCachePolicy\n/);
   assert.match(api, /OriginRequestPolicyId: !Ref SiteApiOriginRequestPolicy\n/);
-  const priv = resource(
-    template,
-    "WebPrivateCachePolicy",
-    "RssFeedCachePolicy",
-  );
+  const priv = resource("WebPrivateCachePolicy");
   assert.match(priv, /\n\s+MaxTTL: 1\n/);
   assert.match(priv, /Headers: \[Authorization\]/);
 });
@@ -2005,8 +1888,7 @@ test("every behaviour that reaches a Web Function normalizes the query before si
   // /console, /api/*, /api/v1/*, /api/public/*, /mcp, /oauth/* all
   // answered CloudFront's 403). A behaviour takes one function per event
   // type, so each carries exactly one viewer-request association.
-  const template = await readFile(templateUrl, "utf8");
-  const behaviours = cacheBehaviours(template);
+  const behaviours = cacheBehaviours();
   const doors = behaviours.filter(([, block]) =>
     /TargetOriginId: (?:api|mcpapi|collector)\n/.test(block),
   );
@@ -2024,35 +1906,32 @@ test("every behaviour that reaches a Web Function normalizes the query before si
       path,
     );
   }
-  const fallback = template.slice(
-    template.indexOf("        DefaultCacheBehavior:"),
-    template.indexOf("        CacheBehaviors:"),
-  );
+  const fallback = sourceOf(distributionConfig.get("DefaultCacheBehavior"));
   assert.match(fallback, /FunctionARN: !GetAtt SpaRouter/);
   assert.doesNotMatch(fallback, /OauthQueryNormalizer/);
 });
 
 test("native doors cap the private database pools and pin IAM HomeRegion revisions", async () => {
-  const template = await readFile(templateUrl, "utf8");
-  for (const [door, next, pool] of [
-    ["WebApi", "CollectorLogGroup", 4],
-    ["Collector", "McpLogGroup", 2],
-    ["Mcp", "SchedulerLogGroup", 4],
+  for (const [door, pool] of [
+    ["WebApi", 4],
+    ["Collector", 2],
+    ["Mcp", 4],
   ]) {
-    const native = resource(template, `${door}WebFunction`, next);
+    const revision = resource(`${door}WebRevision`);
+    const endpoint = resource(`${door}WebEndpoint`);
     assert.match(
-      native,
+      revision,
       /EgressNetworkConnectorArn: !GetAtt WebNetworkConnector.LatestVersionArn/,
     );
-    assert.match(native, new RegExp(`DB_POOL_MAX: "${pool}"`));
-    assert.match(native, /EndpointType: HomeRegion/);
-    assert.match(native, /AuthType: IamAuth/);
+    assert.match(revision, new RegExp(`DB_POOL_MAX: "${pool}"`));
+    assert.match(endpoint, /EndpointType: HomeRegion/);
+    assert.match(endpoint, /AuthType: IamAuth/);
     assert.match(
-      native,
+      endpoint,
       new RegExp(`RevisionId: !GetAtt ${door}WebRevision.RevisionId`),
     );
-    assert.match(native, /MaxEnvironments: 2/);
-    assert.match(native, /RateLimit: 100/);
+    assert.match(endpoint, /MaxEnvironments: 2/);
+    assert.match(endpoint, /RateLimit: 100/);
   }
   assert.match(template, /SigningBehavior: always-amz-auth/);
   assert.match(template, /Headers: \[Authorization\]/);
@@ -2060,7 +1939,6 @@ test("native doors cap the private database pools and pin IAM HomeRegion revisio
 
 // The card mirror is the browser boundary, including Verify and collector art.
 test("the image policy cannot hotlink Supercell card art", async () => {
-  const template = await readFile(templateUrl, "utf8");
   assert.ok(!template.includes("https://api-assets.clashroyale.com"));
 });
 
@@ -2068,8 +1946,7 @@ test("the migrate role reads the archive and writes nothing to S3", async () => 
   // 2026-11-13: the clan-migration/v1 and right-sizing/v1 grants
   // outlived the code that used them. The ops read payloads/ (series
   // backfills, receipt diagnostics) and calls/ (the capture censuses).
-  const template = await readFile(templateUrl, "utf8");
-  const role = resource(template, "MigrateRole", "JobsRole");
+  const role = resource("MigrateRole");
   assert.match(role, /RoleName: elixir-mcp-migrate/);
   assert.doesNotMatch(role, /s3:PutObject|s3:DeleteObject/);
   assert.doesNotMatch(role, /clan-migration|right-sizing/);
@@ -2081,8 +1958,7 @@ test("the web-api deletes only sent-mail bodies from the archive", async () => {
   // 2026-11-23: deleting an account deletes its sent mail's bodies
   // (services/web-api/src/account-removal.mjs). Nothing else in the
   // archive is the web-api's to delete.
-  const template = await readFile(templateUrl, "utf8");
-  const role = resource(template, "WebApiRole", "CollectorRole");
+  const role = resource("WebApiRole");
   const deletes = [
     ...role.matchAll(
       /Action: s3:DeleteObject\n\s+Resource: !Sub\n\s+- \$\{Arn\}\/([^\s]+)\n\s+- Arn: !GetAtt (\w+)\.Arn/g,
