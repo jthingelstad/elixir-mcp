@@ -286,6 +286,8 @@ export const KEPT = Object.freeze({
   schema_migrations: "the migration ledger",
   clan_state:
     "Clan's own store, keyed by item rather than by time; an item-kind trim is not built",
+  year_recap:
+    "a subject's recap of a year (0323), kept for good: it is meant to outlive the one-year-trimmed facts it was computed from (Jamie, 2026-12-06)",
 });
 
 const SQL_NAME = /^[a-z_]+$/;

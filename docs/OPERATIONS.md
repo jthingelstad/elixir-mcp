@@ -65,7 +65,10 @@ ledger should drain, and both doors should serve.
   Monday's sweeps and Monday's week_form run (16:15Z, `{week_form}`,
   each claimed player's reading of the game week that closed at 10:00Z
   into `player_week_form`; idempotent, so a by-hand
-  `{week_form: {week_start}}` rerun of a closed week is safe). The stamp's log carries `archetype_stamp`, the decks
+  `{week_form: {week_start}}` rerun of a closed week is safe), and the
+  nightly year recap (06:35Z, `{year_recap}`, every followed player's
+  recap of the year into `year_recap`, frozen rows untouched; idempotent,
+  and `{year_recap: {player_tag}}` computes one player's now). The stamp's log carries `archetype_stamp`, the decks
   re-stamped after a vocabulary
   or grammar change: a non-zero `written` on a day with neither, and no
   deploy, needs a reason. The hourly operational sweep carries the war
