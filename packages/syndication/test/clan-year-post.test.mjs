@@ -161,20 +161,25 @@ test("no channel, no button and no post; a channel, one post, a repeat refused",
   );
   // Two leaders at once: one post.
   const other = new pg.Client({ connectionString: scratch.url });
-  await other.connect();
-  const [a, b] = await Promise.all(
-    [scratch.db, other].map((c) =>
-      postClanYearToDiscord(c, {
-        clanTag: CLAN,
-        year: 2026,
-        recap: RECAP,
-        shareUrl,
-        outbox,
-        now: T,
-      }),
-    ),
-  );
-  await other.end();
+  let a;
+  let b;
+  try {
+    await other.connect();
+    [a, b] = await Promise.all(
+      [scratch.db, other].map((c) =>
+        postClanYearToDiscord(c, {
+          clanTag: CLAN,
+          year: 2026,
+          recap: RECAP,
+          shareUrl,
+          outbox,
+          now: T,
+        }),
+      ),
+    );
+  } finally {
+    await other.end();
+  }
   const ok = [a, b].filter((r) => r.status === 200);
   const refused = [a, b].filter((r) => r.error === "too_soon");
   assert.equal(ok.length, 1);
