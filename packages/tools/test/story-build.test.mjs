@@ -32,7 +32,8 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 const iso = (ms) => new Date(ms).toISOString();
-const NOW = Date.now();
+let fixtureTime;
+let readAt;
 
 let ctx;
 let db;
@@ -55,7 +56,7 @@ async function battle(tag, id, ms, created = ms + MIN) {
 }
 
 /** Home's own options (home-feed.mjs homeOptions). */
-const homeOptions = (basis, toMs = NOW) => ({
+const homeOptions = (basis, toMs = readAt) => ({
   fromMs: toMs - HOME_WEEK_MS,
   toMs,
   timezone: "America/Chicago",
@@ -68,10 +69,7 @@ const homeOptions = (basis, toMs = NOW) => ({
 });
 const computed = (basis, toMs) =>
   buildTimeline(db, subjects, homeOptions(basis, toMs));
-const mixed = (
-  basis,
-  { toMs, now = Date.now(), read = readPlayersStories } = {},
-) =>
+const mixed = (basis, { toMs, now = readAt, read = readPlayersStories } = {}) =>
   buildTimeline(db, subjects, {
     ...homeOptions(basis, toMs),
     storedPlayers: { read, now },
@@ -84,6 +82,7 @@ const writeAll = async () => {
 before(async () => {
   ctx = await scratchDb("story_build");
   db = ctx.db;
+  fixtureTime = Date.now();
   const account = async (hash) =>
     (
       await db.query(
@@ -109,7 +108,7 @@ before(async () => {
   await db.query(
     `insert into claim (account_id, player_tag, status, is_primary, relationship, verified_at)
      values ($1, $2, 'verified', true, 'primary', $3)`,
-    [owner, A, iso(NOW - 3 * DAY)],
+    [owner, A, iso(fixtureTime - 3 * DAY)],
   );
   await db.query(
     "insert into account_passport (account_id, passport_id) values ($1, $2)",
@@ -139,35 +138,37 @@ before(async () => {
   await db.query(
     `insert into clan_membership (clan_tag, player_tag, role, joined_observed_at, baseline)
      values ($1, $2, 'member', $3, false)`,
-    [CLAN, A, iso(NOW - 2 * DAY)],
+    [CLAN, A, iso(fixtureTime - 2 * DAY)],
   );
   await db.query(
     `insert into account_follow (account_id, followed_account_id) values ($1, $2)`,
     [reader, friend],
   );
   // A: sittings three days ago and two hours ago, one of them posted.
-  await battle(A, "sb-a1", NOW - 3 * DAY);
-  await battle(A, "sb-a2", NOW - 3 * DAY + 5 * MIN);
-  await battle(A, "sb-a3", NOW - 2 * HOUR);
-  await battle(A, "sb-a4", NOW - 2 * HOUR + 5 * MIN);
+  await battle(A, "sb-a1", fixtureTime - 3 * DAY);
+  await battle(A, "sb-a2", fixtureTime - 3 * DAY + 5 * MIN);
+  await battle(A, "sb-a3", fixtureTime - 2 * HOUR);
+  await battle(A, "sb-a4", fixtureTime - 2 * HOUR + 5 * MIN);
   await db.query(
     `insert into account_post (item_id, player_tag, battle_id, account_id, body, created_at)
      values ('tl_00000000000000b0dd01', $1, 'sb-a3', $2, 'nice one', $3)`,
-    [A, owner, iso(NOW - HOUR)],
+    [A, owner, iso(fixtureTime - HOUR)],
   );
   // B: a sitting yesterday, and one played ten days ago that the record
   // learned a day ago (an observed week tells it, late).
-  await battle(B, "sb-b1", NOW - DAY);
-  await battle(B, "sb-b2", NOW - DAY + 5 * MIN);
-  await battle(B, "sb-b3", NOW - 10 * DAY, NOW - DAY - HOUR);
+  await battle(B, "sb-b1", fixtureTime - DAY);
+  await battle(B, "sb-b2", fixtureTime - DAY + 5 * MIN);
+  await battle(B, "sb-b3", fixtureTime - 10 * DAY, fixtureTime - DAY - HOUR);
   // C: twelve days quiet, so ten quiet days were crossed two days ago.
-  await battle(C, "sb-c1", NOW - 12 * DAY);
-  await battle(C, "sb-c2", NOW - 12 * DAY + 5 * MIN);
+  await battle(C, "sb-c1", fixtureTime - 12 * DAY);
+  await battle(C, "sb-c2", fixtureTime - 12 * DAY + 5 * MIN);
   // U: never recorded, but its battles are read for the reader.
-  await battle(U, "sb-u1", NOW - 2 * DAY);
+  await battle(U, "sb-u1", fixtureTime - 2 * DAY);
   subjects = await subjectsFor(db, reader);
   accounts = await followedAccountIds(db, reader);
   await writeAll();
+  // Compare both reads at one instant, even when another suite delays this test.
+  readAt = Date.now();
 });
 
 after(async () => {
@@ -215,9 +216,9 @@ test("observed: a battle learned late is told late, from the rows as built", asy
 
 test("a quiet crossing alone in the week is dropped, as the build drops it", async () => {
   const rows = await readPlayersStories(db, [C], {
-    fromMs: NOW - 30 * DAY,
-    toMs: NOW,
-    now: Date.now(),
+    fromMs: readAt - 30 * DAY,
+    toMs: readAt,
+    now: readAt,
   });
   assert.ok(rows.get(C).items.some((it) => it.kind === "quiet_crossed"));
   const mix = await mixed("observed");
@@ -228,7 +229,7 @@ test("a quiet crossing alone in the week is dropped, as the build drops it", asy
 test("each refusal builds only that player", async () => {
   const reasons = async (opts, toMs) => {
     const plain = await computed("observed", toMs);
-    const mix = await mixed("observed", { ...opts, toMs });
+    const mix = await mixed("observed", { now: Date.now(), ...opts, toMs });
     assert.deepEqual(mix.timeline, plain.timeline);
     return mix.stored_players;
   };
