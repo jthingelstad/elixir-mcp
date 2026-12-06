@@ -224,8 +224,6 @@ test("the week from clan rows is the built week, item for item", async () => {
   const entryTags = mix.entries.map((e) => e.subject_tag ?? e.tag);
   assert.ok(!entryTags.includes(K1) && !entryTags.includes(K2));
   assert.ok(entryTags.includes(K3));
-  // Per clan, the ids its subject told, in a Map of clan tags alone.
-  assert.deepEqual([...mix.clan_told.keys()].sort(), [K1, K2, K3].sort());
 });
 
 test("each clan refusal, from the players' code", async () => {

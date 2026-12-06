@@ -65,7 +65,12 @@ import {
   PLAYER_EVENT_COLUMNS,
   CLAN_EVENT_COLUMNS,
 } from "../event-payloads.mjs";
-import { collectionLevelStep } from "@elixir-mcp/ingest/snapshots";
+import {
+  BEST_TROPHIES_BAND,
+  CAREER_WINS_STEP,
+  collectionLevelStep,
+  crossed,
+} from "@elixir-mcp/record/profile-milestones";
 import { deckCardsWithCost, deckIdentities } from "../tools/shared.mjs";
 import { itemSchema } from "./schemas.mjs";
 import { trophiesAreStanding } from "../controls.mjs";
@@ -81,8 +86,6 @@ const DAY_MS = 86_400_000;
 const MIN_MS = 60_000;
 /** Disclosed rungs and rules (§13.8): data, not code. */
 const QUIET_RUNGS_DAYS = [5, 10, 20];
-const BEST_TROPHIES_BAND = 500;
-const CAREER_WINS_STEP = 1000;
 const RETURN_AFTER_DAYS = 7;
 /** A session breaks on a gap of thirty minutes or more (Jamie, 2026-09-13). */
 export const SESSION_GAP_MS = 30 * MIN_MS;
@@ -1014,10 +1017,6 @@ async function timed(perf, name, fn) {
     perf[name] = (perf[name] ?? 0) + Math.round(performance.now() - t0);
   }
 }
-const crossed = (before, after, step) =>
-  typeof before === "number" &&
-  typeof after === "number" &&
-  Math.floor(after / step) > Math.floor(before / step);
 const capList = (rows, cap = LIST_CAP) =>
   rows.length > cap
     ? { items: rows.slice(0, cap), more: rows.length - cap }
@@ -5431,10 +5430,6 @@ export async function buildTimeline(
     // For items-only callers that pass `lateCounts: false`, as the clan's
     // write does (Home's week). Null: every clan is built.
     storedClans = null,
-    // Record, per clan subject, the ids of the items its telling gave
-    // (`finished.clan_told`), as `storedClans` does: what Home's shadow
-    // attributes a difference by (home-feed.mjs). Never served.
-    clanTold = false,
     // A clan's stored telling (buildClanEntry's `stored`): the store's
     // own clan build (story-store.mjs) and nothing else.
     clanStored = false,
@@ -5485,17 +5480,6 @@ export async function buildTimeline(
             ms: 0,
           },
         };
-  // Per clan tag, the ids its items carried (built or cut): a Map of its
-  // own, never shared with a player's (a player and a clan tag can be one
-  // string).
-  const told =
-    storedClans || clanTold
-      ? new Map(clanTags.map((tag) => [tag, new Set()]))
-      : null;
-  const tellClan = (tag, list) => {
-    if (!told) return;
-    for (const it of list) told.get(tag)?.add(idOf(it));
-  };
   const builtTags = fromStore
     ? playerTags.filter((t) => !fromStore.items.has(t))
     : playerTags;
@@ -5532,8 +5516,6 @@ export async function buildTimeline(
         items.push(...cut.items);
         more += cut.more;
         dropped.push(...cut.dropped);
-        tellClan(s.tag, cut.items);
-        tellClan(s.tag, cut.dropped);
         continue;
       }
       const built = await buildClanEntry(db, {
@@ -5552,8 +5534,6 @@ export async function buildTimeline(
       items.push(...built.items);
       more += built.more;
       dropped.push(...(built.dropped ?? []));
-      tellClan(s.tag, built.items);
-      tellClan(s.tag, built.dropped ?? []);
       continue;
     }
     const built = await buildPlayerEntry(db, {
@@ -5680,7 +5660,6 @@ export async function buildTimeline(
     if (fromClanStore.behind?.length)
       finished.stored_clans_behind = fromClanStore.behind;
   }
-  if (told) finished.clan_told = told;
   return finished;
 }
 

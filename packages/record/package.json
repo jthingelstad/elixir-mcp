@@ -22,6 +22,7 @@
     "./mode-filter": "./src/mode-filter.mjs",
     "./member-activity": "./src/member-activity.mjs",
     "./participation-sql": "./src/participation-sql.mjs",
+    "./profile-milestones": "./src/profile-milestones.mjs",
     "./players": "./src/players.mjs",
     "./ranked-leagues": "./src/ranked-leagues.mjs",
     "./recorded-profile": "./src/recorded-profile.mjs",
