@@ -6,8 +6,8 @@
  *
  *  Idempotent: a second run for a week writes the same rows and moves no
  *  computed_at. A run that stops short (the deadline) fails the
- *  invocation, and the async retry runs the week again from the start,
- *  which rewrites nothing it already wrote. */
+ *  invocation, and the async retry carries on from the place the run
+ *  kept (week_form_run, 0326) instead of the first tag. */
 import {
   WEEK_FORM_GRACE_MS,
   WEEK_MS,
@@ -42,7 +42,7 @@ export async function runWeekForm(
   const db = await openJobsClient(databaseUrl, { op: "week_form" });
   try {
     return await storeWeekForms(db, start, {
-      after: typeof spec?.after === "string" ? spec.after : "",
+      after: typeof spec?.after === "string" ? spec.after : null,
       remainingMs,
     });
   } finally {
