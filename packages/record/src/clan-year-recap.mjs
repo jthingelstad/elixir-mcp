@@ -86,6 +86,14 @@ export const weekAt = (w) =>
 /** The same dating in SQL, over `war_week w`. */
 const WEEK_AT_SQL =
   "coalesce(w.closed_at, w.finished_observed_at, w.started_observed_at)";
+/** A week that is over, over `war_week w`: it closed, or was seen
+ *  finished, or (the old weeks with neither stamp) a later week of the
+ *  clan's exists. The week being raced now has none of the three, so it
+ *  is never counted, and a freeze never keeps a week that ends next year. */
+export const WEEK_OVER_SQL = `(w.closed_at is not null or w.finished_observed_at is not null
+       or exists (select 1 from war_week n
+                   where n.clan_tag = w.clan_tag
+                     and n.started_observed_at > w.started_observed_at))`;
 
 /** The war part: closed weeks the clan raced in, first places, Colosseum
  *  weeks and the war trophies going in at the first and out of the last. */
@@ -567,6 +575,7 @@ const WEEKS_SQL = `select w.season_id, w.section_index, w.is_colosseum,
        on c.clan_tag = w.clan_tag and c.season_id = w.season_id
       and c.section_index = w.section_index and c.participant_clan_tag = w.clan_tag
     where w.clan_tag = $1 and ${WEEK_AT_SQL} >= $2::timestamptz and ${WEEK_AT_SQL} < $3::timestamptz
+      and ${WEEK_OVER_SQL}
     order by ${WEEK_AT_SQL}, w.season_id, w.section_index`;
 
 const SNAPS_SQL = `select day, clan_score, members, required_trophies, donations_per_week
@@ -606,7 +615,8 @@ const PARTICIPATION_SQL = `select wp.player_tag, wp.season_id, wp.section_index,
      join war_week w on w.clan_tag = wp.clan_tag and w.season_id = wp.season_id
                     and w.section_index = wp.section_index
     where wp.clan_tag = $1 and wp.player_tag = any($4::text[])
-      and ${WEEK_AT_SQL} >= $2::timestamptz and ${WEEK_AT_SQL} < $3::timestamptz`;
+      and ${WEEK_AT_SQL} >= $2::timestamptz and ${WEEK_AT_SQL} < $3::timestamptz
+      and ${WEEK_OVER_SQL}`;
 
 const ROLES_SQL = `select player_tag, role_before, role_after,
           coalesce(occurred_at, window_end) as at
@@ -729,7 +739,8 @@ export async function yourPartInClan(
        join war_week w on w.clan_tag = wp.clan_tag and w.season_id = wp.season_id
                       and w.section_index = wp.section_index
       where wp.clan_tag = $1 and wp.player_tag = $2
-        and ${WEEK_AT_SQL} >= $3::timestamptz and ${WEEK_AT_SQL} < $4::timestamptz`,
+        and ${WEEK_AT_SQL} >= $3::timestamptz and ${WEEK_AT_SQL} < $4::timestamptz
+        and ${WEEK_OVER_SQL}`,
     [clanTag, playerTag, from, to],
   );
   const { rows: reads } = await db.query(

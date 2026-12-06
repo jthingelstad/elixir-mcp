@@ -623,7 +623,9 @@ const PROGRESS_SQL = `select p.player_tag, m.mode, p.progress_key, min(p.day) as
 
 /** War weeks as weekly totals (war_participation by player): a week is
  *  in the year by when it closed (else when it was seen finished, else
- *  started). Never by war day. */
+ *  started), and only once it is over: the week being raced now has no
+ *  close, no finish and no later week (clan-year-recap WEEK_OVER_SQL).
+ *  Never by war day. */
 const WAR_SQL = `select wp.player_tag,
           count(*) filter (where wp.decks_used > 0)::int as weeks,
           coalesce(sum(wp.decks_used), 0)::int as decks_used,
@@ -635,6 +637,10 @@ const WAR_SQL = `select wp.player_tag,
     where wp.player_tag = any($1::text[])
       and coalesce(w.closed_at, w.finished_observed_at, w.started_observed_at) >= $2::timestamptz
       and coalesce(w.closed_at, w.finished_observed_at, w.started_observed_at) < $3::timestamptz
+      and (w.closed_at is not null or w.finished_observed_at is not null
+           or exists (select 1 from war_week n
+                       where n.clan_tag = w.clan_tag
+                         and n.started_observed_at > w.started_observed_at))
     group by wp.player_tag`;
 
 const DECKS_SQL = `select deck_hash, card_ids, archetype_label from deck where deck_hash = any($1::text[])`;
