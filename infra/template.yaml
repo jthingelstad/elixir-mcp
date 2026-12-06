@@ -2395,6 +2395,27 @@ Resources:
       Principal: events.amazonaws.com
       SourceArn: !GetAtt WeekFormRule.Arn
 
+  # The year recap (0323): every followed player's recap of the year,
+  # recomputed nightly and stored as one row each; frozen rows are left.
+  # 06:35Z, after the 05:30Z archetype stamp names the decks it reads.
+  YearRecapRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: elixir-mcp-year-recap
+      ScheduleExpression: cron(35 6 * * ? *)
+      Targets:
+        - Arn: !GetAtt JobsFunction.Arn
+          Id: year-recap
+          Input: '{"year_recap": true}'
+
+  YearRecapPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref JobsFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt YearRecapRule.Arn
+
   # What the battlelog schedule costs and loses, per UTC day (0145;
   # Jamie, 2026-09-19): the last three closed days rewritten at 05:20Z,
   # after the payload sweep and before the archetype stamp; Settings >

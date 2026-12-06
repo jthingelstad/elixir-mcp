@@ -33,6 +33,8 @@
     "./war-membership": "./src/war-membership.mjs",
     "./win-rate-sql": "./src/win-rate-sql.mjs",
     "./week-form-store": "./src/week-form-store.mjs",
+    "./year-recap": "./src/year-recap.mjs",
+    "./sessions": "./src/sessions.mjs",
     "./attested-facts": "./src/attested-facts.mjs",
     "./event-origin": "./src/event-origin.mjs",
     "./retention": "./src/retention.mjs",

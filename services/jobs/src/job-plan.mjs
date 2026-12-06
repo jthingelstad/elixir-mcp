@@ -26,6 +26,9 @@ const JOBS = {
   retention_trim: { limits: BATCH },
   // Week form counts 50 players per statement and stops 60 seconds before its deadline.
   week_form: { limits: BATCH },
+  // The year recap reads a year of 20 players per batch and stops 60
+  // seconds before its deadline.
+  year_recap: { limits: BATCH },
   // Whole-table analytics and the payload anti-join retain the function's
   // original 300-second statement ceiling.
   shape_census: { limits: HEAVY },

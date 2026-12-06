@@ -12,6 +12,7 @@ import { isActiveEmailKind, inactiveEmailReason } from "@elixir-mcp/contracts";
  *  {archetype_stamp: true} · {capture_efficiency: true} ·
  *  {shape_census: true} · {retention_trim: true} ·
  *  {week_form: true | {week_start, after?}} ·
+ *  {year_recap: true | {year?, player_tag?, after?}} ·
  *  {email: "<kind>", account_id?, force?}.
  *  Retired editorial payloads refuse before I/O. */
 
@@ -34,6 +35,7 @@ import {
 import { setStoryWakes } from "@elixir-mcp/tools/activity/story-reads";
 import { runFeedbackAnswers } from "./email/feedback-answers.mjs";
 import { runWeekForm } from "./week-form.mjs";
+import { runYearRecap } from "./year-recap.mjs";
 import { runActivityMail } from "./email/activity-today.mjs";
 import { runCollectorUpgrades } from "./email/collector-upgrades.mjs";
 import { runEmail } from "./email/index.mjs";
@@ -553,6 +555,20 @@ export const operations = {
     if (result.incomplete)
       throw new Error(
         `week_form_incomplete: ${result.players} players to ${result.after}`,
+      );
+    return result;
+  },
+  // The year recap (0323): the 06:35Z rule recomputes every followed
+  // player's recap of the year; by hand, one named player's.
+  async year_recap(event) {
+    const result = await runYearRecap(process.env.DATABASE_URL, {
+      spec: event.year_recap,
+      remainingMs: runRemainingMs,
+    });
+    console.log(JSON.stringify({ year_recap: result }));
+    if (result.incomplete)
+      throw new Error(
+        `year_recap_incomplete: ${result.players} players to ${result.after}`,
       );
     return result;
   },

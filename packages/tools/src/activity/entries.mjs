@@ -37,6 +37,7 @@ import { postReaderAllowsSql } from "@elixir-mcp/posts";
 import { battlePostRows, battleOfRow } from "@elixir-mcp/posts/battle";
 import { daysSincePollSql } from "@elixir-mcp/record/read-facts";
 import { weekFormFacts } from "@elixir-mcp/record/week-form-store";
+import { SESSION_GAP_MS, startsSession } from "@elixir-mcp/record/sessions";
 import { createHash } from "node:crypto";
 import { stampById } from "@elixir-mcp/stamps/catalog";
 import {
@@ -101,8 +102,9 @@ const MIN_MS = 60_000;
 /** Disclosed rungs and rules (§13.8): data, not code. */
 const QUIET_RUNGS_DAYS = [5, 10, 20];
 const RETURN_AFTER_DAYS = 7;
-/** A session breaks on a gap of thirty minutes or more (Jamie, 2026-09-13). */
-export const SESSION_GAP_MS = 30 * MIN_MS;
+/** A session breaks on a gap of thirty minutes or more: the one rule, in
+ *  @elixir-mcp/record/sessions (the year recap derives sessions with it too). */
+export { SESSION_GAP_MS };
 /**
  * A session is a STANDOUT when it crosses a disclosed rung — wins in a
  * row, ladder trophies net, battles in one sitting — and the crossing
@@ -1076,7 +1078,7 @@ function sessionsOf(battles, toMs, { learned = () => true } = {}) {
   let cur = null;
   for (const b of sorted) {
     const t = b.battle_time.getTime();
-    if (!cur || t - cur.endMs >= SESSION_GAP_MS) {
+    if (!cur || startsSession(cur.endMs, t)) {
       cur = {
         startMs: t,
         endMs: t,
@@ -1692,7 +1694,7 @@ function edgeSittings(rows, selected, edgeMs) {
   let cur = null;
   for (const b of sorted) {
     const t = b.battle_time.getTime();
-    if (!cur || t - cur.endMs >= SESSION_GAP_MS) {
+    if (!cur || startsSession(cur.endMs, t)) {
       cur = { startMs: t, endMs: t, selected: false };
       out.push(cur);
     }
