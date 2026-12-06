@@ -2416,6 +2416,29 @@ Resources:
       Principal: events.amazonaws.com
       SourceArn: !GetAtt YearRecapRule.Arn
 
+  # The year's freeze (2026-12-06): the year's last full compute, then
+  # frozen_at on every row of it. 10:00Z on 2027-01-01, once game day
+  # December 31 has closed, and hourly to 15:00Z so a run out of time is
+  # carried on; a run after the end changes nothing. The nightly run
+  # skips the year from 10:00Z on its own.
+  YearRecapFreezeRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: elixir-mcp-year-recap-freeze
+      ScheduleExpression: cron(0 10-15 1 1 ? 2027)
+      Targets:
+        - Arn: !GetAtt JobsFunction.Arn
+          Id: year-recap-freeze
+          Input: '{"year_recap_freeze": {"year": 2026}}'
+
+  YearRecapFreezePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref JobsFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt YearRecapFreezeRule.Arn
+
   # What the battlelog schedule costs and loses, per UTC day (0145;
   # Jamie, 2026-09-19): the last three closed days rewritten at 05:20Z,
   # after the payload sweep and before the archetype stamp; Settings >

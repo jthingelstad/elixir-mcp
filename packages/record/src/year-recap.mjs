@@ -726,7 +726,7 @@ const STALEST = `from (select distinct c.player_tag from claim c) c
                          and r.year = $1 and r.frozen_at is not null)`;
 const PLAYERS_SQL = `select c.player_tag ${STALEST}
     order by a.attempted_at asc nulls first, c.player_tag limit $3`;
-const REMAINING_SQL = `select count(*)::int as n ${STALEST}`;
+export const REMAINING_SQL = `select count(*)::int as n ${STALEST}`;
 
 /** Stamp the batch as computed by the run that started at `at`, above the
  *  floor or not, so the next run starts with somebody else. */
@@ -802,7 +802,10 @@ async function clanRecaps(db, tags, year, nowMs) {
  * whatever came of it. A subject below the floor is stamped too, so it
  * waits its turn behind the rest rather than heading every night's
  * queue. `startedAt` is the run's start (default now), which a subject
- * stamped by this run is at or after.
+ * stamped by this run is at or after. `since` (default `startedAt`) is
+ * the stamp a subject needs to count as done: the freeze
+ * (year-recap-freeze.mjs) passes the year's freeze time, so a subject
+ * computed since then is not computed again.
  */
 export async function storeYearRecaps(
   db,
@@ -815,6 +818,7 @@ export async function storeYearRecaps(
     remainingMs = null,
     reserveMs = 60_000,
     startedAt = new Date(),
+    since = startedAt,
   } = {},
 ) {
   const out = {
@@ -852,8 +856,8 @@ export async function storeYearRecaps(
     const left = remainingMs?.() ?? null;
     if (left === null || left >= reserveMs) return false;
     out.incomplete = true;
-    const { rows: p } = await db.query(REMAINING_SQL, [year, startedAt]);
-    const { rows: c } = await db.query(CLANS_REMAINING_SQL, [year, startedAt]);
+    const { rows: p } = await db.query(REMAINING_SQL, [year, since]);
+    const { rows: c } = await db.query(CLANS_REMAINING_SQL, [year, since]);
     out.remaining = p[0].n + c[0].n;
     return true;
   };
@@ -867,7 +871,7 @@ export async function storeYearRecaps(
       if (await stop()) return out;
       const { rows: players } = await db.query(PLAYERS_SQL, [
         year,
-        startedAt,
+        since,
         batch,
       ]);
       if (players.length) {
@@ -884,7 +888,7 @@ export async function storeYearRecaps(
       if (await stop()) return out;
       const { rows: clans } = await db.query(CLANS_SQL, [
         year,
-        startedAt,
+        since,
         clanBatch,
       ]);
       if (clans.length) {

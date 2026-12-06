@@ -30,6 +30,7 @@ export const keys = {
   clan: (tag) => ["me", "clan", "record", tag],
   roster: (tag) => ["me", "clan", "record", tag, "roster"],
   manage: (tag) => ["me", "clan", "record", tag, "manage"],
+  yearShare: (tag) => ["me", "clan", "record", tag, "year-share"],
   history: (tag) => ["me", "clan", "record", tag, "history"],
   feed: (tag, view = "all") => [
     "me",
@@ -175,6 +176,16 @@ export const useMemberHistory = (tag, player, enabled = true) =>
     () => manageApi.memberHistory(tag, player),
     { enabled },
   );
+
+/** A leader's share of the clan's year (2026-12-06): the chat line and
+ *  whether the Discord button shows. Asked only for a leader. */
+export const useClanYearShare = (tag, enabled = true) =>
+  useQuery({
+    queryKey: keys.yearShare(tag),
+    queryFn: answered(() => manageApi.yearShare(tag)),
+    enabled: Boolean(tag) && enabled,
+    staleTime: 60_000,
+  });
 
 export const useManage = (tag, enabled = true) =>
   useGated(keys.manage(tag), (refresh) => manageApi.manage(tag, refresh), {

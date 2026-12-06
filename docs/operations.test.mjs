@@ -27,6 +27,7 @@ test("OPERATIONS.md keeps its sections, in order", () => {
       "Clan maintenance",
       "Passport launch backfill",
       "Year recap mail",
+      "Year recap freeze",
       "Restore rehearsal",
       "Deployment history",
       "Batches",

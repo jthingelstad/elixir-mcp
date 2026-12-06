@@ -253,6 +253,7 @@ export function ClanPage() {
         key={`${parsed.tag}-${parsed.section}`}
         clanTag={parsed.tag}
         year={Number(parsed.section)}
+        pick={searchText(search.me)}
       />
     );
   if (!me?.ok || !clan) return null;
@@ -343,6 +344,11 @@ export function ClanPage() {
         key={`${clan.clan_tag}-${section}`}
         clanTag={clan.clan_tag}
         year={Number(section)}
+        leader={
+          (clan.role === "leader" || clan.role === "coLeader") &&
+          clan.verified !== false
+        }
+        pick={searchText(search.me)}
       />
     );
   if (section === "rules")

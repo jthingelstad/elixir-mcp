@@ -312,6 +312,26 @@
   }
 }
 
+/* A leader's share of the clan's year (2026-12-06): the chat line to
+   copy and the Discord post. */
+.kit-recap__leader {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+.kit-recap__chat {
+  margin: 0;
+  padding: var(--s-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  font-size: var(--t-body-sm);
+  white-space: pre-line;
+  user-select: all;
+}
+.kit-recap__status {
+  margin: 0;
+}
+
 .kit-recap__progress {
   display: flex;
   gap: var(--s-1);
@@ -480,6 +500,19 @@ html[data-session="in"] .kit-recap--held {
   align-items: center;
   gap: var(--s-3);
   line-height: 1.3;
+}
+/* "Which one is you?" on a shared clan year: the whole line is the tap. */
+.kit-recap__line-link {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+.kit-recap__line-link:hover .kit-recap__who b,
+.kit-recap__line-link:focus-visible .kit-recap__who b {
+  text-decoration: underline;
 }
 .kit-recap__line.is-you {
   padding: var(--s-2);

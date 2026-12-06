@@ -30,7 +30,14 @@ import {
   wakeAfterFact,
   CLAN_ACTIVITY_PURPOSE,
   draftStory,
+  clanYearChatLine,
+  clanYearDiscordContent,
+  clanYearDiscordState,
+  postClanYearToDiscord,
 } from "@elixir-mcp/syndication";
+import { publicClanRecap } from "@elixir-mcp/sharing";
+import { readClanRecapView } from "./year-recap-view.mjs";
+import { createItemShare } from "./timeline-sharing.mjs";
 /** Clan inside the web API: the authenticated Elixir person, the request's
  * connected Postgres client, and the same recorded facts the public doors
  * read. There is no internal OAuth grant or HTTP round trip. */
@@ -220,6 +227,12 @@ export async function recordedIdentity(db, account) {
       })),
     },
   };
+}
+
+/** A clan's year as its shared link shows it (publicClanRecap), or null. */
+async function clanYearPublic(db, clanTag) {
+  const view = await readClanRecapView(db, { tag: clanTag, year: RECAP_YEAR });
+  return view ? publicClanRecap(view) : null;
 }
 
 /** The reads a page's parallel panel requests repeat, shared while one
@@ -548,6 +561,55 @@ export function createClanRequest({
         }))
           ? RECAP_YEAR
           : null,
+      // A leader shares the clan's year (2026-12-06): only the public
+      // projection, the link a clanmate opens.
+      yearShare: {
+        async view(clanTag) {
+          const recap = await clanYearPublic(db, clanTag);
+          if (!recap) return null;
+          const clan = recap.subjects.find((x) => x.kind === "clan");
+          return {
+            year: RECAP_YEAR,
+            chat_line: clanYearChatLine({
+              name: clan?.name ?? null,
+              clanTag,
+              year: RECAP_YEAR,
+              facts: recap.recap,
+            }),
+            discord: outbox
+              ? {
+                  ...(await clanYearDiscordState(db, clanTag, RECAP_YEAR)),
+                  // What the server will see, without the link minted
+                  // only when it posts.
+                  preview: clanYearDiscordContent({
+                    name: clan?.name ?? null,
+                    clanTag,
+                    year: RECAP_YEAR,
+                    facts: recap.recap,
+                    url: null,
+                  }),
+                }
+              : { connected: false, available: false, posted_at: null },
+          };
+        },
+        async post(clanTag) {
+          return postClanYearToDiscord(db, {
+            clanTag,
+            year: RECAP_YEAR,
+            recap: await clanYearPublic(db, clanTag),
+            accountId: account.accountId,
+            outbox,
+            shareUrl: async () =>
+              (
+                await createItemShare(db, account.accountId, {
+                  source: "recap",
+                  subject: { kind: "clan", tag: clanTag },
+                  year: RECAP_YEAR,
+                })
+              )?.url ?? null,
+          });
+        },
+      },
       // The roster's profile images, one statement a roster (2026-11-14).
       avatars: (tags) => verifiedAvatars(db, tags),
       appUrl,

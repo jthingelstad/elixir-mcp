@@ -13,6 +13,7 @@ import { isActiveEmailKind, inactiveEmailReason } from "@elixir-mcp/contracts";
  *  {shape_census: true} · {retention_trim: true} ·
  *  {week_form: true | {week_start, after?}} ·
  *  {year_recap: true | {year?, player_tag?, after?}} ·
+ *  {year_recap_freeze: {year, dry_run?}} ·
  *  {year_recap_mail: {dry_run: true|false} | {preview_account}} ·
  *  {email: "<kind>", account_id?, force?}.
  *  Retired editorial payloads refuse before I/O. */
@@ -36,7 +37,7 @@ import {
 import { setStoryWakes } from "@elixir-mcp/tools/activity/story-reads";
 import { runFeedbackAnswers } from "./email/feedback-answers.mjs";
 import { runWeekForm } from "./week-form.mjs";
-import { runYearRecap } from "./year-recap.mjs";
+import { runYearRecap, runYearRecapFreeze } from "./year-recap.mjs";
 import { runYearRecapMail } from "./email/year-recap-mail.mjs";
 import { runActivityMail } from "./email/activity-today.mjs";
 import { runCollectorUpgrades } from "./email/collector-upgrades.mjs";
@@ -580,6 +581,23 @@ export const operations = {
             remaining: result.remaining,
           },
         }),
+      );
+    return result;
+  },
+  // The year's freeze (2026-12-06): the rule at 10:00Z on January 1 runs
+  // the year's last full compute, then freezes every row of it, only those
+  // recomputed since; a run out of time throws, so the Lambda's retry and
+  // the rule's later firings carry on where it stopped.
+  async year_recap_freeze(event) {
+    const result = await runYearRecapFreeze(process.env.DATABASE_URL, {
+      spec: event.year_recap_freeze,
+      remainingMs: runRemainingMs,
+    });
+    console.log(JSON.stringify({ year_recap_freeze: result }));
+    if (result.error) throw new Error(`year_recap_freeze_${result.error}`);
+    if (result.incomplete)
+      throw new Error(
+        `year_recap_freeze_incomplete: ${result.remaining} left of ${result.year}`,
       );
     return result;
   },

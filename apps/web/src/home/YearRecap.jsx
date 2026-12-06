@@ -93,7 +93,23 @@ export function recapFromShared(item) {
     cards: item.cards ?? [],
     badge_art: item.badge_art ?? [],
     mastery_cards: item.mastery_cards ?? [],
+    final: item.final === true,
   };
+}
+
+/** Whether a recap is final: frozen by the year's freeze (the app's view
+ *  carries `frozen_at`, a shared link `final`). */
+export const recapFinal = (recap) =>
+  Boolean(recap?.frozen_at) || recap?.final === true;
+
+/** One small line on the opener: "Final" once the year's freeze stamped
+ *  the recap, else that it still moves (2026-12-06). */
+export function RecapStatus({ recap }) {
+  return (
+    <p className="kit-tiny kit-recap__status" data-final={recapFinal(recap)}>
+      {recapFinal(recap) ? "Final" : "Updates nightly until January 1"}
+    </p>
+  );
 }
 
 export const n = (v) => Number(v).toLocaleString("en-US");
@@ -435,6 +451,7 @@ export function recapCards(recap, { own, day, share, publicView }) {
         {f.recorded_days > 0 ? (
           <Hero value={n(f.recorded_days)} label="days in the record" />
         ) : null}
+        <RecapStatus recap={recap} />
       </>
     ),
   });

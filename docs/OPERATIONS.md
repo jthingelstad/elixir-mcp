@@ -71,7 +71,9 @@ ledger should drain, and both doors should serve.
   never-computed players first, then the oldest attempt in
   `year_recap_attempt`, so a run out of time logs `year_recap_incomplete`
   with how many remain and the next night carries on; and
-  `{year_recap: {player_tag}}` computes one player's now). The stamp's log carries `archetype_stamp`, the decks
+  `{year_recap: {player_tag}}` computes one player's now; from a year's
+  freeze time, 10:00Z on January 1 after it, the run answers
+  `skipped: "year_over"` and computes nothing, see Year recap freeze). The stamp's log carries `archetype_stamp`, the decks
   re-stamped after a vocabulary
   or grammar change: a non-zero `written` on a day with neither, and no
   deploy, needs a reason. The hourly operational sweep carries the war
@@ -884,6 +886,36 @@ its row.
 Home's card reads the same stored rows by key and needs no op: it shows
 from 2026-12-27 through 2027-01-31 (`packages/record/src/year-recap-ready.mjs`).
 Details: `docs/notes/2026-12-06-year-recap-mail.md`.
+
+## Year recap freeze
+
+The year's recaps are frozen once, on a schedule: the
+`elixir-mcp-year-recap-freeze` rule sends
+`{"year_recap_freeze": {"year": 2026}}` to the jobs function at 10:00Z
+on 2027-01-01 and on each hour to 15:00Z (game day December 31 closes at
+10:00Z, and its late battles have arrived by then). From that instant
+the nightly `{year_recap}` skips 2026 (`skipped: "year_over"`) and
+nothing computes 2027: `RECAP_YEAR` is a constant.
+
+1. A dry run counts and writes nothing:
+   `npm run op -- '{"year_recap_freeze": {"year": 2026, "dry_run": true}}' --function jobs`
+   answers `to_compute` (followed players and clans not computed since
+   the freeze time), `stale_rows` (unfrozen rows whose subject was not),
+   `ready` (unfrozen rows computed since, which a run freezes) and
+   `frozen`.
+2. **WRITE**, the rule's own payload:
+   `npm run op -- '{"year_recap_freeze": {"year": 2026}}' --function jobs`.
+   Refused (`not_yet`) before the freeze time. It recomputes every
+   followed subject not computed since the freeze time, then every
+   unfrozen row nobody follows now, then sets `frozen_at` on the rows
+   computed since, 500 a statement. It never freezes a row it has not
+   recomputed. Out of time, it freezes what it did and throws
+   `year_recap_freeze_incomplete`, so the Lambda's retry and the next
+   hourly firing carry on; a rerun after the end changes nothing.
+   Done when a dry run says `to_compute`, `stale_rows` and `ready` are 0.
+
+A frozen row is never computed or written again; `{year_recap_read}`
+shows its `frozen_at`. Details: `docs/notes/2026-12-06-year-recap-leader.md`.
 
 ## Restore rehearsal
 

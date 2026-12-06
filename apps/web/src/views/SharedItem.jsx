@@ -97,7 +97,12 @@ export function SharedItem({
           read.item.subject_kind === "clan" ? (
             // A clan's year (2026-12-06): the clan's facts and its
             // members' game names; no one's own part, nobody who left.
-            <ClanYearView recap={clanRecapFromShared(read.item)} publicView />
+            // Signed out, its member lines ask "Which one is you?".
+            <ClanYearView
+              recap={clanRecapFromShared(read.item)}
+              publicView
+              invite={!me?.authenticated}
+            />
           ) : read.item.kind === "year_recap" ? (
             // A player's year (0325): the summary and every card, with
             // their game name and game facts alone.

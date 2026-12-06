@@ -1,5 +1,11 @@
 import { test, expect, vi, afterEach } from "vitest";
-import { screen, cleanup, fireEvent, within } from "@testing-library/react";
+import {
+  screen,
+  cleanup,
+  fireEvent,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import {
   ClanYearView,
   LINE_GROUPS,
@@ -7,6 +13,13 @@ import {
   lineWords,
 } from "../src/home/ClanYearRecap.jsx";
 import { SharedItem } from "../src/views/SharedItem.jsx";
+import {
+  JoinOffer,
+  LeaderShare,
+  whichOneHref,
+} from "../src/home/ClanYearRecap.jsx";
+import { api } from "../src/api.js";
+import { manageApi } from "../src/clan/api.js";
 import {
   CLAN_RECAP,
   SHARED_CLAN_RECAP,
@@ -202,4 +215,215 @@ test("the war weeks strip: the war colour, a Colosseum the accent, first place f
     /pink is a River Race week, lavender a Colosseum/,
   );
   expect(container.textContent).not.toMatch(/Gold/);
+});
+
+test("the clan's opener: Updates nightly until January 1, then Final", () => {
+  const { container, unmount } = renderWithProviders(
+    <ClanYearView recap={CLAN_RECAP} />,
+  );
+  const opener = () =>
+    container.querySelector('[data-card="opener"] .kit-recap__status');
+  expect(opener().textContent).toMatch(/Updates nightly until January 1/);
+  unmount();
+  const frozen = renderWithProviders(
+    <ClanYearView
+      recap={{ ...CLAN_RECAP, frozen_at: "2027-01-01T10:00:00.000Z" }}
+    />,
+  );
+  expect(
+    frozen.container.querySelector('[data-card="opener"] .kit-recap__status')
+      .textContent,
+  ).toBe("Final");
+  expect(
+    clanRecapFromShared({ ...SHARED_CLAN_RECAP.item, final: true }).final,
+  ).toBe(true);
+});
+
+const LINE =
+  "Example Clan 2026: first place in 40 of 42 war weeks, 50 members. Your own year is waiting in Elixir.";
+const shareView = (discord) => ({
+  ok: true,
+  status: 200,
+  data: { year: 2026, chat_line: LINE, discord },
+});
+
+test("a leader copies the chat line; no channel, no Discord button", async () => {
+  vi.spyOn(manageApi, "yearShare").mockResolvedValue(
+    shareView({ connected: false, available: false, posted_at: null }),
+  );
+  const writeText = vi.fn().mockResolvedValue();
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  renderWithProviders(<LeaderShare clanTag="#0QC8RCGY" name="Example Clan" />);
+  await screen.findByText(LINE);
+  expect(LINE.length).toBeLessThanOrEqual(200);
+  expect(screen.queryByRole("button", { name: /Discord/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Copy for clan chat" }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(LINE));
+  expect(await screen.findByRole("button", { name: "Copied" })).toBeTruthy();
+});
+
+test("a leader posts to Discord only after the confirm; Not now posts nothing", async () => {
+  vi.spyOn(manageApi, "yearShare").mockResolvedValue(
+    shareView({
+      connected: true,
+      available: true,
+      posted_at: null,
+      preview:
+        "**Example Clan’s 2026** in Elixir\n40 of 42 war weeks in first place",
+    }),
+  );
+  const post = vi
+    .spyOn(manageApi, "postYearToDiscord")
+    .mockResolvedValue({ ok: true, status: 200, data: { posted_at: "x" } });
+  renderWithProviders(<LeaderShare clanTag="#0QC8RCGY" name="Example Clan" />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Post to the clan’s Discord" }),
+  );
+  expect(
+    screen.getByText(/This is what your server will see, once/),
+  ).toBeTruthy();
+  expect(screen.getByText(/Example Clan’s 2026 in Elixir/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+  expect(post).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Post to the clan’s Discord" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Post it" }));
+  await screen.findByText("Posted to the clan’s Discord.");
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(post).toHaveBeenCalledWith("#0QC8RCGY");
+});
+
+test("a repeat within the hour is refused in plain words", async () => {
+  vi.spyOn(manageApi, "yearShare").mockResolvedValue(
+    shareView({
+      connected: true,
+      available: true,
+      posted_at: null,
+      preview: "x",
+    }),
+  );
+  vi.spyOn(manageApi, "postYearToDiscord").mockResolvedValue({
+    ok: false,
+    status: 429,
+    data: { error: "too_soon" },
+  });
+  renderWithProviders(<LeaderShare clanTag="#0QC8RCGY" name="Example Clan" />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Post to the clan’s Discord" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Post it" }));
+  expect(
+    await screen.findByText(/within the hour\. Try again later/),
+  ).toBeTruthy();
+});
+
+test("anyone but a leader: the page asks for no share line", () => {
+  const ask = vi.spyOn(manageApi, "yearShare");
+  renderWithProviders(<ClanYearView recap={CLAN_RECAP} share />);
+  expect(ask).not.toHaveBeenCalled();
+  expect(document.querySelector("[data-leader-share]")).toBeNull();
+});
+
+test("signed out, a shared clan year asks Which one is you? and each line starts the join with its tag", () => {
+  const { container } = renderWithProviders(
+    <SharedItem read={SHARED_CLAN_RECAP} me={{ authenticated: false }} />,
+  );
+  expect(container.querySelector("[data-which-one]").textContent).toMatch(
+    /Which one is you\? Tap your name to add your player, and Elixir makes your own 2026\./,
+  );
+  const ada = screen.getByRole("link", { name: "This is me: Ada" });
+  expect(ada.getAttribute("href")).toBe(
+    whichOneHref("#0QC8RCGY", 2026, "#098R2R0PUL"),
+  );
+  expect(ada.getAttribute("href")).toBe(
+    "/signin?signup&return_to=%2Fclan%2F0QC8RCGY%2F2026%3Fme%3D098R2R0PUL",
+  );
+  // No referral id, no invite code: only the clan's year and the tag.
+  expect(ada.getAttribute("href")).not.toMatch(/ref=|invite|code=/);
+  // Every line now, one link each.
+  expect(
+    container.querySelectorAll('[data-card="everyone"] a.kit-recap__line-link')
+      .length,
+  ).toBe(SHARED_CLAN_RECAP.item.recap.lines.length);
+  cleanup();
+  const signedIn = renderWithProviders(
+    <SharedItem read={SHARED_CLAN_RECAP} me={{ authenticated: true }} />,
+  );
+  expect(signedIn.container.querySelector("[data-which-one]")).toBeNull();
+  expect(signedIn.container.querySelector(".kit-recap__line-link")).toBeNull();
+});
+
+test("after joining: the tapped member offered to add, then a true line about their own year", async () => {
+  let claims = [];
+  vi.spyOn(api, "me").mockImplementation(async () => ({
+    ok: true,
+    status: 200,
+    data: { authenticated: true, claims },
+  }));
+  const claim = vi.spyOn(api, "claimAction").mockImplementation(async () => {
+    claims = [{ player_tag: "#098R2R0PUL", relationship: "primary" }];
+    return { ok: true, status: 200, data: {} };
+  });
+  vi.spyOn(api, "yearRecap").mockResolvedValue({
+    ok: false,
+    status: 404,
+    data: { error: "not_found" },
+  });
+  renderWithProviders(<JoinOffer recap={CLAN_RECAP} pick="098R2R0PUL" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Add Ada" }));
+  await waitFor(() => expect(claim).toHaveBeenCalledTimes(1));
+  expect(claim.mock.calls[0][0]).toEqual({
+    player_tag: "#098R2R0PUL",
+    make_primary: true,
+  });
+  // No row yet: the promise is conditional, never "ready".
+  expect(
+    await screen.findByText(/shows up once it has enough of them/),
+  ).toBeTruthy();
+  expect(screen.queryByRole("link", { name: /is ready/ })).toBeNull();
+});
+
+test("a member whose year exists gets a link; a tag not in the clan gets nothing", async () => {
+  vi.spyOn(api, "me").mockResolvedValue({
+    ok: true,
+    status: 200,
+    data: {
+      authenticated: true,
+      claims: [{ player_tag: "#098R2R0PUL", relationship: "primary" }],
+    },
+  });
+  vi.spyOn(api, "yearRecap").mockResolvedValue({
+    ok: true,
+    status: 200,
+    data: {},
+  });
+  renderWithProviders(<JoinOffer recap={CLAN_RECAP} pick="098R2R0PUL" />);
+  const link = await screen.findByRole("link", { name: "Your 2026 is ready" });
+  expect(link.getAttribute("href")).toMatch(/098R2R0PUL\/2026$/);
+  cleanup();
+  const { container } = renderWithProviders(
+    <JoinOffer recap={CLAN_RECAP} pick="0GRJ8829" />,
+  );
+  await new Promise((r) => setTimeout(r, 10));
+  expect(container.textContent).toBe("");
+});
+
+test("after the freeze a late joiner is told the year is final", async () => {
+  vi.spyOn(api, "me").mockResolvedValue({
+    ok: true,
+    status: 200,
+    data: {
+      authenticated: true,
+      claims: [{ player_tag: "#098R2R0PUL", relationship: "primary" }],
+    },
+  });
+  vi.spyOn(api, "yearRecap").mockResolvedValue({ ok: false, status: 404 });
+  renderWithProviders(
+    <JoinOffer
+      recap={{ ...CLAN_RECAP, frozen_at: "2027-01-01T10:00:00.000Z" }}
+      pick="098R2R0PUL"
+    />,
+  );
+  expect(await screen.findByText(/recaps are final/)).toBeTruthy();
 });
