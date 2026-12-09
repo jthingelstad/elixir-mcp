@@ -32,11 +32,11 @@
     "@tanstack/router-core": "1.171.39",
     "@types/node": "^24.19.4",
     "esbuild": "^0.28.2",
-    "knip": "^6.48.0",
-    "oxlint": "^1.95.0",
+    "knip": "^6.51.0",
+    "oxlint": "^1.96.0",
     "pg": "^8.23.1",
     "playwright": "^1.64.1",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2"
   },
   "scripts": {
