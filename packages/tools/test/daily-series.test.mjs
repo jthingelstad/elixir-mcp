@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { processResult } from "../../ingest/src/pipeline.mjs";
-import { ensureSeasonsAround } from "@elixir-mcp/record/season";
+import { ensureSeason, ensureSeasonsAround } from "@elixir-mcp/record/season";
 import { makeRegistry } from "../src/tools.mjs";
 import { makeInvoker } from "../src/invoker.mjs";
 import { createScratch, dropScratch } from "../../ingest/test/helpers.mjs";
@@ -38,7 +38,15 @@ before(async () => {
   await createScratch(NAME);
   db = new pg.Client({ connectionString: DB_URL });
   await db.connect();
-  await ensureSeasonsAround(db);
+  const current = await ensureSeasonsAround(db);
+  // The record also holds the season before (season: 'previous'); the
+  // scheduler only writes current and next, so seed it here, or the test
+  // fails from each first-Monday rollover until a fixture writes it.
+  const [y, m] = current.split("-").map(Number);
+  await ensureSeason(
+    db,
+    m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`,
+  );
   const {
     rows: [owner],
   } = await db.query(
