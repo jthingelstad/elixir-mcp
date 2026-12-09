@@ -28,7 +28,7 @@
     "@aws-sdk/client-sts": "^3.1184.0",
     "@axe-core/playwright": "^4.14.1",
     "@elixir-mcp/clan-engine": "0.1.0",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@tanstack/router-core": "1.171.39",
     "@types/node": "^24.19.4",
     "esbuild": "^0.28.2",
