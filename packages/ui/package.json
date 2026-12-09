@@ -18,8 +18,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "lucide-react": "1.81.0",
-    "marked": "^18.3.0"
+    "lucide-react": "1.88.0",
+    "marked": "^18.4.0"
   },
   "peerDependencies": {
     "react": "^19.0.0",
