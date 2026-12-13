@@ -1980,7 +1980,14 @@ test("runtime database keys reach only their own group and migrate", () => {
     assert.ok(resource("MigrateFunction").includes(":" + key + "}}"));
     for (const id of ids) {
       const block = resource(id);
-      assert.ok(block.includes("elixir_runtime_" + kind + ":"));
+      assert.ok(block.includes("elixir_runtime_" + kind + "@"));
+      assert.doesNotMatch(block, /postgres:\/\/elixir_runtime_\w+:/);
+      const condition = kind[0].toUpperCase() + kind.slice(1) + "Login";
+      const [url, password] = block.split("PGPASSWORD: !If");
+      assert.ok(url.includes("DATABASE_URL: !If\n            - " + condition));
+      assert.ok(password?.includes("- " + condition));
+      assert.ok(password.includes(":" + key + "}}"));
+      assert.ok(password.includes("!Ref AWS::NoValue"));
       assert.ok(block.includes(":" + key + "}}"));
       assert.ok(block.includes(":db_password}}"));
     }

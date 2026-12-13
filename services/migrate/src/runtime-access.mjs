@@ -181,7 +181,7 @@ async function provision(db, kind, value, prepare) {
 
 // Under the migration advisory lock. Each login is checked on a fresh
 // TLS connection before the deploy may direct any runtime to it.
-export async function reconcileRuntime(db, databaseUrl, env) {
+export async function reconcileRuntime(db, env) {
   const stage = env.DATABASE_ACCESS ?? "legacy";
   if (stage === "legacy") return false;
   const logins = Object.keys(policy).map((kind) => [
@@ -189,10 +189,22 @@ export async function reconcileRuntime(db, databaseUrl, env) {
     env["DB_" + kind.toUpperCase() + "_PASSWORD"],
   ]);
   if (
-    logins.some(([, v]) => !v || !/^[a-f0-9]{64}$/i.test(v)) ||
+    logins.some(
+      ([, v]) => typeof v !== "string" || v.length < 40 || /[^!-~]/.test(v),
+    ) ||
     new Set(logins.map(([, v]) => v)).size !== logins.length
-  )
+  ) {
+    // Before a flip the runner sees the old stack. If preparation has
+    // bad keys, let a recovery deploy replace them. No login is ready,
+    // so checkDatabaseAccess still refuses every traffic switch.
+    if (stage === "prepare") {
+      console.warn(
+        "Runtime logins not ready. Check for three distinct generated passwords, each at least 40 printable ASCII characters without spaces.",
+      );
+      return false;
+    }
     throw new Error("Expected three distinct runtime database keys");
+  }
   await db.query("begin");
   try {
     await db.query("set local lock_timeout='5s'");
@@ -211,11 +223,16 @@ export async function reconcileRuntime(db, databaseUrl, env) {
     throw new Error("Runtime database grants failed");
   }
   for (const [kind, value] of logins) {
-    const url = new URL(databaseUrl);
-    url.username = "elixir_runtime_" + kind;
-    url.password = value;
+    // Use the migration client's endpoint and TLS settings. Pass the
+    // runtime password directly, just as pg does with PGPASSWORD.
+    const user = "elixir_runtime_" + kind;
     const probe = new pg.Client({
-      connectionString: url.toString(),
+      host: db.host,
+      port: db.port,
+      database: db.database,
+      ssl: db.ssl,
+      user,
+      password: value,
       connectionTimeoutMillis: 5000,
     });
     try {
@@ -225,7 +242,7 @@ export async function reconcileRuntime(db, databaseUrl, env) {
       } =
         await probe.query(`select current_user as name, has_schema_privilege('public','create') as ddl,
     has_table_privilege('public.schema_migrations','update') as ledger`);
-      if (row.name !== url.username || row.ddl || row.ledger) throw new Error();
+      if (row.name !== user || row.ddl || row.ledger) throw new Error();
       await probe.query(
         kind === "collector"
           ? "select job_id from job limit 0"
