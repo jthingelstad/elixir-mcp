@@ -432,13 +432,17 @@ async function dispatchMethod(record, context) {
     const invoked = await context.invokeTool(name, args, {
       finalizeMeta: stampQuota,
     });
-    if (invoked.body?.meta && !invoked.body.meta.quota)
+    if (!invoked.text && invoked.body?.meta && !invoked.body.meta.quota)
       await stampQuota(invoked.body.meta);
-    const { text, truncated, body } = renderToolResultText(
-      context.registry,
-      name,
-      invoked.body,
-    );
+    // The audited invoker already prepared exactly what it captured.
+    // Standalone protocol adapters may supply only a body.
+    const {
+      text,
+      truncated = false,
+      body,
+    } = invoked.text
+      ? invoked
+      : renderToolResultText(context.registry, name, invoked.body);
     const isError = invoked.isError === true || truncated;
     return {
       statusCode: 200,

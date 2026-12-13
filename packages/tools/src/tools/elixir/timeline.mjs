@@ -649,44 +649,6 @@ export const elixir_timeline = {
       !memberTag &&
       limit === null &&
       !args.evidence_item_id;
-    // The pointer only moves forward; read_to reports the one STORED (Gym
-    // #251: a past `to` echoed a move that never happened).
-    let storedMs = null;
-    if (marking && homeClan) {
-      const {
-        rows: [row],
-      } = await ctx.db.query(
-        `insert into timeline_clan_reader(account_id,clan_tag,reader,read_to)
-         values ($1,$2,$3,to_timestamp($4 / 1000.0))
-         on conflict(account_id,clan_tag,reader) do update
-           set read_to=greatest(timeline_clan_reader.read_to,excluded.read_to)
-         returning read_to`,
-        [ctx.account.accountId, homeClan, reader ?? "", endMs],
-      );
-      storedMs = row.read_to.getTime();
-    } else if (marking && reader) {
-      const { rows: stored } = await ctx.db.query(
-        `insert into timeline_reader (account_id, reader, read_to)
-           values ($1, $2, to_timestamp($3 / 1000.0))
-           on conflict (account_id, reader) do update set
-             read_to = greatest(timeline_reader.read_to, excluded.read_to),
-             updated_at = now()
-         returning read_to`,
-        [ctx.account.accountId, reader, endMs],
-      );
-      storedMs = stored[0]?.read_to?.getTime() ?? null;
-    } else if (marking) {
-      const { rows: stored } = await ctx.db.query(
-        `update account
-              set activity_seen_at = greatest(coalesce(activity_seen_at, 'epoch'::timestamptz),
-                                              to_timestamp($2 / 1000.0))
-            where account_id = $1
-          returning activity_seen_at`,
-        [ctx.account.accountId, endMs],
-      );
-      storedMs = stored[0]?.activity_seen_at?.getTime() ?? null;
-    }
-    const pointerKept = marking && storedMs !== null && storedMs > endMs;
     // The war ledger's own start (Gym #215): war moments and the clan
     // entry's war.resolved begin with the first war event on record, so
     // an earlier window read "no week resolved" over five closed weeks.
@@ -728,6 +690,47 @@ export const elixir_timeline = {
     const seasonFields = await seasonFieldsForInstants(ctx.db, fromMs, toMs, {
       flavor: "plain",
     });
+    // Open the short transaction only after all window reads. The MCP
+    // invoker owns commit, after validating and sizing the final envelope.
+    if (marking) await ctx.beginBookmark?.();
+    // The pointer only moves forward; read_to reports the one STORED (Gym
+    // #251: a past `to` echoed a move that never happened).
+    let storedMs = null;
+    if (marking && homeClan) {
+      const {
+        rows: [row],
+      } = await ctx.db.query(
+        `insert into timeline_clan_reader(account_id,clan_tag,reader,read_to)
+         values ($1,$2,$3,to_timestamp($4 / 1000.0))
+         on conflict(account_id,clan_tag,reader) do update
+           set read_to=greatest(timeline_clan_reader.read_to,excluded.read_to)
+         returning read_to`,
+        [ctx.account.accountId, homeClan, reader ?? "", endMs],
+      );
+      storedMs = row.read_to.getTime();
+    } else if (marking && reader) {
+      const { rows: stored } = await ctx.db.query(
+        `insert into timeline_reader (account_id, reader, read_to)
+           values ($1, $2, to_timestamp($3 / 1000.0))
+           on conflict (account_id, reader) do update set
+             read_to = greatest(timeline_reader.read_to, excluded.read_to),
+             updated_at = now()
+         returning read_to`,
+        [ctx.account.accountId, reader, endMs],
+      );
+      storedMs = stored[0]?.read_to?.getTime() ?? null;
+    } else if (marking) {
+      const { rows: stored } = await ctx.db.query(
+        `update account
+              set activity_seen_at = greatest(coalesce(activity_seen_at, 'epoch'::timestamptz),
+                                              to_timestamp($2 / 1000.0))
+            where account_id = $1
+          returning activity_seen_at`,
+        [ctx.account.accountId, endMs],
+      );
+      storedMs = stored[0]?.activity_seen_at?.getTime() ?? null;
+    }
+    const pointerKept = marking && storedMs !== null && storedMs > endMs;
     return {
       applied: appliedBlock({
         window: {

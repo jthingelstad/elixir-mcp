@@ -296,3 +296,53 @@ test("a JSON-RPC-layer refusal audits with rpc_error_code and no error_code", as
   assert.equal(JSON.parse(row[COL.args]).token, "[redacted]");
   assert.equal(row[COL.principal_kind], "person");
 });
+
+test("quota and request id count toward the cap and capture agrees with the caller", async () => {
+  const db = recordingDb(),
+    s3 = fakeS3();
+  const invoke = makeInvoker({
+    db,
+    account,
+    capture: { s3, bucket: "test" },
+    registry: {
+      declarations: () => [],
+      invoke: async () => ({
+        meta: { as_of: "2026-11-01T00:00:00Z" },
+        value: "x".repeat(47860),
+      }),
+    },
+  });
+  const { quotaMeta } = await import("../src/quota.mjs");
+  const result = await invoke(
+    "game_clock",
+    {},
+    {
+      finalizeMeta(meta) {
+        meta.quota = quotaMeta({ count: 1, max: 5 });
+      },
+    },
+  );
+  assert.equal(result.isError, true);
+  assert.equal(result.body.error.code, "result_too_large");
+  assert.deepEqual(JSON.parse(result.text), result.body);
+  const [audit] = db.writes;
+  assert.equal(audit[COL.truncated], true);
+  assert.equal(audit[COL.error_code], "result_too_large");
+  assert.equal(audit[COL.result_bytes], Buffer.byteLength(result.text));
+  const [object] = s3.objects.values();
+  assert.deepEqual(JSON.parse(gunzipSync(object.Body)).response, result.body);
+});
+
+test("the character cap and the audit's UTF-8 bytes are independent", async () => {
+  const db = recordingDb();
+  const result = await makeInvoker({
+    db,
+    account,
+    registry: { invoke: async () => ({ value: "🏆".repeat(12001) }) },
+  })("game_clock", {});
+  assert.equal(result.isError, false);
+  assert.equal(
+    db.writes[0][COL.result_bytes],
+    Buffer.byteLength(JSON.stringify(result.body)),
+  );
+});
