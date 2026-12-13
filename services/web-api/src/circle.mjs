@@ -35,8 +35,8 @@
 import { clanmatePlayersSql, visibleFriendSql } from "@elixir-mcp/claims";
 import { notBoatDefense } from "@elixir-mcp/record/boat-defense-sql";
 import { gameWeekStartMs } from "@elixir-mcp/record/form";
-import { shownAt } from "@elixir-mcp/tools/activity/entries";
-import { readHomeFeed } from "@elixir-mcp/tools/activity/home-feed";
+import { shownAt } from "@elixir-mcp/timeline/entries";
+import { readHomeFeed } from "@elixir-mcp/timeline/home-feed";
 import { verifiedAvatars } from "./avatars.mjs";
 
 /** A sitting: Home's session card draws these kinds. */
@@ -208,7 +208,7 @@ async function withFaces(db, rows) {
 export async function readCircle(
   db,
   account,
-  { timezone, now = Date.now(), story = {} },
+  { timezone, now = Date.now(), story = {}, week: sharedWeek },
 ) {
   const fromMs = gameWeekStartMs(now);
   const from = new Date(fromMs).toISOString();
@@ -226,13 +226,15 @@ export async function readCircle(
       ),
     };
   // Home's week ending now, from the stored stories as the feed reads it.
-  const week = await readHomeFeed(db, account.accountId, {
-    timezone,
-    now,
-    wakeStory: story.wakeStory ?? undefined,
-    wakeClan: story.wakeClan ?? undefined,
-    door: "circle",
-  });
+  const week =
+    sharedWeek ??
+    (await readHomeFeed(db, account.accountId, {
+      timezone,
+      now,
+      wakeStory: story.wakeStory ?? undefined,
+      wakeClan: story.wakeClan ?? undefined,
+      door: "circle",
+    }));
   const told = circleItems(
     week?.items ?? [],
     new Set(marked.map((r) => r.player_tag)),

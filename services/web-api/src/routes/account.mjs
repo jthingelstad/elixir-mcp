@@ -42,7 +42,7 @@ import {
   subjectsFor,
   readTimelineEvidence,
   timelineNews,
-} from "@elixir-mcp/tools/activity/entries";
+} from "@elixir-mcp/timeline/entries";
 
 import { json, UUID_RE, ID_RE } from "../http.mjs";
 import { labelOf as emailChoiceLabel } from "./email.mjs";

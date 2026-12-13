@@ -31,7 +31,7 @@ import {
   removeDevice,
   removeEndpoint,
   setPushKind,
-} from "@elixir-mcp/tools/activity/push";
+} from "@elixir-mcp/timeline/push";
 import { json } from "../http.mjs";
 
 /** Device changes an account may make in an hour. */

@@ -700,7 +700,8 @@ const BATTLE_POST_READERS = [
   "packages/stamps/src/backfill.mjs",
   "packages/stamps/src/earn.mjs",
   "packages/syndication/src/battle-post-share.mjs",
-  "packages/tools/src/activity/entries.mjs",
+  "packages/timeline/src/people.mjs",
+  "packages/timeline/src/news.mjs",
 ];
 
 test("a post about nothing in the record never reaches the record's timeline, which MCP, push, RSS and Discord build from", async () => {

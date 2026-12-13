@@ -34,6 +34,7 @@ reaches_journeys() {
       -e '^apps/web/' \
       -e '^packages/(ui|client|design|clan-engine|contracts|record|mail|auth|sharing|posts)/' \
       -e '^packages/tools/src/activity/schemas\.mjs$' \
+      -e '^packages/timeline/src/schemas\.mjs$' \
       -e '^packages/stamps/src/catalog\.mjs$' \
       -e '^packages/posts/(src/paths\.mjs|package\.json)$' \
       -e '^services/web-api/src/(app-pages|http|share-files|feed-link)\.mjs$' \

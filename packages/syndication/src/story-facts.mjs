@@ -29,7 +29,7 @@ import {
   shownAt,
   factItems,
   isPublishable,
-} from "@elixir-mcp/tools/activity/entries";
+} from "@elixir-mcp/timeline/entries";
 import { deckIdentities, participantGamesSql } from "@elixir-mcp/tools/shared";
 import { activityCategory } from "@elixir-mcp/clan-engine";
 import { modeGroupSql, typesForModeGroup } from "@elixir-mcp/contracts";

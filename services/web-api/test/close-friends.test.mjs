@@ -227,6 +227,8 @@ test("the circle tells this week's battles and days, newest play first, a quiet 
   const r = await call(READER, "GET", "/api/me/home/circle");
   assert.equal(r.statusCode, 200, r.body);
   const { circle } = data(r);
+  const feed = data(await call(READER, "GET", "/api/me/home/feed"));
+  assert.deepEqual(feed.circle, circle);
   assert.equal(circle.from, new Date(monday).toISOString());
   const order = circle.friends.map((f) => f.tag);
   // Played, newest first; then who did not play, by name.

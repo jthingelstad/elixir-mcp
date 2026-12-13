@@ -1,7 +1,7 @@
 /** My conversations is private participation, never a notification audience.
  * Every source is admitted again before its title, counts or locator leave.
  * Reply words and authors are deliberately absent from this list. */
-import { subjectsFor } from "@elixir-mcp/tools/activity/entries";
+import { subjectsFor } from "@elixir-mcp/timeline/entries";
 import { commentSeenSql } from "./comment-visibility.mjs";
 import { ownFeedItem } from "./cheers.mjs";
 import { timelineItemRef } from "./timeline-item-ref.mjs";

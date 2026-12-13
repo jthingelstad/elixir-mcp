@@ -3,10 +3,7 @@ import { latestSnapshotOrder } from "@elixir-mcp/record/latest-snapshot";
 import { checkRateLimit } from "@elixir-mcp/auth";
 import { featuredDeck, buildFriendsWeek } from "@elixir-mcp/tools/friends-week";
 import { deckIdentities } from "@elixir-mcp/tools/shared";
-import {
-  readTimelineEvidence,
-  shownAt,
-} from "@elixir-mcp/tools/activity/entries";
+import { readTimelineEvidence, shownAt } from "@elixir-mcp/timeline/entries";
 import {
   HOME_WEEK_MS,
   buildOnce,
@@ -17,8 +14,8 @@ import {
   feedOrder,
   homeAccount,
   readHomeFeed,
-} from "@elixir-mcp/tools/activity/home-feed";
-import { readOrFallback } from "@elixir-mcp/tools/activity/story-reads";
+} from "@elixir-mcp/timeline/home-feed";
+import { readOrFallback } from "@elixir-mcp/timeline/story-reads";
 import { gameWeekStartMs, standingNet } from "@elixir-mcp/record/form";
 import { lastGameWeek } from "@elixir-mcp/record/game-week";
 
@@ -843,6 +840,21 @@ async function readFeed(
       if (seenMs !== null && feedNewsAt(it) > seenMs) fresh += 1;
     }
     out.counts = { ...counts, new: fresh, new_since: seen_to };
+    // Use this reader's complete week, before mode filtering, paging
+    // and post overlays. A failed panel must not take the feed with it.
+    if (!questionsOnly) {
+      out.circle = await panel("circle", async () => {
+        if (!(await panelRate(db, account)))
+          throw Object.assign(new Error("circle rate limited"), {
+            code: "rate_limited",
+          });
+        return readCircle(db, account, {
+          timezone: account.timezone ?? timezone ?? "UTC",
+          now: week.toMs,
+          week,
+        });
+      });
+    }
     // Where the "N new" pill counts from: the newest change among the
     // stored items and live posts this read holds. With neither, each item
     // that arrives is one the reader lacks, so count from the week's start.

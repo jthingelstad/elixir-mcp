@@ -100,7 +100,7 @@ export function HomePanels({ first, player, feed, mode = null }) {
           ) : null}
           <ProfileList first={first} player={player} />
           {/* Your circle this week (2026-11-16): above the feed, compact. */}
-          {typeof feed === "function" ? <Circle /> : null}
+          {typeof feed === "function" ? <Circle feed={feedRead} /> : null}
           {typeof feed === "function" ? feed({ suggest: suggestHere }) : feed}
         </div>
         <div className="kit-home__side">

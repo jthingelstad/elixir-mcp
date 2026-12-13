@@ -1,10 +1,10 @@
-import { buildTimeline, shownAt } from "@elixir-mcp/tools/activity/entries";
-import { TIMELINE_LOOKBACK_DAYS } from "@elixir-mcp/tools/activity/lookback";
-import { feedOrder } from "@elixir-mcp/tools/activity/home-feed";
+import { buildTimeline, shownAt } from "@elixir-mcp/timeline/entries";
+import { TIMELINE_LOOKBACK_DAYS } from "@elixir-mcp/timeline/lookback";
+import { feedOrder } from "@elixir-mcp/timeline/home-feed";
 import {
   STORY_READ_PROBES_MS,
   buildFromStories,
-} from "@elixir-mcp/tools/activity/story-reads";
+} from "@elixir-mcp/timeline/story-reads";
 import { withTimelineSocial } from "./timeline-social.mjs";
 import { clanMemories } from "./clan-memories.mjs";
 import { annotateFeed } from "./feed.mjs";

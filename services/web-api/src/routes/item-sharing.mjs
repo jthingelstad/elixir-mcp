@@ -1,5 +1,5 @@
 import { checkRateLimit } from "@elixir-mcp/auth";
-import { subjectsFor } from "@elixir-mcp/tools/activity/entries";
+import { subjectsFor } from "@elixir-mcp/timeline/entries";
 import { readVisiblePost } from "@elixir-mcp/posts";
 import { DISCLAIMER } from "@elixir-mcp/contracts";
 import { sharePath } from "@elixir-mcp/sharing/paths";

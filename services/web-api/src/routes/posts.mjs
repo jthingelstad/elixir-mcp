@@ -26,7 +26,7 @@
 import { checkRateLimit } from "@elixir-mcp/auth";
 import { accountOfPage } from "@elixir-mcp/claims";
 import { normalizeTag } from "@elixir-mcp/contracts";
-import { subjectsFor } from "@elixir-mcp/tools/activity/entries";
+import { subjectsFor } from "@elixir-mcp/timeline/entries";
 import {
   deletePost,
   dismissPostReports,

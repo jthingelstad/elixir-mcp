@@ -1,8 +1,5 @@
-import {
-  subjectsFor,
-  itemVisibility,
-} from "@elixir-mcp/tools/activity/entries";
-import { feedOrder, HOME_WEEK_MS } from "@elixir-mcp/tools/activity/home-feed";
+import { subjectsFor, itemVisibility } from "@elixir-mcp/timeline/entries";
+import { feedOrder, HOME_WEEK_MS } from "@elixir-mcp/timeline/home-feed";
 import { feedItemsFor, withCheers } from "./cheers.mjs";
 import { withComments } from "./comments.mjs";
 import { annotateFeed } from "./feed.mjs";

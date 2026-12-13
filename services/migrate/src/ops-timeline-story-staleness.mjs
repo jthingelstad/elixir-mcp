@@ -19,7 +19,7 @@
  * build_ms_max, probed, complete}`.
  */
 import pg from "pg";
-import { storyStaleness } from "@elixir-mcp/tools/activity/story-store";
+import { storyStaleness } from "@elixir-mcp/timeline/story-store";
 
 /** The request, checked, or why it is refused. */
 export function readStalenessSpec(spec) {

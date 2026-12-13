@@ -1,5 +1,5 @@
 import { checkRateLimit } from "@elixir-mcp/auth";
-import { subjectsFor } from "@elixir-mcp/tools/activity/entries";
+import { subjectsFor } from "@elixir-mcp/timeline/entries";
 import { resolveMemberItem } from "../timeline-items.mjs";
 import { readItemRef } from "../timeline-item-ref.mjs";
 import { withTimelineSocial } from "../timeline-social.mjs";

@@ -27,8 +27,8 @@ import { circleDetail, circleLine, circleWhy, panelOf } from "./logic.js";
  * Names come from the game and are escaped (TagText); the mark is yours
  * alone and the panel says so once.
  */
-export function Circle() {
-  const query = useHomeCircle();
+export function Circle({ feed }) {
+  const query = useHomeCircle(feed);
   const circle = panelOf(query, "circle");
   const [open, setOpen] = useState(false);
   if (!circle?.ok) return null;

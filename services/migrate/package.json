@@ -22,6 +22,7 @@
     "@elixir-mcp/clan-engine": "0.1.0",
     "@elixir-mcp/feedback": "0.1.0",
     "@elixir-mcp/syndication": "0.1.0",
-    "@elixir-mcp/stamps": "0.1.0"
+    "@elixir-mcp/stamps": "0.1.0",
+    "@elixir-mcp/timeline": "0.1.0"
   }
 }

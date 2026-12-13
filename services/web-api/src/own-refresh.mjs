@@ -32,11 +32,8 @@
 import { latestSnapshotOrder } from "@elixir-mcp/record/latest-snapshot";
 import { rankedLeagueName } from "@elixir-mcp/record/ranked-leagues";
 import { liveBudgetFor } from "@elixir-mcp/tools/shared";
-import { ownVerifiedPlayers } from "@elixir-mcp/tools/activity/home-feed";
-import {
-  logStoryLine,
-  readOrFallback,
-} from "@elixir-mcp/tools/activity/story-reads";
+import { ownVerifiedPlayers } from "@elixir-mcp/timeline/home-feed";
+import { logStoryLine, readOrFallback } from "@elixir-mcp/timeline/story-reads";
 
 export const FLOOR_S = 300;
 export const FRESH_ENOUGH_S = 120;

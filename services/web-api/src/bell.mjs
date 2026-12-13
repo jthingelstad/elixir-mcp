@@ -39,7 +39,7 @@
  *    notice the by-hand year_recap_mail op wrote for the account.
  *
  * Reactions, followers and answers are read through
- * @elixir-mcp/tools/activity/bell, which the activity mail and push read too
+ * @elixir-mcp/timeline/bell, which the activity mail and push read too
  * (2026-11-16, docs/notes/2026-11-16-reach-you.md); nothing here goes to
  * Discord, MCP or `/api/v1`, and an agent has no bell. Reads are bounded:
  * your own players' last seven days (the window a cheer can be given in)
@@ -55,12 +55,12 @@ import {
   readAnswers,
   readFollowers,
   readReactions,
-} from "@elixir-mcp/tools/activity/bell";
+} from "@elixir-mcp/timeline/bell";
 import { levelCount, stampById } from "@elixir-mcp/stamps/catalog";
 import { blockedSql } from "@elixir-mcp/claims";
 import { commentSeenSql } from "./comments.mjs";
 
-export { markBellSeen } from "@elixir-mcp/tools/activity/bell";
+export { markBellSeen } from "@elixir-mcp/timeline/bell";
 
 /** Your account's lines look back as far as Home's feed did. */
 const ACCOUNT_DAYS = 7;

@@ -12,7 +12,7 @@ import { makeArchive } from "@elixir-mcp/ingest";
 import { makeOutbox } from "@elixir-mcp/outbox";
 import { ownerNotifyMessage } from "@elixir-mcp/outbox/notify";
 import { wakeSyndication } from "@elixir-mcp/syndication";
-import { wakeStories } from "@elixir-mcp/tools/activity/story-wake";
+import { wakeStories } from "@elixir-mcp/timeline/story-wake";
 import { makeHandler } from "./handler.mjs";
 
 const archive = makeArchive(process.env.ARCHIVE_BUCKET);

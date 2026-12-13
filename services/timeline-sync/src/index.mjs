@@ -28,9 +28,9 @@ import { createDiscordBridge } from "@elixir-mcp/clan/discord-bridge.mjs";
 import { createDiscordService } from "@elixir-mcp/clan/manage/discord.mjs";
 import { clanDiscordWake } from "@elixir-mcp/clan/discord-wake.mjs";
 import { modelStorage } from "@elixir-mcp/clan/model-storage.mjs";
-import { applyPushReceipt } from "@elixir-mcp/tools/activity/push";
-import { refreshSubjectStories } from "@elixir-mcp/tools/activity/story-store";
-import { refreshClanStories } from "@elixir-mcp/tools/activity/story-clans";
+import { applyPushReceipt } from "@elixir-mcp/timeline/push";
+import { refreshSubjectStories } from "@elixir-mcp/timeline/story-store";
+import { refreshClanStories } from "@elixir-mcp/timeline/story-clans";
 import { makeConnect } from "./connect.mjs";
 import { makeHandler } from "./handler.mjs";
 

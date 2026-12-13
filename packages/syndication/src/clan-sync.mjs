@@ -88,11 +88,11 @@ import {
   isPublishable,
   learnedLate,
   timelineNews,
-} from "@elixir-mcp/tools/activity/entries";
+} from "@elixir-mcp/timeline/entries";
 import { postRevision, readCapped } from "./sync.mjs";
 import { clanStoryFacts } from "./story-facts.mjs";
 import { battleLinks } from "@elixir-mcp/record/battle-links";
-import { TIMELINE_LOOKBACK_MS } from "@elixir-mcp/tools/activity/lookback";
+import { TIMELINE_LOOKBACK_MS } from "@elixir-mcp/timeline/lookback";
 import {
   clanPageUrl,
   storyBattleIds,
