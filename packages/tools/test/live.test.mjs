@@ -9,7 +9,7 @@ import { processResult } from "../../ingest/src/pipeline.mjs";
 import { makeLive, livePathToJob, requestFirstRead } from "../src/live.mjs";
 import { enqueueJob } from "../../ledger/src/ledger.mjs";
 import { makeRegistry } from "../src/tools.mjs";
-import { makeInvoker } from "../src/invoker.mjs";
+import { makeInvoker, makeRecordReader } from "../src/invoker.mjs";
 import { normalizeTag } from "@elixir-mcp/contracts";
 import { trackClans } from "../../ingest/test/helpers.mjs";
 import { addPlayer } from "@elixir-mcp/claims";
@@ -155,7 +155,17 @@ test("live_fetch: the first ask queues and answers live_pending; the second find
     [false],
     "minted fetch-only",
   );
-  const { body, isError } = await invoke("live_fetch", {
+  // The full profile exceeds the MCP envelope. The same fresh data
+  // remains available to in-process reads, with no second fetch.
+  const refused = await invoke("live_fetch", { path: `/players/${tag}` });
+  assert.equal(refused.body.error.code, "result_too_large");
+  const read = makeRecordReader({
+    db,
+    account,
+    registry: makeRegistry(),
+    live,
+  });
+  const { body, isError } = await read("live_fetch", {
     path: `/players/${tag}`,
   });
   assert.equal(isError, false, JSON.stringify(body).slice(0, 200));

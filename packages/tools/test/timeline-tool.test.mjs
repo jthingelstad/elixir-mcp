@@ -5,6 +5,7 @@
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import pg from "pg";
 import { ingestClanRoster } from "../../ingest/src/roster.mjs";
 import { projectRiverRaceLog } from "../../ingest/src/war.mjs";
 import { ingestBattlelog } from "../../ingest/src/battles.mjs";
@@ -2037,7 +2038,7 @@ test("a timeout during a bookmark write is rolled back before the next poll", as
   const delayed = {
     async query(sql, ...params) {
       const r = await db.query(sql, ...params);
-      if (sql.includes("insert into timeline_reader"))
+      if (String(sql).includes("insert into timeline_reader"))
         throw Object.assign(new Error("statement timeout"), { code: "57014" });
       return r;
     },
@@ -2055,4 +2056,39 @@ test("a timeout during a bookmark write is rolled back before the next poll", as
     [owner, reader],
   );
   assert.equal(saved.rowCount, 0);
+});
+
+test("concurrent polls keep the latest successful window and release both connections", async () => {
+  const other = new pg.Client({ connectionString: ctx.url });
+  await other.connect();
+  try {
+    const reader = "same-reader";
+    const now = Date.now();
+    const poll = (db, ms) =>
+      makeInvoker({
+        db,
+        account: { accountId: owner },
+        deadlineMs: 15000,
+        registry: makeRegistry(),
+      })("elixir_timeline", {
+        reader,
+        mark_read: true,
+        from: new Date(now - 600000).toISOString(),
+        to: new Date(now - ms).toISOString(),
+      });
+    const results = await Promise.all([poll(ctx.db, 2000), poll(other, 5000)]);
+    assert.ok(results.every((r) => !r.isError));
+    for (const db of [ctx.db, other]) {
+      const {
+        rows: [row],
+      } = await db.query(
+        "select read_to from timeline_reader where account_id=$1 and reader=$2",
+        [owner, reader],
+      );
+      assert.equal(row.read_to.getTime(), now - 2000);
+      assert.equal(db.getTransactionStatus(), "I");
+    }
+  } finally {
+    await other.end();
+  }
 });

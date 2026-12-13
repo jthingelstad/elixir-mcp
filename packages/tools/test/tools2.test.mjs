@@ -1562,8 +1562,19 @@ test("players_names resolves tags in bulk and lists the misses", async () => {
 });
 
 test("battles_query: name_known, duel rounds_played, padded princess towers, legend", async () => {
-  const { body, isError } = await call("battles_query", { limit: 25 });
-  assert.equal(isError, false);
+  // Deck-dense full rows need multiple pages under the MCP cap.
+  const body = { battles: [], notes: [] };
+  let cursor;
+  do {
+    const page = await call("battles_query", {
+      limit: 5,
+      ...(cursor && { cursor }),
+    });
+    assert.equal(page.isError, false);
+    body.battles.push(...page.body.battles);
+    body.notes.push(...page.body.notes);
+    cursor = page.body.next_cursor;
+  } while (cursor && body.battles.length < 25);
   for (const b of body.battles) {
     for (const o of b.opponents) assert.equal(typeof o.name_known, "boolean");
     if (b.type.startsWith("riverRaceDuel")) {
@@ -1937,7 +1948,7 @@ test("3.17.0: every instant-windowed tool says its season, crossings fire only w
   );
 
   // Unbounded: no season to start in, every roll on record crossed.
-  const all = await call("battles_query", {});
+  const all = await call("battles_query", { limit: 1 });
   assert.equal(all.body.applied.window.source, "unbounded");
   assert.equal(all.body.applied.window.season, null);
   assert.ok(
