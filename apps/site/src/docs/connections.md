@@ -60,7 +60,7 @@ On **Connections**, **Try asking…** offers questions based on your
 recorded data. Copy one and paste it into the AI client you connected. A profile
 can support a summary of one reading; battle history can support a review, deck
 comparisons or two-week comparisons. A clan-war question appears when a clan you
-added has a recorded war week. You can view the full question before copying it.
+added has a recorded war week. You can view the full question before copying it. If your browser blocks clipboard access, select the text Elixir shows and copy it by hand.
 
 These are curated starting points. They ask your client to check freshness,
 sample sizes and missing data. If the first read has not arrived yet, the panel explains

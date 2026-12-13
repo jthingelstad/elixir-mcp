@@ -1,3 +1,4 @@
+import { CopyButton } from "../components/CopyButton.jsx";
 import { PlayerName } from "@elixir-mcp/ui";
 import { lazy, Suspense, useState } from "react";
 import {
@@ -10,7 +11,6 @@ import {
   Rows,
   Tabs,
   TagText,
-  useFlash,
 } from "@elixir-mcp/ui";
 import { useMe } from "../App.jsx";
 import { useFollowSlots } from "../lib/queries.js";
@@ -236,7 +236,6 @@ function FollowForm() {
 /** Your "Follow me in Elixir" link: your players' tags and nothing else
  *  (DECISIONS "Invites carry no referral ids"). */
 function FollowMeLink({ players }) {
-  const [copied, flash] = useFlash();
   const path = followMeHref(players.map((p) => p.player_tag));
   const url =
     typeof window === "undefined" ? path : `${window.location.origin}${path}`;
@@ -264,18 +263,11 @@ function FollowMeLink({ players }) {
         <code className="share-link__url" title={url}>
           {url.replace(/^https?:\/\//, "")}
         </code>
-        <button
-          type="button"
+        <CopyButton
           className="btn btn--sm btn--gold"
-          aria-label={copied ? "Copied" : "Copy your Follow me link"}
-          onClick={() => {
-            navigator.clipboard?.writeText(url);
-            flash();
-          }}
-        >
-          <Icon name={copied ? "check" : "copy"} size={14} />
-          {copied ? "Copied" : "Copy"}
-        </button>
+          text={url}
+          accessibleLabel="Copy your Follow me link"
+        />
       </div>
     </Panel>
   );
