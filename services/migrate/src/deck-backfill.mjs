@@ -166,8 +166,8 @@ function namesAQuery(like) {
  *  unbatched backfill outlived the 300 s ceiling and every connection
  *  queued behind its ACCESS EXCLUSIVE lock until the pool was gone).
  *  `true`, or no `like` that names a query, is refused before connecting:
- *  every service connects as the same user, so a loose pattern ends live
- *  door queries too. The threshold's floor is 300 s.
+ *  this is limited to current_user. With isolated runtime logins it
+ *  cannot terminate an app, worker or collector backend. The threshold's floor is 300 s.
  *  pg_terminate_backend on one's own backends needs no superuser. */
 export async function terminateBackends(databaseUrl, spec) {
   if (!spec || typeof spec !== "object" || !namesAQuery(spec.like))

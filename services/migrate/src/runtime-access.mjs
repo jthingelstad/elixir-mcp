@@ -6,6 +6,13 @@
  */
 import pg from "pg";
 
+const collectorNoDelete = [
+  "battle",
+  "battle_participant",
+  "api_receipt",
+  "api_payload",
+  "gateway",
+];
 const policy = {
   app: {
     read: `
@@ -120,6 +127,10 @@ export async function grantRuntime(db, kind, name) {
       `grant insert,delete on public.mail_archive_cleanup to ${role}`,
     );
   if (kind === "collector") {
+    // Admission upserts the record. Only maintenance removes history.
+    await db.query(
+      `revoke delete on ${sqlList(collectorNoDelete)} from ${role}`,
+    );
     for (const [grant, table] of collectorColumns)
       await db.query(`grant ${grant} on public.${table} to ${role}`);
   } else {
@@ -250,6 +261,15 @@ export async function reconcileRuntime(db, env) {
         await probe.query(`select current_user as name, has_schema_privilege('public','create') as ddl,
     has_table_privilege('public.schema_migrations','update') as ledger`);
       if (row.name !== user || row.ddl || row.ledger) throw new Error();
+      if (kind === "collector") {
+        // Check effective access through this actual runtime login,
+        // including any privileges inherited from PUBLIC.
+        const excess = await probe.query(
+          "select from unnest($1::text[]) as t(name) where has_table_privilege('public.'||name,'DELETE')",
+          [collectorNoDelete],
+        );
+        if (excess.rowCount) throw new Error();
+      }
       await probe.query(
         kind === "collector"
           ? "select job_id from job limit 0"
