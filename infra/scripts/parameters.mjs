@@ -81,6 +81,7 @@ export const PRESERVED_PARAMETERS = [
   "SessionSecretPreviousInSecret",
   "UnsubscribeKeyInSecret",
   "SecretEpoch",
+  "DatabaseAccess",
   // Turnstile on sign-in mail (2026-10-14): the secret's switch, and the
   // mode, which moves to enforce only on Jamie's go. A deploy never
   // resets either.
@@ -181,4 +182,13 @@ export function buildParameters(
     }
   }
   return params;
+}
+
+// The deploy invokes the previous stack's migrate environment before
+// switching the stack. A first deploy can only install the keys.
+export function checkDatabaseAccess(stage, ready) {
+  if (stage && !["legacy", "prepare"].includes(stage) && ready !== true)
+    throw new Error(
+      "DatabaseAccess requires a successful prepare deployment and verified runtime logins",
+    );
 }

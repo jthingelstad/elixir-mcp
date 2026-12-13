@@ -10,6 +10,7 @@ import {
   terminateBackends,
   listBackends,
 } from "./deck-backfill.mjs";
+import { reconcileRuntime } from "./runtime-access.mjs";
 import { migrate } from "./migrate.mjs";
 import { visibilityCheck } from "./vacuum.mjs";
 import { explainTimeline } from "./ops-activity.mjs";
@@ -313,6 +314,8 @@ async function dispatch(event, context) {
   const remaining = context?.getRemainingTimeInMillis?.();
   const result = await migrate({
     databaseUrl: process.env.DATABASE_URL,
+    runtimeAccess: (db) =>
+      reconcileRuntime(db, process.env.DATABASE_URL, process.env),
     migrationsDir: path.join(here, "migrations"),
     log: (m) => console.log(m),
     // The `-- vacuum after:` tables may run until the Lambda's own end,

@@ -994,8 +994,8 @@ test("the legacy S3 edge log is retired: no client IP or query string kept (2026
 });
 
 test("the database connections verify the server against the bundled RDS roots (#71)", async () => {
-  const urls = template.match(/^          DATABASE_URL: .+$/gm) ?? [];
-  assert.equal(urls.length, 7);
+  const urls = template.match(/!Sub "postgres:\/\/[^"]+"/g) ?? [];
+  assert.equal(urls.length, 13);
   for (const url of urls) assert.match(url, /\?sslmode=verify-full"$/, url);
   assert.doesNotMatch(template, /sslmode=no-verify/);
   // Every function with a DATABASE_URL loads the bundle its package
@@ -1966,4 +1966,23 @@ test("the web-api deletes only sent-mail bodies from the archive", async () => {
   ].map((m) => `${m[2]}:${m[1]}`);
   assert.deepEqual(deletes, ["ArchiveBucket:mail/sent/*"]);
   assert.equal(role.match(/s3:DeleteObject/g)?.length, 1);
+});
+
+test("runtime database keys reach only their own group and migrate", () => {
+  const groups = {
+    app: ["WebApiWebRevision", "McpWebRevision"],
+    collector: ["CollectorWebRevision"],
+    worker: ["TimelineSyncFunction", "SchedulerFunction", "JobsFunction"],
+  };
+  for (const [kind, ids] of Object.entries(groups)) {
+    const key = "db_" + kind + "_password";
+    assert.equal(template.split(":" + key + "}}").length - 1, ids.length + 1);
+    assert.ok(resource("MigrateFunction").includes(":" + key + "}}"));
+    for (const id of ids) {
+      const block = resource(id);
+      assert.ok(block.includes("elixir_runtime_" + kind + ":"));
+      assert.ok(block.includes(":" + key + "}}"));
+      assert.ok(block.includes(":db_password}}"));
+    }
+  }
 });

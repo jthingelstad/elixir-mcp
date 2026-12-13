@@ -25,6 +25,10 @@ const ROOT = path.resolve(
 );
 
 const PINNED = {
+  "services/migrate/src/runtime-access.mjs": [
+    3,
+    "table grants only, no receipt query",
+  ],
   "packages/ingest/src/admission.mjs": [
     1,
     "a comment on how a rejection is charged; no query",
@@ -157,7 +161,9 @@ test("the year-long readers read the read facts, not receipts", () => {
     "packages/record/src/participation-sql.mjs",
     "packages/record/src/war-membership.mjs",
     "packages/tools/src/tools/game-events.mjs",
-    "packages/tools/src/activity/entries.mjs",
+    ...readdirSync(path.join(ROOT, "packages/timeline/src"))
+      .filter((name) => name.endsWith(".mjs"))
+      .map((name) => "packages/timeline/src/" + name),
   ]) {
     const text = readFileSync(path.join(ROOT, file), "utf8");
     assert.doesNotMatch(text, /\bapi_receipt\b/, file);
