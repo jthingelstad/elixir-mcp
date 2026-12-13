@@ -22,6 +22,7 @@ import {
 import { payloadHash } from "./hash.mjs";
 import {
   stampRetry,
+  completeJob,
   bulkJobWanted,
   RECORDING_CUTOVER_LOCK,
 } from "@elixir-mcp/ledger";
@@ -633,18 +634,56 @@ const FETCH_ONLY_KEEP = "1 hour";
  * collector point. A failed fetch leaves its operational receipt
  * (collector_fetch_error) and owes the subject no retry.
  */
-async function processFetchOnly(db, rawMessage, msg, t0) {
+async function processFetchOnly(db, rawMessage, msg, t0, deps) {
   if (!Number.isInteger(msg.job_id))
     return { outcome: "bad_message", errors: ["job_id:missing"] };
   if (!(await touchGateway(db, msg, rawMessage)))
     return { outcome: "gateway_refused", gateway_id: msg.gateway_id };
-  if (msg.status !== "ok") {
-    const { kind } = await recordFetchError(db, msg);
-    return { outcome: "fetch_error", kind, fetch_only: true };
-  }
-  const { payload, endpoint, entityKey, admission } = decodeAndAdmit(msg);
+  const decoded = msg.status === "ok" ? decodeAndAdmit(msg) : null;
+  const leased = deps.leaseAttempt != null;
   await db.query("begin");
   try {
+    if (leased) {
+      // Serialize with recordOpenJob. Releasing the row before the
+      // recording path also keeps archive I/O outside this transaction.
+      const {
+        rows: [current],
+      } = await db.query(
+        `select record from job where job_id=$1 and leased_by=$2
+           and attempts=$3 and status='leased' for update`,
+        [msg.job_id, msg.gateway_id, deps.leaseAttempt],
+      );
+      if (!current || current.record) {
+        await db.query("rollback");
+        if (!current) return { outcome: "bad_lease" };
+        return processResult(
+          db,
+          { ...rawMessage, job: { ...rawMessage.job, record: true } },
+          deps,
+        );
+      }
+      if (
+        !(await completeJob(db, {
+          jobId: msg.job_id,
+          gatewayId: msg.gateway_id,
+          attempt: deps.leaseAttempt,
+        }))
+      ) {
+        await db.query("rollback");
+        return { outcome: "bad_lease" };
+      }
+    }
+    if (!decoded) {
+      const { kind } = await recordFetchError(db, msg);
+      await db.query("commit");
+      return {
+        outcome: "fetch_error",
+        kind,
+        fetch_only: true,
+        ...(leased ? { leaseCompleted: true } : {}),
+      };
+    }
+    const { payload, endpoint, entityKey, admission } = decoded;
     const { rowCount } = await db.query(
       `insert into live_fetch_result
          (job_id, endpoint, entity_key, fetched_at, gateway_id, admission, admission_errors, payload_json)
@@ -668,8 +707,12 @@ async function processFetchOnly(db, rawMessage, msg, t0) {
       ],
     );
     if (rowCount === 0) {
-      await db.query("rollback");
-      return { outcome: "duplicate", fetch_only: true };
+      await db.query("commit");
+      return {
+        outcome: "duplicate",
+        fetch_only: true,
+        ...(leased ? { leaseCompleted: true } : {}),
+      };
     }
     await db.query(
       `delete from live_fetch_result
@@ -685,8 +728,10 @@ async function processFetchOnly(db, rawMessage, msg, t0) {
     await db.query("rollback").catch(() => {});
     throw err;
   }
+  const { admission } = decoded;
   return {
     outcome: admissionValue(admission),
+    ...(leased ? { leaseCompleted: true } : {}),
     fetch_only: true,
     timings: { total_ms: Date.now() - t0 },
     ...(admission.errors?.length ? { errors: admission.errors } : {}),
@@ -705,7 +750,7 @@ export async function processResult(db, rawMessage, deps = {}) {
   // live_fetch only fetches (Jamie, 2026-10-08; 0209): its result waits
   // for the caller outside the record, so it takes no recording lock.
   if (msg.job.record === false)
-    return processFetchOnly(db, rawMessage, msg, t0);
+    return processFetchOnly(db, rawMessage, msg, t0, deps);
   const fleetBulk = msg.job.lane === "bulk" && msg.job_id != null;
   // A session lock spans error receipts and the archive/projection transaction.
   // Every lane and jobless import participates: original fetch time and
