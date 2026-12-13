@@ -136,12 +136,6 @@ export async function sweepPayloads(databaseUrl, s3override) {
   }
 }
 
-/** Operational-row sweep ({sweep_operational: true}, hourly, rides the
- *  same EventBridge rule as the payload sweep): every
- *  check is already expiry-aware, these rows are pure dead weight.
- *  oauth_token keeps 90 days (not 30): rotated-token rows are the
- *  memory behind family replay detection, and 90d is the absolute
- *  family lifetime — never trim below it. */
 /** Re-stamp every deck behind the current archetype version (0148). */
 export async function archetypeStampNightly(databaseUrl) {
   const db = await openJobsClient(databaseUrl, { op: "archetype_stamp" });
@@ -210,125 +204,135 @@ export async function storySweep(databaseUrl, { wakeOutbox = outbox } = {}) {
   }
 }
 
+/** Operational-row sweep ({sweep_operational: true}, hourly, rides the
+ *  same EventBridge rule as the payload sweep): every
+ *  check is already expiry-aware, these rows are pure dead weight.
+ *  oauth_token keeps 90 days (not 30): rotated-token rows are the
+ *  memory behind family replay detection, and 90d is the absolute
+ *  family lifetime — never trim below it. */
 export async function sweepOperational(databaseUrl) {
   const db = await openJobsClient(databaseUrl, { op: "sweep_operational" });
   try {
-    const war_unresolved = await warBattlesUnresolved(db);
-    process.stdout.write(`${warUnresolvedEmf(war_unresolved)}\n`);
-    const out = { war_unresolved };
-    out.rate_limit = (
-      await db.query(
-        `delete from rate_limit where window_start < now() - interval '7 days'`,
-      )
-    ).rowCount;
-    // Refusals answer "is something still presenting this?", which is a
-    // question about now, not about March.
-    out.credential_refusal = (
-      await db.query(
-        `delete from credential_refusal where day < current_date - 30`,
-      )
-    ).rowCount;
-    // An address is a person's location, so it never outlives 30 days.
-    // The retention trim deletes the whole row at 28 days, so this
-    // normally finds nothing; it stays as the backstop for rows the trim
-    // has not reached yet (its daily caps while a backlog drains, or a
-    // run that errored), since only the address is time-critical. The
-    // 90-day argument and capture-flag sweeps that sat beside it were
-    // removed with the 28-day trim: a row that old is a trim failure the
-    // trim's own next run fixes, and its body is gone from S3 at 28 days.
-    out.viewer_ip_scrubbed = (
-      await db.query(
-        `update mcp_call_audit set viewer_ip = null
-          where viewer_ip is not null and created_at < now() - interval '30 days'`,
-      )
-    ).rowCount;
-    // The quality ledger of Elixir's Discord posts (0222): 90 days, as
-    // the privacy and limits pages say.
-    out.discord_quality = await purgeQuality(db);
-    out.magic_login = (
-      await db.query(
-        `delete from magic_login where expires_at < now() - interval '30 days'`,
-      )
-    ).rowCount;
-    // Comments (0282): a removed comment stays 30 days for an admin to
-    // read back, then goes; every check row (and a refusal's words)
-    // goes at 35 days, as the privacy page says.
-    out.comment_removed = (
-      await db.query(
-        `delete from timeline_comment
-          where status = 'removed' and removed_at < now() - interval '30 days'`,
-      )
-    ).rowCount;
-    // Posts (0285): one an admin removed stays 30 days, as a comment.
-    out.post_removed = (
-      await db.query(
-        `delete from account_post
-          where status = 'removed' and removed_at < now() - interval '30 days'`,
-      )
-    ).rowCount;
-    out.comment_check = (
-      await db.query(
-        `delete from comment_check where created_at < now() - interval '35 days'`,
-      )
-    ).rowCount;
-    // A Discord round trip lives ten minutes and is used once (0233).
-    out.discord_login = (
-      await db.query(
-        `delete from discord_login where expires_at < now() - interval '1 day'`,
-      )
-    ).rowCount;
-    // A console session's address is kept no longer than a connection's
-    // (limits.md: addresses are cleared after 30 days). An active
-    // session rewrites it on every request; an idle one used to keep it
-    // until the row itself went, 30 days after its sliding expiry.
-    out.session_ip_scrubbed = (
-      await db.query(
-        `update session set last_seen_from = null
-          where last_seen_from is not null
-            and last_seen_at < now() - interval '30 days'`,
-      )
-    ).rowCount;
-    out.session = (
-      await db.query(
-        `delete from session
-         where sliding_expires_at < now() - interval '30 days'
-            or (revoked_at is not null and revoked_at < now() - interval '30 days')`,
-      )
-    ).rowCount;
-    out.oauth_token = (
-      await db.query(
-        `delete from oauth_token where expires_at < now() - interval '90 days'`,
-      )
-    ).rowCount;
-    out.job_done = (
-      await db.query(
-        `delete from job where status = 'done' and done_at < now() - interval '7 days'`,
-      )
-    ).rowCount;
-    out.collector_fetch_error = (
-      await db.query(
-        `delete from collector_fetch_error
-         where recorded_at < now() - interval '7 days'`,
-      )
-    ).rowCount;
-    out.job_dead = (
-      await db.query(
-        `delete from job where status = 'dead' and done_at < now() - interval '30 days'`,
-      )
-    ).rowCount;
-    // An unclaimed collector bearer is a live credential sitting in
-    // plaintext. Past its window it is unclaimable already (#31); this
-    // stops it being READABLE too.
-    out.provision_env_expired = (
-      await db.query(
-        `update gateway set provision_env = null, provision_expires_at = null
-         where provision_env is not null and provision_expires_at <= now()`,
-      )
-    ).rowCount;
-    return out;
+    return await sweepOperationalRows(db);
   } finally {
     await db.end();
   }
+}
+
+export async function sweepOperationalRows(db) {
+  const war_unresolved = await warBattlesUnresolved(db);
+  process.stdout.write(`${warUnresolvedEmf(war_unresolved)}\n`);
+  const out = { war_unresolved };
+  out.rate_limit = (
+    await db.query(
+      `delete from rate_limit where window_start < now() - interval '7 days'`,
+    )
+  ).rowCount;
+  // Refusals answer "is something still presenting this?", which is a
+  // question about now, not about March.
+  out.credential_refusal = (
+    await db.query(
+      `delete from credential_refusal where day < current_date - 30`,
+    )
+  ).rowCount;
+  // An address is a person's location, so it never outlives 30 days.
+  // The retention trim deletes the whole row at 28 days, so this
+  // normally finds nothing; it stays as the backstop for rows the trim
+  // has not reached yet (its daily caps while a backlog drains, or a
+  // run that errored), since only the address is time-critical. The
+  // 90-day argument and capture-flag sweeps that sat beside it were
+  // removed with the 28-day trim: a row that old is a trim failure the
+  // trim's own next run fixes, and its body is gone from S3 at 28 days.
+  out.viewer_ip_scrubbed = (
+    await db.query(
+      `update mcp_call_audit set viewer_ip = null
+          where viewer_ip is not null and created_at < now() - interval '30 days'`,
+    )
+  ).rowCount;
+  // The quality ledger of Elixir's Discord posts (0222): 90 days, as
+  // the privacy and limits pages say.
+  out.discord_quality = await purgeQuality(db);
+  out.magic_login = (
+    await db.query(
+      `delete from magic_login where expires_at < now() - interval '30 days'`,
+    )
+  ).rowCount;
+  // Comments (0282): a removed comment stays 30 days for an admin to
+  // read back, then goes; every check row (and a refusal's words)
+  // goes at 35 days, as the privacy page says.
+  out.comment_removed = (
+    await db.query(
+      `delete from timeline_comment
+          where status = 'removed' and removed_at < now() - interval '30 days'`,
+    )
+  ).rowCount;
+  // Posts (0285): one an admin removed stays 30 days, as a comment.
+  out.post_removed = (
+    await db.query(
+      `delete from account_post
+          where status = 'removed' and removed_at < now() - interval '30 days'`,
+    )
+  ).rowCount;
+  out.comment_check = (
+    await db.query(
+      `delete from comment_check where created_at < now() - interval '35 days'`,
+    )
+  ).rowCount;
+  // A Discord round trip lives ten minutes and is used once (0233).
+  out.discord_login = (
+    await db.query(
+      `delete from discord_login where expires_at < now() - interval '1 day'`,
+    )
+  ).rowCount;
+  // A console session's address is kept no longer than a connection's
+  // (limits.md: addresses are cleared after 30 days). An active
+  // session rewrites it on every request; an idle one used to keep it
+  // until the row itself went, 30 days after its sliding expiry.
+  out.session_ip_scrubbed = (
+    await db.query(
+      `update session set last_seen_from = null
+          where last_seen_from is not null
+            and last_seen_at < now() - interval '30 days'`,
+    )
+  ).rowCount;
+  out.session = (
+    await db.query(
+      `delete from session
+         where sliding_expires_at < now() - interval '30 days'
+            or (revoked_at is not null and revoked_at < now() - interval '30 days')`,
+    )
+  ).rowCount;
+  out.oauth_token = (
+    await db.query(
+      `delete from oauth_token where expires_at < now() - interval '90 days'`,
+    )
+  ).rowCount;
+  out.job_done = (
+    await db.query(
+      `delete from job where status = 'done' and done_at < now() - interval '7 days'`,
+    )
+  ).rowCount;
+  out.collector_fetch_error = (
+    await db.query(
+      `delete from collector_fetch_error
+         where recorded_at < now() - interval '7 days'`,
+    )
+  ).rowCount;
+  out.job_dead = (
+    await db.query(
+      `delete from job where status = 'dead' and done_at < now() - interval '30 days'`,
+    )
+  ).rowCount;
+  // An unclaimed collector bearer is a live credential sitting in
+  // plaintext. Past its window it is unclaimable already (#31); this
+  // stops it being READABLE too.
+  out.provision_env_expired = (
+    await db.query(
+      `update gateway set provision_env = null, provision_expires_at = null
+         where provision_env is not null and provision_expires_at <= now()`,
+    )
+  ).rowCount;
+  return out;
 }
 
 /** The daily retention trim ({retention_trim: true}, EventBridge

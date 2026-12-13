@@ -119,7 +119,7 @@ the timeline, the ingest carry-back and a docs page still split war by
 day. Walk `../consistency/facets.md` section 3, and grep the field and
 its column across `services/`, `apps/web/src/` and `packages/mail/`:
 
-- **Timeline entries** (`packages/tools/src/activity/entries.mjs`,
+- **Timeline entries** (`packages/timeline/src/entries.mjs`,
   `summary.mjs`), which the digest imports too.
 - **Mail builders** (`services/jobs/src/email/build-*.mjs`). They call
   tools through `callTool` and read fields by name, so a rename breaks

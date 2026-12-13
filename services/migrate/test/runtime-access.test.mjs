@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { scratchDb } from "../../../infra/test-support/scratch-db.mjs";
 import { checkDatabaseAccess } from "../../../infra/scripts/parameters.mjs";
 import { grantRuntime, reconcileRuntime } from "../src/runtime-access.mjs";
+import { sweepOperationalRows } from "../../jobs/src/index.mjs";
+import { removeAccount } from "../../../packages/auth/src/account-remove.mjs";
 import { TRIMMED } from "../../../packages/record/src/retention.mjs";
 import {
   accountsToWake,
@@ -61,6 +63,19 @@ test("runtime roles can use their own tables but cannot change the schema or mig
         await db.query("select account_id from account limit 0");
         if (kind === "app") {
           await db.query("delete from timeline_reader where false");
+          // Account removal generates part of its SQL from a table list.
+          const {
+            rows: [account],
+          } = await db.query(
+            "insert into account(email_hash,status) values ('scratch-removal','approved') returning account_id",
+          );
+          const result = await removeAccount(db, {
+            accountId: account.account_id,
+            dryRun: false,
+            via: "self",
+          });
+          assert.equal(result.dry_run, false);
+          assert.ok(result.removed);
           await denied("delete from battle where false");
           await denied("delete from timeline_story where false");
         } else {
@@ -68,6 +83,9 @@ test("runtime roles can use their own tables but cannot change the schema or mig
           for (const { table } of TRIMMED)
             await db.query(`delete from ${table} where false`);
           await denied("delete from service_token where false");
+          const sweep = await sweepOperationalRows(db);
+          assert.equal(sweep.session_ip_scrubbed, 0);
+          await denied("update session set account_id=null where false");
           await denied("insert into session default values");
         }
       }

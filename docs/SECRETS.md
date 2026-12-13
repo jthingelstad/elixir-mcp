@@ -144,16 +144,14 @@ database disagree. Choose a quiet hour.
 2. Deploy with `--param=SecretEpoch=<YYYY-MM-DD>`. The deploy's migration
    step still runs on the old password, which is still the database's.
    The stack update then re-reads `db_password` into migrate and any functions
-   still on the legacy login. From here until
-   step 3 they cannot connect, so the deploy's smoke fails. That failure
-   is expected.
+   still on the legacy login. Until step 3 those functions cannot connect.
+   In the isolated stage public smoke can stay green while migrate is offline.
 3. Jamie, in the RDS console: `elixir-mcp-enc`, Modify, set the master
    password to the same new value, Apply immediately. The instance does
    not reboot.
-4. Check: `AWS_PROFILE=cloud-engineer node infra/scripts/smoke.mjs` passes, and
-   `https://elixir.poapkings.com/api/public/status` shows `"ok":true`.
-   Every function opens a new connection per invocation, so none keeps
-   the old password.
+4. Check the owner connection with the read-only
+   `AWS_PROFILE=cloud-engineer npm run op -- '{"visibility_check":true}'`.
+   Also run `AWS_PROFILE=cloud-engineer node infra/scripts/smoke.mjs` to check the public services.
 
 The `Database` resource keeps its reference to `db_password`.
 CloudFormation re-reads its `MasterUserPassword` only when that resource
