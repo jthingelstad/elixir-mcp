@@ -18,7 +18,7 @@
  * reads a clan in a few bounded statements.
  */
 import { clanAwardsGranted } from "./attested-facts.mjs";
-import { yearBounds } from "./year-recap.mjs";
+import { yearBounds } from "./year-bounds.mjs";
 
 /** Each part's floor (the design inventory, 2026-12-06). */
 export const CLAN_FLOORS = Object.freeze({
