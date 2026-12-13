@@ -996,9 +996,9 @@ function AdminDeleteAccount({ account, onDeleted }) {
       </div>
       <div className="panel__body">
         <p className="m-0">
-          Deletes the account, not the record: the same removal the person runs
-          from Settings › Profile. It cannot be undone. Their address leaves the
-          mailing list and their sent mail is deleted.
+          This deletes the account and its mail history, just like Settings ›
+          Profile. Game history stays. Deletion cannot be undone. Elixir then
+          asks Buttondown to remove the address from the product newsletter.
         </p>
         {suiteIdentity ? (
           <p className="callout callout--warn">

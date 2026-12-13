@@ -490,8 +490,7 @@ as feedback.
 Deleting the account deletes the account:
 
 - **your address**, and every way to sign in as you, a connected
-  Discord account included. Your address comes off the mailing list
-  too;
+  Discord account included;
 - **your claims**: the players and clans you follow;
 - **your nicknames** for players;
 - **your posts**, those about battles included: their words, and their
@@ -506,6 +505,10 @@ Deleting the account deletes the account:
   email switches, and what the cross-post told and posted;
 - **your usage**: call history, refusals and rate counters;
 - your feedback.
+
+After you delete your account, Elixir asks Buttondown to take you off
+the product newsletter. If another issue arrives, tap **Unsubscribe**
+in that email.
 
 It does not delete the record. The players' battles, profiles and clans
 are public game data, recorded from the game like anyone's; they stay,

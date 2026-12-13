@@ -17,7 +17,7 @@ against a later opt-in. Ops retains its manual provider step.
 
 The hourly operational sweep's `archive_cleanup` gives pending, oldest_s,
 deleted, failed and expired counts. A failed archive deletion leaves only
-a random send ID and UTC archive day for retry. Check bucket access before
+an opaque send ID, UTC archive day and request time for retry. Interrupted feedback archives use the same sweep. Check bucket access before
 the next sweep if failures persist. The worker drops expired keys at its
 first run after 24 hours and reports the count. Expiry is an unresolved
 delete. The normal bucket lifecycle remains in force.

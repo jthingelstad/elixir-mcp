@@ -242,10 +242,14 @@ function DeleteAccount({ me, main }) {
           <li>the players and clans you follow, and your nicknames</li>
           <li>your posts, comments, cheers and share links</li>
           <li>the apps and AI you connected, and their keys</li>
-          <li>your mail history, and your spot on the mailing list</li>
+          <li>your mail history</li>
           <li>your passport, its Stamps and your place</li>
           <li>your feedback and your usage</li>
         </ul>
+        <p className="m-0">
+          We ask Buttondown to take you off the product newsletter. If another
+          issue arrives, tap Unsubscribe in that email.
+        </p>
         <p className="m-0">
           Battles, profiles and clans stay. They&rsquo;re game data, kept like
           any player&rsquo;s.{" "}

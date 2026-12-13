@@ -33,10 +33,9 @@
  * person, the owner account, a live collector (revoke it first through
  * the collector door's own revoke), and already removed accounts.
  *
- * Outside the database, each caller does what its role can: the web-api
- * removes the address from the mailing list (an email-lane
- * `newsletter_remove`) and deletes the sent-mail bodies (`sent_mail`,
- * keyed by `sentMailKey`); the ops op returns them to do by hand. Call
+ * After commit the web API requests newsletter removal once and tries
+ * the archive deletes immediately. Ops handles Buttondown manually.
+ * Jobs sweeps leftover archive keys from either path. Call
  * captures under calls/ expire on their own 28-day rule, and the relay's
  * timeline-discord-state/<account>/ records with the outbox's 14-day
  * rule.
