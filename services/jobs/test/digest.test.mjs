@@ -156,7 +156,7 @@ test("the answer mail is composed from its item and says what the old path said"
     for (const row of rows) {
       const golden = GOLDEN_ANSWERS[row.subject_key];
       assert.equal(row.period_key, golden.period_key);
-      assert.deepEqual(row.facts, golden.facts);
+      assert.equal(row.facts, null);
     }
     assert.deepEqual(
       sent.map((m) => m.subject),

@@ -125,6 +125,7 @@ export async function runFeedbackAnswers({
         const facts = mailFacts(item.facts);
         const issueKey = `feedback-answer/${f.feedback_id}/${answeredAt}`;
         const issueId = await upsertIssue(db, {
+          ownerId: f.account_id,
           kind: "feedback_answer",
           periodKey: issueKey,
           subjectKey: String(f.feedback_id),

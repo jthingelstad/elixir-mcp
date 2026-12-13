@@ -168,6 +168,7 @@ export async function runCollectorUpgrades({
         };
         const issueKey = `collector-upgrade/${e.event_id}`;
         const issueId = await upsertIssue(db, {
+          ownerId: e.account_id,
           kind: "collector_activity",
           periodKey: issueKey,
           subjectKey: e.gateway_id,

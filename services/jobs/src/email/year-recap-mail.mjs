@@ -149,6 +149,7 @@ async function run(
       else {
         const issueKey = `${KIND}/${year}/${a.account_id}`;
         const issueId = await upsertIssue(db, {
+          ownerId: a.account_id,
           kind: KIND,
           periodKey: String(year),
           subjectKey: a.account_id,

@@ -10,14 +10,26 @@ export async function upsertIssue(
     periodKey,
     subjectKey = "",
     facts = null,
+    ownerId = null,
     subjectLine = null,
     status = "composed",
     note = null,
   },
 ) {
+  // Detailed render inputs belong to the composer alone. Only the old
+  // daily vs weekly tracking discriminator has a ledger reader.
+  const shared = kind === "clan_actions_waiting";
+  if (!shared && !ownerId) throw new Error("personal mail requires an owner");
+  const stored = shared
+    ? facts
+    : kind === "tracking_report" && ["daily", "weekly"].includes(facts?.cadence)
+      ? { cadence: facts.cadence }
+      : null;
   const { rows } = await db.query(
     `insert into email_issue (kind, period_key, subject_key, facts, subject_line, status, note)
-     values ($1, $2, $3, $4, $5, $6, $7)
+     select $1,$2,$3,$4,$5,$6,$7
+      where $8::uuid is null or exists
+        (select from account where account_id=$8 and status='approved' for share)
      on conflict (kind, period_key, subject_key) do update
        set facts = coalesce(excluded.facts, email_issue.facts),
            subject_line = coalesce(excluded.subject_line, email_issue.subject_line),
@@ -27,13 +39,14 @@ export async function upsertIssue(
       kind,
       periodKey,
       subjectKey,
-      facts ? JSON.stringify(facts) : null,
+      stored ? JSON.stringify(stored) : null,
       subjectLine,
       status,
       note,
+      ownerId,
     ],
   );
-  return rows[0].issue_id;
+  return rows[0]?.issue_id ?? null;
 }
 
 export async function alreadySent(db, issueId, accountId) {
@@ -58,7 +71,8 @@ export async function recordSend(
 ) {
   await db.query(
     `insert into email_send (send_id, issue_id, account_id, subject, archived, enqueued_at)
-     values ($1, $2, $3, $4, $5, $6)
+     select $1,$2,$3,$4,$5,$6 from account
+      where account_id=$3 and status='approved' for share
      on conflict do nothing`,
     [sendId, issueId, accountId, subject, archived, at],
   );

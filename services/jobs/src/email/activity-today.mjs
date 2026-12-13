@@ -188,6 +188,7 @@ export async function runActivityMail({
       const facts = activityFacts(activity);
       const issueKey = `${ACTIVITY_KIND}/${clock.date}/${r.account_id}`;
       const issueId = await upsertIssue(db, {
+        ownerId: r.account_id,
         kind: ACTIVITY_KIND,
         periodKey: clock.date,
         subjectKey: String(r.account_id),

@@ -38,6 +38,7 @@ export async function deliver({
 }) {
   if (!isActiveEmailKind(kind))
     return { sent: false, reason: inactiveEmailReason(kind) };
+  if (issueId === null) return { sent: false, reason: "inactive" };
   if (!force && (await alreadySent(db, issueId, account.accountId)))
     return { sent: false, reason: "already_sent" };
   const token = signUnsubscribe({ secret, accountId: account.accountId, kind });

@@ -254,14 +254,14 @@ const STEPS = [
     table: "discord_login",
     from: `discord_login where account_id = any($1::uuid[])`,
   },
+  {
+    table: "email_send",
+    from: `email_send where account_id = any($1::uuid[])`,
+  },
   { table: "feedback", from: `feedback where account_id = any($1::uuid[])` },
   {
     table: "collector_version_event",
     from: `collector_version_event where account_id = any($1::uuid[])`,
-  },
-  {
-    table: "email_send",
-    from: `email_send where account_id = any($1::uuid[])`,
   },
   // The year recap's one notice (0327).
   {
@@ -463,6 +463,16 @@ export async function removeAccount(
   };
   const removed = {};
   for (const { table, from, params = (c) => [c.ids] } of STEPS) {
+    if (table === "feedback") {
+      // After this person's sends, before their feedback keys disappear.
+      const {
+        rows: [{ n }],
+      } = await db.query("select public.remove_private_issues($1,$2) as n", [
+        person.account_id,
+        dryRun,
+      ]);
+      removed.email_issue = n;
+    }
     const sql = dryRun
       ? `select count(*)::int as n from ${from}`
       : `with gone as (delete from ${from} returning 1)

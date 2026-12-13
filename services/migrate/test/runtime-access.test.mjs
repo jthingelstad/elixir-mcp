@@ -128,6 +128,7 @@ test("runtime roles can use their own tables but cannot change the schema or mig
           assert.equal(result.dry_run, false);
           assert.ok(result.removed);
           await denied("delete from battle where false");
+          await denied("delete from email_issue where false");
           await denied("delete from timeline_story where false");
         } else {
           await db.query("delete from timeline_story where false");

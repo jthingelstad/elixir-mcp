@@ -64,7 +64,7 @@ links remain; mail adds no new notifications or interactive controls.
 read for the shown people, primary and alts. Clan action lines carry their
 subject tag from the engine; `sendActionsMail` batches the same proof read
 before rendering their names. The shared query lives in auth so neither
-mail nor the website owns a second proof rule. The issue's facts store only
+mail nor the website owns a second proof rule. The render input carries
 `player_verifications` booleans. The renderer marks linked names only for
 explicit `true`; missing metadata in older facts produces no claim.
 No avatar is added to mail, so verification needs no image to load.
@@ -219,6 +219,13 @@ unsubscribe token makes.
 `email_send (issue_id, account_id, enqueued_at)`. `subject_key` is the
 account id (one issue per account); the retired `clan_report` keyed by
 clan tag (one issue per clan per week, N sends), and its rows remain.
+
+Personal render inputs stay out of issue storage. Only the legacy
+tracking cadence discriminator is needed for the digest window.
+Feedback issues use the feedback ID and collector upgrades use the
+gateway ID. Account removal resolves these before removing feedback
+and clears private issues with no remaining recipient. Clan action
+issues retain their shared source metadata and other recipients.
 
 A run asks the ledger first: one query drops the recipients already
 sent for the period, and an issue some
