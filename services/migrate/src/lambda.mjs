@@ -74,18 +74,6 @@ import {
  *  infra/template.yaml), read once, before any op renames it. */
 const APP_NAME = process.env.PGAPPNAME || "elixir-mcp-migrate";
 
-/** The op a payload names, as it appears in pg_stat_activity: `migrate`
- *  for {} (the ladder), else its first key, reduced to what an op key can
- *  be. application_name holds 63 bytes; the server truncates the rest. */
-export function opName(event) {
-  const keys =
-    event && typeof event === "object" && !Array.isArray(event)
-      ? Object.keys(event)
-      : [];
-  if (keys.length === 0) return "migrate";
-  return keys[0].replace(/[^a-z0-9_]/gi, "").slice(0, 40) || "unknown";
-}
-
 /**
  * Every connection an op opens is named for it: node-pg reads PGAPPNAME
  * when a client is constructed, and the function runs one invocation at a
@@ -96,12 +84,55 @@ export function opName(event) {
  * query text was the only handle on an orphan.
  */
 export async function handler(event, context) {
-  process.env.PGAPPNAME = `${APP_NAME}:${opName(event)}`;
+  const valid =
+    event !== null &&
+    typeof event === "object" &&
+    !Array.isArray(event) &&
+    Object.getPrototypeOf(event) === Object.prototype;
+  const op = valid
+    ? (selectedOp(event) ?? (Object.keys(event).length ? "unknown" : "migrate"))
+    : "unknown";
+  process.env.PGAPPNAME = `${APP_NAME}:${op}`;
+  const start = Date.now();
+  let result;
   try {
-    return await dispatch(event, context);
+    result = valid
+      ? await dispatch(event, context)
+      : { error: "unknown_op", keys: [] };
+    return result;
   } finally {
     process.env.PGAPPNAME = APP_NAME;
+    console.log(
+      JSON.stringify(operationSummary(op, result, Date.now() - start)),
+    );
   }
+}
+
+// Only fixed keys and scalar types. Even errors and refused keys can
+// contain caller input. The invocation response remains private to ops.
+export function operationSummary(op, result, ms) {
+  const summary = {
+    op,
+    ms,
+    outcome:
+      result === undefined
+        ? "failed"
+        : result?.error || result?.refused || result?.ok === false
+          ? "refused"
+          : "ok",
+  };
+  if (op === "reference_seed_preview") {
+    if (typeof result?.identical === "boolean")
+      summary.identical = result.identical;
+    if (Number.isSafeInteger(result?.changed_rows))
+      summary.changed_rows = result.changed_rows;
+  }
+  if (op === "migrate") {
+    if (typeof result?.runtimeReady === "boolean")
+      summary.runtimeReady = result.runtimeReady;
+    if (Number.isSafeInteger(result?.applied)) summary.applied = result.applied;
+  }
+  return summary;
 }
 
 /** What the ladder keeps back from the Lambda's own timeout for the
@@ -275,20 +306,7 @@ async function dispatch(event, context) {
     };
   const op = selectedOp(event);
   if (op) {
-    const result = await OPERATIONS[op](process.env.DATABASE_URL, event[op]);
-    if (op === "reference_seed_preview") {
-      console.log(
-        JSON.stringify({
-          op,
-          identical: result.identical,
-          changed_rows: result.changed_rows,
-          error: result.error,
-        }),
-      );
-    } else {
-      console.log(JSON.stringify(result));
-    }
-    return result;
+    return OPERATIONS[op](process.env.DATABASE_URL, event[op]);
   }
   // Only an empty payload migrates: {} is the deploy's call
   // (deploy.mjs runMigrations). An op name the dispatcher does not know
@@ -307,7 +325,6 @@ async function dispatch(event, context) {
       message:
         "No op matched this payload, so nothing ran. Copy the op's key from .claude/skills/ops/ops.md and pass true or an object; an empty payload {} runs the migrations.",
     };
-    console.log(JSON.stringify(refused));
     return refused;
   }
   const here = path.dirname(fileURLToPath(import.meta.url));
@@ -323,6 +340,5 @@ async function dispatch(event, context) {
       ? { vacuumDeadline: Date.now() + remaining - LAMBDA_MARGIN_MS }
       : {}),
   });
-  console.log(JSON.stringify(result));
   return result;
 }

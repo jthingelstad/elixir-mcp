@@ -5,6 +5,11 @@ and what never to do. It holds facts and rules only. Who reads it, how
 often and with what authority is set outside this repository; this file
 says what is true whoever is reading.
 
+The migrate dispatcher accepts JSON objects only. The empty object is
+reserved for deploy. Read the private answer from the invocation. Its log
+summary gives the operation, elapsed milliseconds and outcome, plus
+allowlisted preview and migration counters. Never paste results in issues.
+
 Everything here is a read unless it says WRITE. Every write goes through
 `npm run op` (`infra/scripts/op.mjs`) or `deploy.mjs`, both of which take
 the production lock (`infra/scripts/lib/production-lock.mjs`, one holder,

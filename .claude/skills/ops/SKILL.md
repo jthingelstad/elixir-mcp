@@ -70,8 +70,9 @@ named about a dozen ops and the rest could be found only by reading
    anything pending. `{}` is the deploy's call: never send it by hand.
    Copy the key from `ops.md` and pass `true` or an object.
 9. **Results stay out of the repo.** It is public, and results carry
-   feedback text, email-hash prefixes, tags and people's timelines; every
-   op also logs its result to the migrate log group.
+   feedback text, email-hash prefixes, tags and people's timelines. The
+   migrate dispatcher logs the operation, elapsed time and outcome only,
+   plus allowlisted preview and ladder counters.
    Quote only what the question needs.
 
 ## Running an op

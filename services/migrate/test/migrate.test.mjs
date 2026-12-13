@@ -295,6 +295,9 @@ test("a payload no op knows is refused and migrates nothing; {} still migrates",
   // migration ladder on production.
   delete process.env.DATABASE_URL;
   const { handler } = await import("../src/lambda.mjs");
+  for (const invalid of [null, false, 0, "migrate", [], ["stats"]]) {
+    assert.deepEqual(await handler(invalid), { error: "unknown_op", keys: [] });
+  }
   for (const payload of [
     { stat: true },
     { stats: false },
@@ -828,4 +831,60 @@ test("service_token_limits sets a key's own ceilings by name, clears with null, 
       error: "not_found",
     },
   );
+});
+
+test("private op answers and errors stay out of the dispatch log", async (t) => {
+  const { handler, operationSummary } = await import("../src/lambda.mjs");
+  const canary = "private-answer-fixture";
+  for (const op of [
+    "account_email",
+    "clan_maintenance",
+    "discord_review",
+    "feedback_read",
+  ]) {
+    for (const result of [
+      { feedback: canary, email: canary, detail: { message: canary } },
+      { error: canary },
+    ]) {
+      assert.deepEqual(operationSummary(op, result, 4), {
+        op,
+        ms: 4,
+        outcome: result.error ? "refused" : "ok",
+      });
+    }
+  }
+  const db = new pg.Client({ connectionString: SCRATCH_URL });
+  await db.connect();
+  try {
+    const {
+      rows: [{ feedback_id }],
+    } = await db.query(
+      "with a as (insert into account(email_hash,status) values('ops-summary','approved') returning account_id) insert into feedback(account_id,surface,message) select account_id,'web',$1 from a returning feedback_id",
+      [canary],
+    );
+    const logs = [];
+    t.mock.method(console, "log", (...args) => logs.push(args.join(" ")));
+    process.env.DATABASE_URL = SCRATCH_URL;
+    const answer = await handler({ feedback_read: { feedback_id } });
+    assert.equal(answer.feedback.message, canary);
+    await assert.rejects(
+      handler({ feedback_read: { feedback_id: canary } }),
+      /feedback_id/,
+    );
+    assert.deepEqual((await handler({ [canary]: 1 })).keys, [canary]);
+    assert.ok(!logs.join("").includes(canary));
+    assert.deepEqual(
+      logs.map((line) => {
+        const { op, outcome } = JSON.parse(line);
+        return [op, outcome];
+      }),
+      [
+        ["feedback_read", "ok"],
+        ["feedback_read", "failed"],
+        ["unknown", "refused"],
+      ],
+    );
+  } finally {
+    await db.end();
+  }
 });
