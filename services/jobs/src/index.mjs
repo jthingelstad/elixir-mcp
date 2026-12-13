@@ -60,15 +60,16 @@ export async function sweepPayloads(databaseUrl, s3override) {
   const s3 = s3override ?? new S3Client({});
   const db = await openJobsClient(databaseUrl, { op: "sweep_payloads" });
   try {
-    const { rows } = await db.query(
-      `select p.payload_id, p.endpoint, p.entity_key, p.payload_hash,
-              p.first_fetched_at
-       from api_payload p
-       where exists (select 1 from api_payload newer
+    const superseded = `exists (select 1 from api_payload newer
                      where newer.endpoint = p.endpoint
                        and newer.entity_key = p.entity_key
                        and (newer.last_fetched_at, newer.payload_id)
-                         > (p.last_fetched_at, p.payload_id))
+                         > (p.last_fetched_at, p.payload_id))`;
+    const { rows } = await db.query(
+      `select p.payload_id, p.endpoint, p.entity_key, p.payload_hash,
+              p.first_fetched_at, p.last_fetched_at::text as observed
+       from api_payload p
+       where ${superseded}
        order by p.payload_id limit 2000`,
     );
     let swept = 0;
@@ -86,17 +87,21 @@ export async function sweepPayloads(databaseUrl, s3override) {
         missing += 1; // no twin -> the row stays until the archive has it
         continue;
       }
-      await db.query(`delete from api_payload where payload_id = $1`, [
-        r.payload_id,
-      ]);
-      swept += 1;
+      // HEAD can take longer than a refresh. Compare the exact database
+      // timestamp (JS Date rounds away microseconds) and recheck the twin.
+      const result = await db.query(
+        `delete from api_payload p where p.payload_id=$1
+        and p.last_fetched_at=$2::timestamptz and ${superseded}`,
+        [r.payload_id, r.observed],
+      );
+      swept += result.rowCount;
     }
     // Phase two: the cache window. Rows still holding JSON two hours
     // after their last fetch give it up once the archive has it. Only
     // live-lane payloads carry JSON at all since 0076; nothing is exempt
     // by endpoint name - the catalog and the collection are tables.
     const { rows: stale } = await db.query(
-      `select payload_id, endpoint, entity_key, payload_hash, first_fetched_at
+      `select payload_id, endpoint, entity_key, payload_hash, first_fetched_at, last_fetched_at::text as observed
        from api_payload
        where payload_json is not null
          and last_fetched_at < now() - interval '2 hours'
@@ -117,11 +122,13 @@ export async function sweepPayloads(databaseUrl, s3override) {
         unarchived += 1;
         continue;
       }
-      await db.query(
-        `update api_payload set payload_json = null where payload_id = $1`,
-        [r.payload_id],
+      const result = await db.query(
+        `update api_payload set payload_json=null where payload_id=$1
+         and last_fetched_at=$2::timestamptz and payload_json is not null
+         and last_fetched_at < now() - interval '2 hours'`,
+        [r.payload_id, r.observed],
       );
-      cleared += 1;
+      cleared += result.rowCount;
     }
     return {
       candidates: rows.length,
@@ -130,6 +137,8 @@ export async function sweepPayloads(databaseUrl, s3override) {
       stale: stale.length,
       cleared,
       unarchived,
+      changed:
+        rows.length - swept - missing + stale.length - cleared - unarchived,
     };
   } finally {
     await db.end();

@@ -360,3 +360,27 @@ test("an expired collector bearer is nulled, not merely made unclaimable", async
     "a bearer still inside its window survives",
   );
 });
+
+test("both sweep phases preserve a refresh during archive HEAD", async () => {
+  await db.query("delete from api_payload");
+  const old = "2026-01-01T00:00:00.123456Z";
+  const first = await payload("player", "#0CLVCJQG", "1".repeat(64), old, old);
+  await payload("player", "#0CLVCJQG", "2".repeat(64), old, new Date());
+  const stale = await payload("player", "#0J0RVYRR", "3".repeat(64), old, old);
+  const queue = [first, stale];
+  const r = await sweepPayloads(DB_URL, {
+    send: async () => {
+      const row = queue.shift();
+      await db.query(
+        `update api_payload set last_fetched_at=clock_timestamp(),payload_json='{"refreshed":true}' where payload_id=$1`,
+        [row.payload_id],
+      );
+    },
+  });
+  assert.deepEqual([r.swept, r.cleared, r.changed, queue.length], [0, 0, 2, 0]);
+  assert.equal(
+    (await db.query("select from api_payload where payload_json ? 'refreshed'"))
+      .rowCount,
+    2,
+  );
+});
