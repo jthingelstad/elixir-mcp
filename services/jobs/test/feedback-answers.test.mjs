@@ -129,7 +129,59 @@ test("feedback answers: one mail per settled, unread answer to a person; a revis
        update feedback set responded_at = now() - interval '11 minutes' where feedback_id = $1::bigint`,
       [fresh],
     );
-    assert.equal((await runFeedbackAnswers(opts)).sent, 1);
+    // Crash before handoff, after queue acceptance, then after recording
+    // the send. A repeat may reach the relay twice, with one identity.
+    const keys = [];
+    const archive = {
+      bucket: "archive",
+      s3: {
+        send: async (cmd) => {
+          keys.push(cmd.input.Key);
+          return {};
+        },
+      },
+    };
+    const retry = { ...opts, archive };
+    await assert.rejects(
+      runFeedbackAnswers({
+        ...retry,
+        enqueue: async () => {
+          throw Error("outbox");
+        },
+      }),
+      /outbox/,
+    );
+    const interrupt = (pattern) => ({
+      ...retry,
+      db: {
+        query: (sql, args) => {
+          if (pattern.test(sql)) throw Error("interrupted");
+          return db.query(sql, args);
+        },
+      },
+    });
+    await assert.rejects(
+      runFeedbackAnswers(interrupt(/insert into email_send/)),
+      /interrupted/,
+    );
+    await assert.rejects(
+      runFeedbackAnswers(interrupt(/update feedback set response_mailed_at/)),
+      /interrupted/,
+    );
+    assert.equal((await runFeedbackAnswers(retry)).sent, 0);
+    assert.equal(sent.length, 4);
+    assert.equal(sent[2].send_id, sent[3].send_id);
+    assert.equal(keys.length, 3);
+    assert.equal(new Set(keys).size, 1);
+    const ledger = await db.query(
+      "select enqueued_at from email_send where send_id=$1",
+      [sent[2].send_id],
+    );
+    assert.equal(ledger.rowCount, 1);
+    assert.ok(
+      keys[0].includes(ledger.rows[0].enqueued_at.toISOString().slice(0, 10)),
+    );
+    assert.ok(keys[0].includes(sent[2].send_id));
   } finally {
     await s.drop();
   }

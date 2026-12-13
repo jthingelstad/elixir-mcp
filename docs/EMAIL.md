@@ -213,6 +213,17 @@ verified player in a clan (`applies`). `PUT /api/me/email` takes kind
 `"all"` for the page's Every email switch, the same `setPref` an "all"
 unsubscribe token makes.
 
+### Feedback answer retries
+
+One answer revision uses the same send UUID and first composition day
+on every producer attempt. For this lane the ledger timestamp anchors
+the logical attempt and the archive key. The relay claims that UUID
+under `mail-delivery/feedback-answer/` before one provider attempt.
+Only a definite rejection releases the claim. Inspect
+`feedback_delivery_uncertain`, the send UUID and provider evidence
+before deciding how to handle a pending receipt. A new answer revision
+gets a new UUID. Other kinds keep their existing resend rules.
+
 ### Ledger and idempotency
 
 `email_issue (kind, period_key, subject_key, status, composed_at)` and
