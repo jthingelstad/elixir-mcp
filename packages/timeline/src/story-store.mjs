@@ -700,7 +700,7 @@ async function readStories(
   }
   // Bound the work of a single statement and check the time budget between
   // batches. A normal follow list fits in one query per subject kind.
-  const batchSize = 64;
+  const batchSize = NEWS_BATCH_SIZE;
   for (let i = 0; i < eligible.length; i += batchSize) {
     const batch = eligible.slice(i, i + batchSize);
     if (Date.now() - started >= probesMs) {
@@ -709,16 +709,7 @@ async function readStories(
     }
     const pending = batch.filter((tag) => written.get(tag) < now);
     const changed = pending.length
-      ? await timelineNews(
-          db,
-          pending.map((tag) => ({ kind, tag })),
-          {
-            markers: new Map(pending.map((tag) => [tag, written.get(tag)])),
-            toMs: now,
-            kinds: clan ? CLAN_NEWS_KINDS : STORED_KINDS,
-            lifecycle: clan,
-          },
-        )
+      ? await changedTags(db, kind, pending, written, now)
       : new Set();
     for (const tag of batch) {
       if (changed.has(tag)) lenient(tag, "news");
@@ -829,6 +820,70 @@ async function recordedPlayers(db, now) {
   }));
 }
 
+const NEWS_BATCH_SIZE = 64;
+
+function changedTags(db, kind, tags, written, now) {
+  const clan = kind === "clan";
+  return timelineNews(
+    db,
+    tags.map((tag) => ({ kind, tag })),
+    {
+      markers: new Map(tags.map((tag) => [tag, written.get(tag)])),
+      toMs: now,
+      kinds: clan ? CLAN_NEWS_KINDS : STORED_KINDS,
+      lifecycle: clan,
+    },
+  );
+}
+
+// Discovery is already ordered by write time. Apply results in that
+// order even when PostgreSQL returns changed tags in another order.
+async function selectWakes(db, kind, subjects, limit, now, deadline) {
+  const counts = {
+    ...(kind === "player"
+      ? { recorded: subjects.length }
+      : { set: subjects.length }),
+    open: 0,
+    unwritten: 0,
+    news: 0,
+    floor: 0,
+    probed: 0,
+    batches: 0,
+  };
+  const tags = [];
+  const take = (p, reason) => {
+    if (p.taken || tags.length >= limit) return;
+    tags.push(p.tag);
+    counts[reason]++;
+    p.taken = true;
+  };
+  for (const p of subjects) if (p.openQuiet) take(p, "open");
+  for (const p of subjects) if (p.writtenMs === null) take(p, "unwritten");
+  const eligible = subjects.filter(
+    (p) =>
+      !p.taken && p.writtenMs !== null && p.writtenMs <= now - JUST_WRITTEN_MS,
+  );
+  const markers = new Map(eligible.map((p) => [p.tag, p.writtenMs]));
+  for (let i = 0; i < eligible.length; i += NEWS_BATCH_SIZE) {
+    if (tags.length >= limit || Date.now() >= deadline) break;
+    const batch = eligible.slice(i, i + NEWS_BATCH_SIZE);
+    const changed = await changedTags(
+      db,
+      kind,
+      batch.map((p) => p.tag),
+      markers,
+      now,
+    );
+    counts.probed += batch.length;
+    counts.batches++;
+    for (const p of batch) if (changed.has(p.tag)) take(p, "news");
+  }
+  for (const p of subjects)
+    if (p.writtenMs !== null && p.writtenMs < now - STORY_FLOOR_MS)
+      take(p, "floor");
+  return { tags, counts };
+}
+
 /**
  * The players whose stored stories the jobs' five-minute run wakes, at
  * most `limit`, by reason: `open` (a sitting stored open whose player has
@@ -837,13 +892,13 @@ async function recordedPlayers(db, now) {
  * something since the write that no admission announced: another player's
  * log carrying their battle, a clan read's move, a war week, a rung the
  * clock crossed, or a write that failed), `floor` (not written for
- * STORY_FLOOR_MS). News is probed one player at a time, oldest write
+ * STORY_FLOOR_MS). News is probed in bounded batches, oldest write
  * first, within SWEEP_BUDGET_MS.
  *
  * Then the clans (stage 5), after the players and inside what is left of
  * the same budget, at most `clanLimit`: `open` (stage 6: a standout stored
  * open whose sitting has since gone quiet, which a read refuses), then
- * `unwritten`, `news` (clanNews, one statement a clan, oldest write first)
+ * `unwritten`, `news` (batched, oldest write first)
  * and `floor`.
  *
  * Returns `{ tags, counts, clans: { tags, counts } }`; the counts carry
@@ -858,76 +913,24 @@ export async function storiesToWake(
     clanLimit = SWEEP_CLANS,
   } = {},
 ) {
-  const started = Date.now();
-  const players = await recordedPlayers(db, now);
-  const counts = {
-    recorded: players.length,
-    open: 0,
-    unwritten: 0,
-    news: 0,
-    floor: 0,
-    probed: 0,
-  };
-  const tags = [];
-  const take = (p, reason) => {
-    if (tags.length >= limit) return false;
-    tags.push(p.tag);
-    counts[reason] += 1;
-    p.taken = true;
-    return true;
-  };
-  for (const p of players) if (p.openQuiet) take(p, "open");
-  for (const p of players)
-    if (!p.taken && p.writtenMs === null) take(p, "unwritten");
-  for (const p of players) {
-    if (tags.length >= limit || Date.now() - started >= budgetMs) break;
-    if (p.taken || p.writtenMs === null) continue;
-    if (p.writtenMs > now - JUST_WRITTEN_MS) continue;
-    counts.probed += 1;
-    if (await subjectNews(db, p.tag, p.writtenMs, now)) take(p, "news");
-  }
-  for (const p of players)
-    if (!p.taken && p.writtenMs !== null && p.writtenMs < now - STORY_FLOOR_MS)
-      take(p, "floor");
-  return {
-    tags,
-    counts,
-    clans: await clansToWake(db, started, now, { budgetMs, clanLimit }),
-  };
-}
-
-/** The sweep's clans (storiesToWake). */
-async function clansToWake(db, started, now, { budgetMs, clanLimit }) {
-  const clans = await timelineClans(db, now);
-  const counts = {
-    set: clans.length,
-    open: 0,
-    unwritten: 0,
-    news: 0,
-    floor: 0,
-    probed: 0,
-  };
-  const tags = [];
-  const take = (c, reason) => {
-    if (tags.length >= clanLimit) return;
-    tags.push(c.tag);
-    counts[reason] += 1;
-    c.taken = true;
-  };
-  for (const c of clans) if (c.openQuiet) take(c, "open");
-  for (const c of clans)
-    if (!c.taken && c.writtenMs === null) take(c, "unwritten");
-  for (const c of clans) {
-    if (tags.length >= clanLimit || Date.now() - started >= budgetMs) break;
-    if (c.taken || c.writtenMs === null) continue;
-    if (c.writtenMs > now - JUST_WRITTEN_MS) continue;
-    counts.probed += 1;
-    if (await clanNews(db, c.tag, c.writtenMs, now)) take(c, "news");
-  }
-  for (const c of clans)
-    if (!c.taken && c.writtenMs !== null && c.writtenMs < now - STORY_FLOOR_MS)
-      take(c, "floor");
-  return { tags, counts };
+  const deadline = Date.now() + budgetMs;
+  const players = await selectWakes(
+    db,
+    "player",
+    await recordedPlayers(db, now),
+    limit,
+    now,
+    deadline,
+  );
+  const clans = await selectWakes(
+    db,
+    "clan",
+    await timelineClans(db, now),
+    clanLimit,
+    now,
+    deadline,
+  );
+  return { ...players, clans };
 }
 
 /**
