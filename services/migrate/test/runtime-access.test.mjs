@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { scratchDb } from "../../../infra/test-support/scratch-db.mjs";
 import { checkDatabaseAccess } from "../../../infra/scripts/parameters.mjs";
@@ -19,10 +20,60 @@ test("a deploy cannot switch traffic before role preparation", async () => {
     assert.throws(() => checkDatabaseAccess(stage, false), /prepare/);
     checkDatabaseAccess(stage, true);
   }
-  assert.equal(await reconcileRuntime(null, null, {}), false);
-  await assert.rejects(
-    reconcileRuntime(null, null, { DATABASE_ACCESS: "prepare" }),
-    /distinct/,
+  assert.equal(await reconcileRuntime(null, {}), false);
+});
+
+const fixture = {
+  DATABASE_ACCESS: "prepare",
+  DB_APP_PASSWORD: "A:/@%?#'\\".padEnd(40, "!"),
+  DB_WORKER_PASSWORD: "b".repeat(64),
+  DB_COLLECTOR_PASSWORD: "C".repeat(40),
+};
+
+test("a malformed preparation can be replaced but cannot move traffic", async () => {
+  for (const value of [
+    undefined,
+    "x".repeat(39),
+    "x".repeat(40) + "\n",
+    fixture.DB_COLLECTOR_PASSWORD,
+  ]) {
+    const env = { ...fixture, DB_APP_PASSWORD: value };
+    const ready = await reconcileRuntime(null, env);
+    assert.equal(ready, false);
+    assert.throws(() => checkDatabaseAccess("collector", ready), /prepare/);
+    await assert.rejects(
+      reconcileRuntime(null, { ...env, DATABASE_ACCESS: "isolated" }),
+      /distinct/,
+    );
+  }
+});
+
+test("generated passwords and legacy hex pass validation before database work", async () => {
+  const started = new Error("reached the transaction");
+  const db = {
+    query: async () => {
+      throw started;
+    },
+  };
+  await assert.rejects(reconcileRuntime(db, fixture), (err) => err === started);
+});
+
+test("pg keeps punctuation outside the connection URL", () => {
+  execFileSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+    import pg from 'pg';
+    import assert from 'node:assert/strict';
+    const client=new pg.Client({connectionString:"postgres://elixir_runtime_app@localhost:5432/test?sslmode=verify-full"});
+    assert.equal(client.user,"elixir_runtime_app");
+    assert.equal(client.password,process.env.PGPASSWORD);
+    assert.ok(client.ssl);
+  `,
+    ],
+    { env: { PGPASSWORD: fixture.DB_APP_PASSWORD } },
   );
 });
 

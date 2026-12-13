@@ -126,11 +126,13 @@ The deploy owns this value; nobody types it.
 
 ## Runtime database logins
 
-1. Jamie adds three distinct 64-character random hex strings to the app secret in the console, one for each key in the table above. Keep the master key.
+1. Jamie adds three distinct randomly generated passwords of at least 40 printable ASCII characters without spaces to the app secret in the console, one for each key in the table above. Keep the master key. Punctuation is fine. The runtime functions receive their passwords separately through `PGPASSWORD`. Existing 64-character random hex strings work too.
 2. Deploy with `--param=DatabaseAccess=prepare`. This installs the keys on migrate. Traffic stays on the existing login. The next platform deploy runs the migration hook with these keys.
 3. Deploy with `--param=DatabaseAccess=collector`. Look for `runtimeReady` in the migration result. All three logins are verified on fresh connections before the stack changes. Check the collector status, successful lease and submit activity and normal queue depth from existing traffic.
 4. Deploy with `--param=DatabaseAccess=app --acceptance`. Check the signed-in pages, MCP and error logs. Then deploy with `--param=DatabaseAccess=isolated` and check the scheduler, jobs and Timeline sync. At this stage only migrate uses the owner login. Keep the keys for rollback.
 5. If runtime permissions fail, deploy the previous stage and fix the allowlists in `services/migrate/src/runtime-access.mjs` before trying again. The runner reapplies grants under the migration lock on each platform deploy. Add new tables there in the same change as their migration.
+
+If preparation reports invalid keys, no traffic switches. Correct the keys, deploy with `--param=DatabaseAccess=legacy` to clear the stale preparation, then repeat steps 2–4. The runner checks the previous environment before the stack update.
 
 For rotation, first deploy `--param=DatabaseAccess=legacy` and wait for traffic to move. Jamie replaces the three runtime keys. Repeat steps 2–4. Never edit the live keys between preparation and switching traffic.
 

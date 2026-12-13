@@ -1560,8 +1560,12 @@ Resources:
           # could answer (#71).
           DATABASE_URL: !If
             - AppLogin
-            - !Sub "postgres://elixir_runtime_app:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_app_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+            - !Sub "postgres://elixir_runtime_app@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
             - !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+          PGPASSWORD: !If
+            - AppLogin
+            - !Sub "{{resolve:secretsmanager:${AppSecretName}:SecretString:db_app_password}}"
+            - !Ref AWS::NoValue
           NODE_EXTRA_CA_CERTS: /var/task/certificates/rds.pem
           SECRET_EPOCH: !Ref SecretEpoch
           # Every backend is named and bounded:
@@ -1685,8 +1689,12 @@ Resources:
         EnvironmentVariables:
           DATABASE_URL: !If
             - CollectorLogin
-            - !Sub "postgres://elixir_runtime_collector:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_collector_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+            - !Sub "postgres://elixir_runtime_collector@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
             - !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+          PGPASSWORD: !If
+            - CollectorLogin
+            - !Sub "{{resolve:secretsmanager:${AppSecretName}:SecretString:db_collector_password}}"
+            - !Ref AWS::NoValue
           NODE_EXTRA_CA_CERTS: /var/task/certificates/rds.pem
           SECRET_EPOCH: !Ref SecretEpoch
           PGAPPNAME: elixir-mcp-collector
@@ -1767,8 +1775,12 @@ Resources:
         EnvironmentVariables:
           DATABASE_URL: !If
             - AppLogin
-            - !Sub "postgres://elixir_runtime_app:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_app_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+            - !Sub "postgres://elixir_runtime_app@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
             - !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+          PGPASSWORD: !If
+            - AppLogin
+            - !Sub "{{resolve:secretsmanager:${AppSecretName}:SecretString:db_app_password}}"
+            - !Ref AWS::NoValue
           NODE_EXTRA_CA_CERTS: /var/task/certificates/rds.pem
           SECRET_EPOCH: !Ref SecretEpoch
           PGAPPNAME: elixir-mcp-mcp
@@ -1851,8 +1863,12 @@ Resources:
         Variables:
           DATABASE_URL: !If
             - WorkerLogin
-            - !Sub "postgres://elixir_runtime_worker:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_worker_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+            - !Sub "postgres://elixir_runtime_worker@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
             - !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+          PGPASSWORD: !If
+            - WorkerLogin
+            - !Sub "{{resolve:secretsmanager:${AppSecretName}:SecretString:db_worker_password}}"
+            - !Ref AWS::NoValue
           NODE_EXTRA_CA_CERTS: /var/task/certificates/rds.pem
           SECRET_EPOCH: !Ref SecretEpoch
           PGAPPNAME: elixir-mcp-scheduler
@@ -2004,8 +2020,12 @@ Resources:
         Variables:
           DATABASE_URL: !If
             - WorkerLogin
-            - !Sub "postgres://elixir_runtime_worker:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_worker_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+            - !Sub "postgres://elixir_runtime_worker@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
             - !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+          PGPASSWORD: !If
+            - WorkerLogin
+            - !Sub "{{resolve:secretsmanager:${AppSecretName}:SecretString:db_worker_password}}"
+            - !Ref AWS::NoValue
           NODE_EXTRA_CA_CERTS: /var/task/certificates/rds.pem
           SECRET_EPOCH: !Ref SecretEpoch
           DROP_GAMES_QUEUE_ARN: !GetAtt DropGamesQueue.Arn
@@ -2136,8 +2156,12 @@ Resources:
         Variables:
           DATABASE_URL: !If
             - WorkerLogin
-            - !Sub "postgres://elixir_runtime_worker:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_worker_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+            - !Sub "postgres://elixir_runtime_worker@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
             - !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+          PGPASSWORD: !If
+            - WorkerLogin
+            - !Sub "{{resolve:secretsmanager:${AppSecretName}:SecretString:db_worker_password}}"
+            - !Ref AWS::NoValue
           NODE_EXTRA_CA_CERTS: /var/task/certificates/rds.pem
           SECRET_EPOCH: !Ref SecretEpoch
           PGAPPNAME: elixir-mcp-jobs
