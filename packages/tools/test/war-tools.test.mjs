@@ -1,3 +1,4 @@
+import { seedRaceStandings } from "./race-standings.mjs";
 import { latestSnapshotOrder } from "@elixir-mcp/record/latest-snapshot";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -1301,9 +1302,8 @@ test("the race's day-by-day, clan_score, repair_points, closed_at and the API's 
   // The war-day race fixture is season 134 section 3 (period 27, war day
   // 4): its periodLogs hold days 1-3 (periods 24-26) for five clans, its
   // clans carry clanScore, and the log fixture already recorded the week.
-  const { projectRaceSeries } = await import("../../ingest/src/war.mjs");
   const race = await fixture("currentriverrace/war_day.json");
-  await projectRaceSeries(db, {
+  await seedRaceStandings(db, {
     payload: race,
     fetchedAt: "2026-08-02T12:00:00Z",
     seasonId: 134,
@@ -1989,7 +1989,6 @@ test("war_current on a clan the game has no race for says so instead of pointing
 // war_current put points beside decks_used with no word that the decks
 // after the finish earned nothing.
 test("6.11.0: finished_early on every week and finish_war_day; decks past the finish are never split out (feedback #81, 2026-09-25)", async () => {
-  const { projectRaceSeries } = await import("../../ingest/src/war.mjs");
   const race = await fixture("currentriverrace/war_day.json");
   const own = async (season, section) =>
     (
@@ -2015,7 +2014,7 @@ test("6.11.0: finished_early on every week and finish_war_day; decks past the fi
   // The race fixture's day-by-day into 133/3 (its periods 24-26 are
   // section 3): day 3 closed at the line. Its earlier sections fill 133/0-2
   // as well; 134/1's log is removed so one finished week has none.
-  await projectRaceSeries(db, {
+  await seedRaceStandings(db, {
     payload: race,
     fetchedAt: "2026-06-28T12:00:00Z",
     seasonId: 133,
@@ -2121,11 +2120,10 @@ test("6.11.0: finished_early on every week and finish_war_day; decks past the fi
 });
 
 test("6.11.0: war_current says the boat finished and names the day; decks past it are never split out (feedback #81, 2026-09-25)", async () => {
-  const { projectRaceSeries } = await import("../../ingest/src/war.mjs");
   const race = await fixture("currentriverrace/war_day.json");
   // The race fixture as its own week, 135/3: a regular week, finished at
   // the close of day 3 (finishTime 2026-08-30T09:34:04Z), now the latest.
-  await projectRaceSeries(db, {
+  await seedRaceStandings(db, {
     payload: race,
     fetchedAt: "2026-08-30T12:00:00Z",
     seasonId: 135,
@@ -2273,11 +2271,10 @@ test("6.11.0: war_current says the boat finished and names the day; decks past i
 // breaks), boat decks pool with PvP decks in decks_used, and the
 // exact-week path dropped history_starts_at.
 test("6.15.0: progress_end_banked on the day-by-day, the boat-decks note, and the horizon on the exact week (feedback #84-#86)", async () => {
-  const { projectRaceSeries } = await import("../../ingest/src/war.mjs");
   const race = await fixture("currentriverrace/war_day.json");
   // The race fixture as 135/3 (its periods 24-26): war day 3 closed at the
   // line, 6870 + 3000 + 376 = 10246 served as progressEndOfDay 10000.
-  await projectRaceSeries(db, {
+  await seedRaceStandings(db, {
     payload: race,
     fetchedAt: "2026-08-30T12:00:00Z",
     seasonId: 135,

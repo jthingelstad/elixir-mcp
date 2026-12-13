@@ -34,8 +34,7 @@ async function latestLoggedWeek(db, clanTag) {
 }
 
 /** Build the clan's current clock from recorded anchors + logged weeks.
- *  The week's season is the shared calendar rule (raceWeekFor, the one
- *  the backfill's race lane applies) where it resolves: the same answer
+ *  The week's season is the shared calendar rule (raceWeekFor) where it resolves: the same answer
  *  as the clock's own calendar season on every day but the first
  *  minutes after a roll, when a stand-by read of the finished race is
  *  the season before rather than a phantom last section of the new one.
@@ -169,20 +168,12 @@ export async function projectRiverRace(
   // period_points (latest wins), repairPoints MAX-merges like every war
   // counter, and badgeId lands on the rival's clan row (2026-09-17).
   let facts = anchorInsert.length;
-  facts += await upsertRaceStandings(db, {
+  facts += await projectRaceStandings(db, {
     tag,
+    payload,
+    fetchedAt,
     seasonId: clock.seasonId,
     sectionIndex: clock.sectionIndex,
-    clans: payload.clans ?? [],
-    fetchedAt,
-  });
-  facts += await projectRivalBadges(db, payload.clans ?? []);
-  facts += await projectPeriodLogs(db, {
-    tag,
-    seasonId: clock.seasonId,
-    sectionIndex: clock.sectionIndex,
-    periodLogs: payload.periodLogs,
-    fetchedAt,
   });
   const own = (payload.clans ?? []).find(
     (c) => c?.tag && normalizeTag(c.tag) === tag,
@@ -579,49 +570,11 @@ async function raiseCappedWeekFame(db, tag, seasonId) {
   );
 }
 
-/**
- * The season and section a race payload belongs to, for the backfill's
- * race lane: the shared calendar rule (war-clock.mjs raceWeekFor, the
- * same one the live clock applies), keyed on the fetch instant. null
- * when the calendar cannot place the payload; the lane counts it.
- */
-export function raceSeasonFor({ payload, fetchedAt }) {
-  return raceWeekFor(payload?.sectionIndex, Date.parse(fetchedAt));
-}
-
-/**
- * The series half of the race projector, for the backfill: the week
- * row if absent, the rivals' columns, the badges and the period logs.
- * Never an event, never an anchor, never participation or attendance
- * (those the live projector wrote at the time, MAX-merged). Returns
- * facts.
- */
-export async function projectRaceSeries(
+/** Project the standings, badges and closed days for an observed week. */
+export async function projectRaceStandings(
   db,
-  { payload, fetchedAt, seasonId, sectionIndex },
+  { tag, seasonId, sectionIndex, payload, fetchedAt },
 ) {
-  const tag = normalizeTag(payload.clan.tag);
-  await db.query(
-    `insert into clan (clan_tag) values ($1) on conflict do nothing`,
-    [tag],
-  );
-  await db.query(
-    `insert into war_week (clan_tag, season_id, section_index, is_colosseum, started_observed_at)
-     values ($1, $2, $3, $4, $5)
-     on conflict (clan_tag, season_id, section_index) do update set
-       is_colosseum = war_week.is_colosseum or excluded.is_colosseum,
-       started_observed_at = least(war_week.started_observed_at, excluded.started_observed_at)
-     where (not war_week.is_colosseum and excluded.is_colosseum)
-        or war_week.started_observed_at is null
-        or war_week.started_observed_at > excluded.started_observed_at`,
-    [
-      tag,
-      seasonId,
-      sectionIndex,
-      payload.periodType === "colosseum",
-      fetchedAt,
-    ],
-  );
   let facts = await upsertRaceStandings(db, {
     tag,
     seasonId,
@@ -637,7 +590,7 @@ export async function projectRaceSeries(
     periodLogs: payload.periodLogs,
     fetchedAt,
   });
-  return { projected: "race_series", seasonId, sectionIndex, facts };
+  return facts;
 }
 
 /**

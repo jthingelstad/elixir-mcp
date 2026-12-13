@@ -355,6 +355,14 @@ test("old writers can add and demote throughout cutover without synthetic follow
       0,
     );
     assert.deepEqual(deliveries, []);
+    await apply("0329_retire_watching_compat.sql");
+    assert.equal((await readClaim(legacy, tag)).followed_at, null);
+    await assert.rejects(
+      db.query("update claim set relationship='watching' where account_id=$1", [
+        legacy,
+      ]),
+      /claim_relationship_check/,
+    );
     // New-version explicit friend writes still stamp actual follow activity.
     await db.query(
       "insert into claim(account_id,player_tag,relationship) values ($1,$2,'friend')",

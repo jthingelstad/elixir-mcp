@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { clanEvents } from "./event-rows.mjs";
-import { projectRiverRace, raceSeasonFor } from "../src/war.mjs";
+import { projectRiverRace } from "../src/war.mjs";
 import { ingestBattlelog } from "../src/battles.mjs";
 import { fixture, scratchDb, seedReceipt } from "./helpers.mjs";
 
@@ -657,11 +657,6 @@ test("the close slot: a captured 09:57Z read of the next race keys to the CURREN
   assert.equal(bracket.length, 1);
   assert.equal(bracket[0].payload.season_id, 136);
   assert.equal(bracket[0].payload.section_index, 1);
-  // The lane's rule is the same function, so it agrees on the capture.
-  assert.deepEqual(raceSeasonFor({ payload: captured, fetchedAt }), {
-    seasonId: 136,
-    sectionIndex: 1,
-  });
 });
 
 test("each day's row is the game's counter as polled; nothing is carried to the previous war day (2026-09-25)", async () => {

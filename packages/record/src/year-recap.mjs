@@ -1,3 +1,4 @@
+import { yearBounds } from "./year-bounds.mjs";
 /**
  * The year recap (0323, 2026-12-06): "Your 2026 in Elixir", a celebration
  * of one player's year, computed once a night by the jobs Lambda and
@@ -100,11 +101,7 @@ const day = (v) =>
   v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
 const ms = (v) => (v instanceof Date ? v.getTime() : Date.parse(v));
 
-/** The year's bounds, UTC. */
-export function yearBounds(year) {
-  return { fromMs: Date.UTC(year, 0, 1), toMs: Date.UTC(year + 1, 0, 1) };
-}
-
+export { yearBounds };
 const DAY_MS = 86_400_000;
 /** A game day starts at 10:00Z (contracts gameDay). */
 const GAME_DAY_START_MS = 10 * 3_600_000;
