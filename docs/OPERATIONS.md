@@ -716,8 +716,9 @@ tool.
   whose query matches `like` and has run longer than `older_than_s`
   (at least 300 s). Use it only on a migration or backfill backend that
   has held its query for more than five minutes (the 0099 incident held
-  a lock for about 35). Every service connects as the same database
-  user, so a loose pattern ends live door queries too: read `{backends}`
+  a lock for about 35). Only current_user matches. In the isolated stage this excludes
+  app, worker and collector. A legacy stage may share the migration
+  login with a door. Read `{backends}`
   first, name that query in `like`, and pass the `application_name`
   `{backends}` shows for it. The op refuses `true`, a missing `like` and a
   pattern naming no query (fewer than four characters besides

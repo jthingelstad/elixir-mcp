@@ -103,7 +103,30 @@ test("runtime roles can use their own tables but cannot change the schema or mig
         );
         await accountsToWake(db, "#ABC");
         await clansToWake(db, "#ABC");
-        await db.query("delete from battle_participant where false");
+        for (const table of [
+          "battle",
+          "battle_participant",
+          "api_receipt",
+          "api_payload",
+          "gateway",
+        ]) {
+          await denied(`delete from ${table} where false`);
+          assert.equal(
+            (
+              await db.query(
+                "select has_table_privilege(current_user,$1,'DELETE') as allowed",
+                [table],
+              )
+            ).rows[0].allowed,
+            false,
+          );
+        }
+        for (const table of [
+          "player_daily_battle_rollup",
+          "live_fetch_result",
+          "account_clan",
+        ])
+          await db.query(`delete from ${table} where false`);
         await denied("select email from account");
         await denied("select * from session");
         await denied("select * from service_token");
@@ -146,5 +169,137 @@ test("runtime roles can use their own tables but cannot change the schema or mig
   } finally {
     await db.query("rollback");
     await s.drop();
+  }
+});
+
+test("collector admits and replays every recording family after reconciliation", async () => {
+  const { gzipSync } = await import("node:zlib");
+  const { fixture } = await import("../../../packages/ingest/test/helpers.mjs");
+  const { processResult } =
+    await import("../../../packages/ingest/src/pipeline.mjs");
+  const s = await scratchDb("grant_ingest");
+  const { db } = s;
+  const role = "scratch_" + randomUUID().replaceAll("-", "");
+  try {
+    await db.query(`create role ${role} nologin`);
+    const {
+      rows: [gw],
+    } =
+      await db.query(`with a as (insert into account(email_hash,status) values('role-fixture','approved') returning account_id)
+ insert into gateway(owner_account_id,name,status,channel) select account_id,'scratch','active','live' from a returning gateway_id`);
+    const matrix = async () =>
+      (
+        await db.query(
+          "select table_name,privilege_type from information_schema.role_table_grants where grantee=$1 order by 1,2",
+          [role],
+        )
+      ).rows;
+    await grantRuntime(db, "collector", role);
+    const first = await matrix();
+    assert.ok(first.length > 0);
+    await grantRuntime(db, "collector", role);
+    assert.deepEqual(await matrix(), first);
+    await db.query(`set role ${role}`);
+    for (const file of [
+      "player/profile",
+      "player_battlelog/with_boat_and_duel",
+      "clan/roster",
+      "currentriverrace/war_day",
+      "riverracelog/log",
+      "cards/catalog",
+      "events/bare_array",
+    ]) {
+      const body = await fixture(file + ".json");
+      const endpoint = file.split("/")[0];
+      const key =
+        body.tag ??
+        body.clan?.tag ??
+        body[0]?.team?.[0]?.tag ??
+        (endpoint === "riverracelog" ? "#J2RGCRVG" : "GLOBAL");
+      const msg = {
+        v: 1,
+        gateway_id: gw.gateway_id,
+        job: { endpoint, entity_key: key, lane: "live" },
+        fetched_at: new Date().toISOString(),
+        status: "ok",
+        body_gzip_b64: gzipSync(JSON.stringify(body)).toString("base64"),
+      };
+      assert.equal((await processResult(db, msg)).outcome, "admitted", file);
+      assert.equal((await processResult(db, msg)).outcome, "duplicate", file);
+      const later = {
+        ...msg,
+        fetched_at: new Date(Date.parse(msg.fetched_at) + 1000).toISOString(),
+      };
+      assert.equal((await processResult(db, later)).outcome, "admitted", file);
+    }
+    const failure = await processResult(db, {
+      v: 1,
+      gateway_id: gw.gateway_id,
+      job: { endpoint: "player", entity_key: "#0CLVCJQG", lane: "live" },
+      fetched_at: new Date().toISOString(),
+      status: "error",
+      error: { kind: "transport" },
+    });
+    assert.equal(failure.outcome, "fetch_error");
+  } finally {
+    await db.query("rollback");
+    await db.query("reset role");
+    try {
+      await db.query(`drop owned by ${role}; drop role ${role}`);
+    } finally {
+      await s.drop();
+    }
+  }
+});
+
+test("worker can freeze a recomputed year, notify it once and drain lifecycle", async () => {
+  const { runYearRecapMail } =
+    await import("../../jobs/src/email/year-recap-mail.mjs");
+  const { clanLifecycle } = await import("../../jobs/src/clan.mjs");
+  const { freezeYearRecaps } =
+    await import("@elixir-mcp/record/year-recap-freeze");
+  const s = await scratchDb("worker_freeze");
+  const { db } = s;
+  const role = "scratch_" + randomUUID().replaceAll("-", "");
+  try {
+    await db.query(`create role ${role} nologin`);
+    await grantRuntime(db, "worker", role);
+    await db.query(`insert into account(email_hash,email,status) values('worker-mail','worker@example.com','approved');
+ insert into player(player_tag,name) values('#0CLVCJQG','Solo');
+ insert into claim(account_id,player_tag,status,relationship,is_primary,created_at)
+ select account_id,'#0CLVCJQG','verified','primary',true,'2026-01-02' from account;
+ insert into year_recap(subject_kind,subject_tag,year,version,facts)
+ values('player','#0CLVCJQG',2026,1,'{"activity":{"battles":300},"modes":{"played":["ladder","war","casual"],"trophy_road":{"best_trophies":9000}}}')`);
+    await db.query(`set role ${role}`);
+    assert.equal(await clanLifecycle(db).drain(), 0);
+    const sent = [];
+    const mail = () =>
+      runYearRecapMail({
+        db,
+        spec: { year: 2026, dry_run: false },
+        secret: "test-secret",
+        enqueue: async (m) => sent.push(m),
+      });
+    assert.equal((await mail()).noticed, 1);
+    assert.equal((await mail()).noticed, 0);
+    assert.equal(sent.length, 1);
+    const freeze = () =>
+      freezeYearRecaps(db, {
+        year: 2026,
+        dryRun: false,
+        now: new Date("2027-01-02T00:00:00Z"),
+      });
+    const r = await freeze();
+    assert.equal(r.incomplete, false);
+    assert.equal(r.frozen, 1);
+    assert.equal((await freeze()).frozen, 0);
+  } finally {
+    await db.query("rollback");
+    await db.query("reset role");
+    try {
+      await db.query(`drop owned by ${role}; drop role ${role}`);
+    } finally {
+      await s.drop();
+    }
   }
 });

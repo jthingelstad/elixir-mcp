@@ -26,8 +26,8 @@ const ROOT = path.resolve(
 
 const PINNED = {
   "services/migrate/src/runtime-access.mjs": [
-    3,
-    "table grants only, no receipt query",
+    4,
+    "table grants and collector DELETE privilege checks only, no receipt query",
   ],
   "packages/ingest/src/admission.mjs": [
     1,
