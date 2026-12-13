@@ -169,6 +169,7 @@ test("the sweep wakes each recorded player for its reason, and only those", asyn
     news: 1,
     floor: 1,
     probed: 3,
+    batches: 1,
   });
   // The limit holds, in priority order.
   assert.deepEqual((await storiesToWake(db, { now, limit: 2 })).tags, [
