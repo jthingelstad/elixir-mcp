@@ -211,6 +211,9 @@ test(
       });
       const panel = head.closest("section") ?? document.body;
       expect(within(panel).getByText(/can’t be undone/)).toBeTruthy();
+      expect(
+        within(panel).getByText(/ask Buttondown.*tap Unsubscribe/),
+      ).toBeTruthy();
       fireEvent.click(
         within(panel).getByRole("button", { name: "Delete account" }),
       );

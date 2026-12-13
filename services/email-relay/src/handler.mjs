@@ -120,10 +120,9 @@ export function makeHandler({
       }
       return "sent";
     }
-    // A deleted account's address leaves the mailing list (2026-11-23):
-    // the web-api hands it over as the account goes. Best-effort and
-    // never retried (the account is already gone, and a retry would only
-    // repeat the same answer); the line never names the address.
+    // After account deletion the web API requests newsletter removal.
+    // Drop provider failures without replaying against a later opt-in.
+    // The log line never names the address.
     if (parsed?.kind === NEWSLETTER_REMOVE) {
       const to = typeof parsed.to === "string" ? parsed.to.trim() : "";
       if (!to.includes("@")) return "bad_message";

@@ -1024,6 +1024,24 @@ test("a newsletter removal deletes the address at Buttondown, never retries and 
     assert.deepEqual(out2.batchItemFailures, []);
     assert.ok(lines.includes("newsletter_remove_drop buttondown 500"));
 
+    for (const reason of ["buttondown 429", "timeout for gone@x.com"]) {
+      let attempts = 0;
+      const unavailable = makeHandler({
+        send: async () => assert.fail("unexpected mail"),
+        unenroll: async () => {
+          attempts++;
+          throw new Error(reason);
+        },
+      });
+      const result = await unavailable({
+        Records: [rec("busy", { kind: "newsletter_remove", to: "gone@x.com" })],
+      });
+      assert.equal(attempts, 1);
+      assert.deepEqual(result.batchItemFailures, []);
+    }
+    assert.ok(lines.includes("newsletter_remove_drop buttondown 429"));
+    assert.ok(lines.includes("newsletter_remove_drop transport_error"));
+
     // Not configured: dropped with a line.
     const bare = makeHandler({ send: async (m) => sent.push(m) });
     const out3 = await bare({

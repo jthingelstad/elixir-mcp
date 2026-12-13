@@ -144,6 +144,9 @@ test("the record's Delete account runs a dry run first, then deletes and goes ba
     />,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Dry run" }));
+  expect(
+    screen.getByText(/asks Buttondown to remove the address/),
+  ).toBeTruthy();
   await screen.findByText(/session 2 · claim 1/);
   expect(screen.queryByText(/feedback 0/)).toBeNull();
   expect(calls).toEqual([{ account_id: "acct-6", dry_run: true }]);

@@ -125,8 +125,7 @@ const handler = makeHandler({
       newsletter,
       ...(newsletter && ipAddress ? { ip_address: ipAddress } : {}),
     }),
-  // A deleted account's address leaves the mailing list: the relay
-  // alone reaches Buttondown (2026-11-23).
+  // After commit, ask the relay to try the Buttondown delete once.
   removeFromNewsletter: (email) =>
     enqueueEmail({ kind: NEWSLETTER_REMOVE, to: email }),
   deadLetters,
