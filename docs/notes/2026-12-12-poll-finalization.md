@@ -1,4 +1,4 @@
-# Finish the response before advancing a Timeline bookmark
+# 2026-12-12 — Finish the response before advancing a Timeline bookmark
 
 A failed poll could advance the reader before the season query or the MCP size check. The handler finishes the window reads first. A short transaction around the monotonic bookmark update lets pending counts see the new position and rolls it back on failure. The server cannot know whether a connection broke after commit. Consumers that need their own acknowledgement can still keep a local cursor and poll with `mark_read: false`.
 

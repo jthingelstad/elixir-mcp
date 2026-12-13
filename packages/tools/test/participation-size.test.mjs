@@ -20,7 +20,7 @@ import pg from "pg";
 import { ingestClanRoster } from "../../ingest/src/roster.mjs";
 import { ensureSeasonsAround } from "@elixir-mcp/record/season";
 import { makeRegistry } from "../src/tools.mjs";
-import { makeInvoker } from "../src/invoker.mjs";
+import { makeInvoker, makeRecordReader } from "../src/invoker.mjs";
 import {
   MCP_RESULT_MAX_CHARS,
   renderToolResultText,
@@ -216,7 +216,7 @@ before(async () => {
   };
   const registry = makeRegistry();
   mcp = makeInvoker({ db, account, registry, surface: "mcp" });
-  rest = makeInvoker({ db, account, registry, surface: "web" });
+  rest = makeRecordReader({ db, account, registry, surface: "web" });
   svcDoor = makeInvoker({
     db,
     account,
