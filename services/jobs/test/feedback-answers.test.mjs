@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { scratchDb } from "../../../packages/ingest/test/helpers.mjs";
 import { runFeedbackAnswers } from "../src/email/feedback-answers.mjs";
+import { removeAccount } from "@elixir-mcp/auth/account-remove";
+import { drainArchiveCleanup } from "@elixir-mcp/mail/archive";
 
 test("feedback answers: one mail per settled, unread answer to a person; a revision is owed again; nothing twice", async () => {
   const s = await scratchDb("feedback_answers");
@@ -182,6 +184,40 @@ test("feedback answers: one mail per settled, unread answer to a person; a revis
       keys[0].includes(ledger.rows[0].enqueued_at.toISOString().slice(0, 10)),
     );
     assert.ok(keys[0].includes(sent[2].send_id));
+    assert.equal(
+      (await db.query("select from mail_archive_cleanup")).rowCount,
+      0,
+    );
+
+    // If removal wins before the next retry there is no feedback or send
+    // row from which to recover the key. Only the interrupted body remains
+    // alongside those already known to removal.
+    await revise(due, "One more correction.", 18);
+    await assert.rejects(
+      runFeedbackAnswers(interrupt(/insert into email_send/)),
+      /interrupted/,
+    );
+    const interruptedKey = keys.at(-1);
+    assert.notEqual(interruptedKey, keys[0]);
+    await db.query("begin");
+    await removeAccount(db, { accountId: person, via: "self", dryRun: false });
+    await db.query("commit");
+    const removed = [];
+    const result = await drainArchiveCleanup(db, {
+      bucket: "archive",
+      s3: {
+        send: async (cmd) => {
+          removed.push(...cmd.input.Delete.Objects.map((x) => x.Key));
+          return {};
+        },
+      },
+    });
+    assert.ok(removed.includes(keys[0]));
+    assert.ok(
+      removed.includes(interruptedKey),
+      "unrecorded feedback body must not survive removal",
+    );
+    assert.equal(result.pending, 0);
   } finally {
     await s.drop();
   }
