@@ -294,6 +294,11 @@ export const handler = makeHandler({
       }
     : null,
   upgradeDelivery: upgradeDeliveryStore(process.env.OUTBOX_BUCKET, s3),
+  feedbackDelivery: upgradeDeliveryStore(
+    process.env.OUTBOX_BUCKET,
+    s3,
+    "feedback-answer",
+  ),
   modelObject: modelWorker
     ? async ({ bucket, key }) => {
         if (bucket !== process.env.OUTBOX_BUCKET)

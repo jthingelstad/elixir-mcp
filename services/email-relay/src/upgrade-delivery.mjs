@@ -4,13 +4,13 @@ import {
   DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 
-/** Upgrade notices claim a stable send identity BEFORE SES. A completed
+/** Upgrade and feedback notices claim a stable send identity BEFORE SES. A completed
  * receipt suppresses every duplicate, even after outbox deletion. A
  * crash or ambiguous transport outcome leaves a pending receipt and
  * retries fail closed for inspection (SES has no idempotency token).
  * Definitive SES rejections release the claim so the queue can retry. */
-export function upgradeDeliveryStore(bucket, s3) {
-  const key = (id) => `mail-delivery/collector-upgrade/${id}.json`;
+export function upgradeDeliveryStore(bucket, s3, family = "collector-upgrade") {
+  const key = (id) => `mail-delivery/${family}/${id}.json`;
   return {
     async claim(id) {
       if (!/^[0-9a-f-]{36}$/.test(id))

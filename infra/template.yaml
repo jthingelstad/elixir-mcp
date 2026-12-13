@@ -1261,10 +1261,12 @@ Resources:
                   Action: secretsmanager:GetSecretValue
                   Resource: !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:elixir-mcp/moderation-??????
                 - !Ref AWS::NoValue
-              # Durable transport receipts for one notice per upgrade.
+              # Durable transport receipts for upgrade and feedback notices.
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
-                Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-${AWS::AccountId}/mail-delivery/collector-upgrade/*
+                Resource:
+                  - !Sub arn:aws:s3:::elixir-mcp-outbox-${AWS::AccountId}/mail-delivery/collector-upgrade/*
+                  - !Sub arn:aws:s3:::elixir-mcp-outbox-${AWS::AccountId}/mail-delivery/feedback-answer/*
               # Turnstile verdicts kept per token for five minutes and three
               # sends (2026-10-14); the bucket's lifecycle expires them. A
               # missing verdict's GET is a 403, so an exact-key, one-result
