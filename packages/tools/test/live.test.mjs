@@ -892,22 +892,24 @@ test("a refused first read takes nothing, so a read given back is there for the 
     (await requestFirstRead(db, live, "#0R2008", personId)).requested,
     true,
   );
-  // A takes the pool's second read and then loses its insert race; while
-  // it is in flight, C asks for a fresh tag and is refused.
-  let denied = null;
-  const raced = makeLive({
-    enqueue: async (_db, job) => {
-      denied = await requestFirstRead(db, live, "#0R9RVC", personId);
-      await enqueueJob(db, job);
-      return enqueueJob(db, job);
+  // Abort a fully paid mint just before commit. The next request
+  // must find the slot free, and a third must still be refused.
+  const interrupted = {
+    query: (sql, args) => {
+      if (sql === "commit") throw new Error("fixture disconnect");
+      return db.query(sql, args);
     },
-  });
-  await requestFirstRead(db, raced, "#0GRYPL", personId);
-  assert.deepEqual(denied, { requested: false, reason: "first_reads_spent" });
-  // A gave its read back: one first read has been minted today, so D
-  // gets the second.
+  };
+  assert.equal(
+    (await requestFirstRead(interrupted, live, "#0GRYPL", personId)).reason,
+    "error",
+  );
   const next = await requestFirstRead(db, live, "#0R822P", personId);
   assert.equal(next.requested, true);
+  assert.deepEqual(await requestFirstRead(db, live, "#0R9RVC", personId), {
+    requested: false,
+    reason: "first_reads_spent",
+  });
 });
 
 test("a first read's outcome is logged by name, so a slow first read can be told from a refused one", async () => {
@@ -1238,4 +1240,142 @@ test("first battles use an admitted existing profile, never a rejected or retire
     }
   }
   assert.equal(await tokens(), 7);
+});
+
+test("last token, cap of one, promotion and interrupted mint across two clients", async () => {
+  const second = new pg.Client({ connectionString: DB_URL });
+  await second.connect();
+  try {
+    await db.query("update budget_state set tokens=1");
+    const live = makeLive({ enqueue: enqueueJob });
+    const tag = "#0CLVCJQG";
+    await db.query("delete from job where entity_key=$1", [tag]);
+    const balance = async () =>
+      Number(
+        (
+          await db.query(
+            "select coalesce(sum(charged),0) n from budget_charge where lane='live'",
+          )
+        ).rows[0].n,
+      );
+    const baseline = await balance();
+    const first = Promise.withResolvers(),
+      release = Promise.withResolvers();
+    const mint = async (client) =>
+      live(client, {
+        endpoint: "player",
+        entityKey: tag,
+        beforeMint: async () => {
+          const { rowCount } = await client.query(
+            "insert into rate_limit(bucket,window_start,count) values('test-live',current_date,1) on conflict do nothing",
+          );
+          assert.equal(rowCount, 1, "only the winner can spend");
+          first.resolve();
+          await release.promise;
+        },
+      });
+    const pending = mint(db);
+    await Promise.race([first.promise, pending]);
+    const waiting = mint(second);
+    try {
+      const until = Date.now() + 3000;
+      while (
+        !(
+          await db.query(
+            "select pg_backend_pid()=any(pg_blocking_pids($1)) blocked",
+            [second.processID],
+          )
+        ).rows[0].blocked
+      )
+        assert.ok(Date.now() < until);
+    } finally {
+      release.resolve();
+    }
+    const [a, b] = await Promise.all([pending, waiting]);
+    assert.equal(a.job_id, b.job_id);
+    assert.deepEqual([a.minted, b.minted], [true, false]);
+    assert.equal(await tokens(), 0);
+    assert.equal(await balance(), baseline + 1);
+    await db.query("update budget_state set tokens=5");
+    const bulk = await enqueueJob(db, {
+      endpoint: "clan",
+      entity_key: tag,
+      lane: "bulk",
+    });
+    const race = {
+      query: async (sql, args) => {
+        if (sql.startsWith("update job set lane"))
+          await second.query("update job set status='leased' where job_id=$1", [
+            bulk.job_id,
+          ]);
+        return db.query(sql, args);
+      },
+    };
+    const joined = await live(race, { endpoint: "clan", entityKey: tag });
+    assert.equal(joined.job_id, Number(bulk.job_id));
+    assert.equal(joined.minted, false);
+    for (const stage of [
+      "update budget_state",
+      "insert into budget_charge",
+      "insert into job",
+      "commit",
+    ]) {
+      const broken = {
+        query: async (sql, args) => {
+          if (sql === "commit" && stage === sql) throw new Error("interrupted");
+          const result = await db.query(sql, args);
+          if (sql.startsWith(stage)) throw new Error("interrupted");
+          return result;
+        },
+      };
+      await assert.rejects(
+        live(broken, { endpoint: "player_battlelog", entityKey: tag }),
+        /interrupted/,
+      );
+      assert.equal(await tokens(), 5);
+      assert.equal(await balance(), baseline + 1);
+    }
+    assert.equal(
+      (await db.query("select from job where entity_key=$1", [tag])).rowCount,
+      2,
+    );
+  } finally {
+    await second.end();
+    await db.query("update budget_state set tokens=1000");
+  }
+});
+
+test("a deadline during a live mint rolls back before the connection is reused", async () => {
+  const tag = "#0JVRYLGG";
+  await db.query("delete from job where entity_key=$1", [tag]);
+  const initial = await tokens();
+  let reached = false;
+  const live = makeLive({
+    enqueue: async (client, job) => {
+      const row = await enqueueJob(client, job);
+      reached = true;
+      await client.query("select pg_sleep(5)");
+      return row;
+    },
+  });
+  const invoke = makeInvoker({
+    db,
+    account,
+    registry: makeRegistry(),
+    live,
+    deadlineMs: 1000,
+  });
+  const answer = await invoke("live_fetch", { path: "/players/" + tag });
+  assert.ok(reached);
+  assert.equal(answer.body.error.code, "query_timeout");
+  assert.equal(await tokens(), initial);
+  assert.equal(
+    (await db.query("select from job where entity_key=$1", [tag])).rowCount,
+    0,
+  );
+  assert.equal(
+    (await db.query("select now()=statement_timestamp() as clean")).rows[0]
+      .clean,
+    true,
+  );
 });

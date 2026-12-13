@@ -181,8 +181,9 @@ export async function refreshOwn(db, live, account, { now = new Date() } = {}) {
         record: true,
         // Charged only when a read is minted, after the global token:
         // throwing here gives the token back (live.mjs).
-        beforeMint: async () => {
+        beforeMint: async ({ transactional } = {}) => {
           spent = await spendAllowance(db, account);
+          if (transactional) spent = null;
         },
       });
       if (spent && r.minted === false) await refundAllowance(db, spent);
@@ -544,8 +545,9 @@ async function askOther(db, live, account, tag, now) {
       endpoint: ENDPOINT,
       entityKey: tag,
       record: true,
-      beforeMint: async () => {
+      beforeMint: async ({ transactional } = {}) => {
         spent = await spendForOther(db, account);
+        if (transactional) spent = null;
       },
     });
     if (spent && r.minted === false) await giveBack(db, spent);

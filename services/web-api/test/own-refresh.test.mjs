@@ -71,14 +71,20 @@ const call = async (
         }
       : {}),
   };
-  const res = await r(
-    pool,
-    event,
-    tag && method === "POST"
-      ? { player_tag: tag, ...(tap ? { tap: true } : {}) }
-      : {},
-  );
-  return { status: res.statusCode, body: JSON.parse(res.body) };
+  // Like the door, lease a single client for each request.
+  const client = await pool.connect();
+  try {
+    const res = await r(
+      client,
+      event,
+      tag && method === "POST"
+        ? { player_tag: tag, ...(tap ? { tap: true } : {}) }
+        : {},
+    );
+    return { status: res.statusCode, body: JSON.parse(res.body) };
+  } finally {
+    client.release();
+  }
 };
 
 /** A battle log read `minutesAgo`, as a recorded receipt. */
@@ -564,7 +570,11 @@ test("another player: the live quota spent, or no token, answers quietly", async
   const { rows } = await db.query(
     `select count from rate_limit where bucket like 'refreshother#%'`,
   );
-  assert.deepEqual(rows, [{ count: 0 }]);
+  assert.deepEqual(
+    rows,
+    [],
+    "the refused transaction rolled back the hourly insert",
+  );
   await db.query(`delete from rate_limit`);
   await db.query(`update budget_state set tokens = 0`);
   const none = await call("POST", person, { tag: STRANGER });

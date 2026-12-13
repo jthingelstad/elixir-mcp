@@ -100,7 +100,7 @@ export async function requestOnboardingPeople(db, accountId, live) {
     const read = await live(db, {
       endpoint: "clan",
       entityKey: state.clan.tag,
-      beforeMint: async () => {
+      beforeMint: async ({ transactional } = {}) => {
         const { rows } = await db.query(
           `insert into rate_limit (bucket, window_start, count)
            select $1, (now() at time zone 'UTC')::date, 1
@@ -121,6 +121,7 @@ export async function requestOnboardingPeople(db, accountId, live) {
         );
         if (!rows.length) throw new AllowanceSpent();
         spent = rows[0].window_start;
+        if (transactional) spent = null;
       },
     });
     if (spent && read.minted === false) await refund();
