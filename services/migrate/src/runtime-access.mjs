@@ -122,6 +122,9 @@ export async function grantRuntime(db, kind, name) {
     await db.query(`grant select (id) on public.schema_migrations to ${role}`);
   }
   if (kind === "app") {
+    await db.query(
+      `grant execute on function public.remove_private_issues(uuid,boolean) to ${role}`,
+    );
     // The signed-in account removal also deletes these dependent rows.
     await db.query(`grant select,delete on public.timeline_discord_told,
       public.collector_version_event,public.email_send,public.year_recap_notice to ${role}`);

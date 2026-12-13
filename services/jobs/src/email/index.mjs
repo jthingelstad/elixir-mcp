@@ -305,6 +305,7 @@ async function runDigest(run, recipients) {
       }
       const subjectKey = account.accountId;
       const issueId = await upsertIssue(db, {
+        ownerId: account.accountId,
         kind,
         periodKey: periodKey + run.manual,
         subjectKey,
@@ -354,6 +355,7 @@ async function runPerAccount(run, recipients) {
       }
       const subjectKey = account.accountId;
       const issueId = await upsertIssue(db, {
+        ownerId: account.accountId,
         kind,
         periodKey: week.key + run.manual,
         subjectKey,
