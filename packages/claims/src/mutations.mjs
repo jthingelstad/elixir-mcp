@@ -33,7 +33,7 @@ import {
 /** Serialize every claim mutation for one account behind its own row. */
 async function lockAccount(db, accountId) {
   const { rows } = await db.query(
-    `select account_id, role, is_owner, kind, max_player_recordings as override
+    `select account_id, role, is_owner, kind, status, max_player_recordings as override
      from account where account_id = $1 for update`,
     [accountId],
   );
@@ -240,7 +240,7 @@ export async function addPlayer(
   await db.query("begin");
   try {
     const acct = await lockAccount(db, account.accountId);
-    if (!acct) {
+    if (acct?.status !== "approved") {
       await db.query("rollback");
       return { ok: false, error: "not_found" };
     }
@@ -706,7 +706,7 @@ export async function addClan(db, account, { tag, scope, via }) {
   await db.query("begin");
   try {
     const acct = await lockAccount(db, account.accountId);
-    if (!acct) {
+    if (acct?.status !== "approved") {
       await db.query("rollback");
       return { ok: false, error: "not_found" };
     }

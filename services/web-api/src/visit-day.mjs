@@ -35,7 +35,7 @@ export function makeVisitMarker({ remembered = REMEMBERED } = {}) {
     if (marked.has(accountId)) return false;
     try {
       await db.query(
-        `insert into account_visit_day (account_id, day) values ($1, $2::date)
+        `insert into account_visit_day (account_id, day) select account_id, $2::date from account where account_id=$1 and status='approved' for share
          on conflict do nothing`,
         [accountId, today],
       );
