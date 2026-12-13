@@ -38,11 +38,7 @@ import { RACE_MATCHMAKING } from "@elixir-mcp/ingest/admission";
  * answers the same without minting another fetch.
  */
 
-import {
-  takeLiveToken,
-  refundLiveToken,
-  recordOpenJob,
-} from "@elixir-mcp/ledger";
+import { requestLiveJob } from "@elixir-mcp/ledger";
 import { poolLimits, poolOwner } from "@elixir-mcp/claims";
 
 /** The API's cache-control max-age per endpoint, in seconds. */
@@ -65,9 +61,9 @@ function cacheLeftS(fetchedAt, maxAgeS) {
 export function makeLive({
   enqueue,
   retryAfterS = 15,
-  charge = takeLiveToken,
-  refund = refundLiveToken,
-  markRecord = recordOpenJob,
+  charge,
+  refund,
+  markRecord,
 }) {
   return async function liveFetch(
     db,
@@ -77,6 +73,7 @@ export function makeLive({
       needPayload = false,
       record = true,
       beforeMint = async () => {},
+      firstReadAccount,
     },
   ) {
     if (isRetiredRecordingEndpoint(endpoint))
@@ -129,69 +126,22 @@ export function makeLive({
           payload: latest.payload_json ?? null,
         };
     }
-    // One open job per subject: a second ask while the first is queued
-    // or leased is the same ask, and is not charged again.
-    const { rows: open } = await db.query(
-      `select job_id, lane, status, record from job
-       where endpoint = $1 and entity_key = $2 and status in ('queued', 'leased')
-       order by job_id desc limit 1`,
-      [endpoint, entityKey],
-    );
-    if (open[0]) {
-      if (open[0].lane !== "live" && open[0].status === "queued") {
-        // Promote the queued bulk row: live jumps the queue. A bulk row
-        // records, and a fetch-only ask never turns that off.
-        await enqueue(db, {
-          endpoint,
-          entity_key: entityKey,
-          lane: "live",
-          record: record !== false,
-        });
-      }
-      // A recording ask behind live_fetch's fetch-only job: record it.
-      if (record !== false && open[0].record === false)
-        await markRecord(db, open[0].job_id);
-      return {
-        ok: false,
-        reason: "pending",
-        retry_after_s: retryAfterS,
-        job_id: Number(open[0].job_id),
-        minted: false,
-      };
-    }
-    const token = await charge(db);
-    if (!token.ok)
-      return {
-        ok: false,
-        reason: "pending",
-        retry_after_s: token.retry_after_s,
-        job_id: null,
-        minted: false,
-        queued: false,
-      };
-    let row;
-    try {
-      await beforeMint();
-      row = await enqueue(db, {
-        endpoint,
-        entity_key: entityKey,
-        lane: "live",
-        record: record !== false,
-      });
-    } catch (err) {
-      await refund(db).catch(() => {});
-      throw err;
-    }
-    // Another caller's job got in between the check above and this
-    // insert: it was charged for, so this token goes back.
-    const minted = row?.inserted !== false;
-    if (!minted) await refund(db);
+    const decision = await requestLiveJob(db, {
+      endpoint,
+      entityKey,
+      record,
+      firstReadAccount,
+      beforeMint,
+      enqueue,
+      charge,
+      refund,
+      markRecord,
+    });
     return {
       ok: false,
       reason: "pending",
       retry_after_s: retryAfterS,
-      job_id: Number(row?.job_id),
-      minted,
+      ...decision,
     };
   };
 }
@@ -324,9 +274,11 @@ async function firstReadOutcome(db, live, tag, accountId, { endpoint, pool }) {
       entityKey: tag,
       // Spent only when a job is minted: a fresh read or an open job
       // costs the pool nothing. Throwing here gives the token back.
-      beforeMint: async () => {
+      firstReadAccount: accountId,
+      beforeMint: async ({ transactional } = {}) => {
         spent = await spendFirstRead(db, accountId, pool);
         if (!spent.ok) throw new FirstReadsSpent();
+        if (transactional) spent = null;
       },
     });
     // Another add of the same tag got its job in first: nothing was

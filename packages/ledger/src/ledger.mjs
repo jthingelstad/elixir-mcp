@@ -370,3 +370,109 @@ export async function ledgerStats(db) {
   );
   return { ...rows[0], ...pace[0] };
 }
+
+/** Called on one autocommit connection. A cache hit never gets here.
+ * Lock order on a miss matches the scheduler (budget, then job).
+ * Quota hooks are database writes on this same connection. Only the
+ * transaction can undo them, including a lost connection at COMMIT. */
+export async function requestLiveJob(
+  db,
+  {
+    endpoint,
+    entityKey,
+    record,
+    firstReadAccount,
+    beforeMint,
+    enqueue = enqueueJob,
+    charge = takeLiveToken,
+    refund = refundLiveToken,
+    markRecord = recordOpenJob,
+  },
+) {
+  const join = async () => {
+    for (;;) {
+      const {
+        rows: [job],
+      } = await db.query(
+        // The same snapshot can refuse an empty bucket without a write
+        // transaction. An existing job always wins over that refusal.
+        `select j.*, case when b.tokens < 1 then
+          ceil(extract(epoch from b.settled_at + make_interval(mins => $3) - now()))::int end as wait_s
+         from budget_state b left join (
+           select job_id, lane, status, record from job
+           where endpoint=$1 and entity_key=$2 and status in ('queued','leased')
+           order by job_id desc limit 1
+         ) j on true`,
+        [endpoint, entityKey, tickMinutes()],
+      );
+      if (!job?.job_id)
+        return job?.wait_s != null
+          ? {
+              job_id: null,
+              minted: false,
+              queued: false,
+              retry_after_s: Math.max(15, job.wait_s + 10),
+            }
+          : null;
+      if (job.lane !== "live" && job.status === "queued") {
+        const promoted = await db.query(
+          `update job set lane='live', record=record or $2
+          where job_id=$1 and status='queued'`,
+          [job.job_id, record !== false],
+        );
+        if (!promoted.rowCount) continue;
+      } else if (record !== false && job.record === false) {
+        await markRecord(db, job.job_id);
+      }
+      return { job_id: Number(job.job_id), minted: false };
+    }
+  };
+  if (!firstReadAccount) {
+    const open = await join();
+    if (open) return open;
+  }
+  await db.query("begin");
+  try {
+    if (firstReadAccount) {
+      const active = await db.query(
+        "select from account where account_id=$1 and status='approved' for share",
+        [firstReadAccount],
+      );
+      if (!active.rowCount) {
+        await db.query("rollback");
+        return { job_id: null, minted: false, queued: false };
+      }
+    }
+    // Re-read after any previous mint committed, even on the last token.
+    await db.query("select from budget_state for update");
+    const open = await join();
+    if (open) {
+      await db.query("commit");
+      return open;
+    }
+    const token = await charge(db);
+    if (!token.ok) {
+      await db.query("rollback");
+      return {
+        job_id: null,
+        minted: false,
+        queued: false,
+        retry_after_s: token.retry_after_s,
+      };
+    }
+    const row = await enqueue(db, {
+      endpoint,
+      entity_key: entityKey,
+      lane: "live",
+      record: record !== false,
+    });
+    const minted = row?.inserted !== false;
+    if (minted) await beforeMint({ transactional: true });
+    else await refund(db);
+    await db.query("commit");
+    return { job_id: Number(row?.job_id), minted };
+  } catch (error) {
+    await db.query("rollback").catch(() => {});
+    throw error;
+  }
+}

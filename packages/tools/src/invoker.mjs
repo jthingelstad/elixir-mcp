@@ -239,6 +239,9 @@ async function restoreBudget(db, budget) {
   budget.closed = true;
   if (!budget.setup) return;
   await budget.setup.catch(() => {});
+  // A deadline can strand a live mint between BEGIN and COMMIT.
+  // Roll it back on the raw connection before restoring its settings.
+  if (budget.transaction) await db.query("rollback");
   const previous = budget.previous;
   if (!previous) return;
   budget.previous = null;
@@ -277,6 +280,16 @@ export function timedDb(db, t, budget = null) {
       return async (...a) => {
         const t0 = performance.now();
         try {
+          if (
+            budget &&
+            a[0] === "rollback" &&
+            budget.transaction &&
+            !budget.closed
+          ) {
+            const result = await target.query("rollback");
+            budget.transaction = false;
+            return result;
+          }
           if (budget) {
             if (budget.closed || performance.now() >= budget.deadline)
               throw budget.failure();
@@ -299,7 +312,9 @@ export function timedDb(db, t, budget = null) {
             if (budget.closed || performance.now() >= budget.deadline)
               throw budget.failure();
           }
+          if (budget && a[0] === "begin") budget.transaction = true;
           const result = await target.query(...a);
+          if (budget && a[0] === "commit") budget.transaction = false;
           if (budget && performance.now() >= budget.deadline)
             throw budget.failure();
           return result;
