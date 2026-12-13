@@ -136,11 +136,12 @@ export async function enqueueJob(
  *  the job's result enters the record after all. The door reads `record`
  *  at submit, so this holds for a leased job too. */
 export async function recordOpenJob(db, jobId) {
-  await db.query(
+  const changed = await db.query(
     `update job set record = true
      where job_id = $1 and status in ('queued', 'leased') and not record`,
     [jobId],
   );
+  return changed.rowCount === 1;
 }
 
 /** Add `n` to the hour's charge row for a lane (budget_charge, 0187):
@@ -325,11 +326,11 @@ export async function leaseJob(db, { gatewayId, lanes }) {
 }
 
 /** Close a lease. Only the leasing gateway may complete its job. */
-export async function completeJob(db, { jobId, gatewayId }) {
+export async function completeJob(db, { jobId, gatewayId, attempt = null }) {
   const { rowCount } = await db.query(
     `update job set status = 'done', done_at = now()
-     where job_id = $1 and leased_by = $2 and status = 'leased'`,
-    [jobId, gatewayId],
+     where job_id = $1 and leased_by = $2 and status = 'leased' and ($3::int is null or attempts=$3)`,
+    [jobId, gatewayId, attempt],
   );
   return rowCount === 1;
 }
@@ -422,7 +423,7 @@ export async function requestLiveJob(
         );
         if (!promoted.rowCount) continue;
       } else if (record !== false && job.record === false) {
-        await markRecord(db, job.job_id);
+        if ((await markRecord(db, job.job_id)) === false) continue;
       }
       return { job_id: Number(job.job_id), minted: false };
     }

@@ -1067,3 +1067,104 @@ test("the owner vets every operator (2026-11-23): a pending collector leases and
     `update gateway set status = 'revoked' where name = 'probation-raise'`,
   );
 });
+
+test("submit rechecks recording intent and lease generation at fetch-only commit", async () => {
+  const { fixture } = await import("../../ingest/test/helpers.mjs");
+  const { processResult } = await import("../../ingest/src/pipeline.mjs");
+  const { makeLive } = await import("../../tools/src/live.mjs");
+  const { gzipSync } = await import("node:zlib");
+  const reader = new pg.Client({ connectionString: DB_URL });
+  await reader.connect();
+  try {
+    const tag = "#0CLVCJQG";
+    const body = await fixture("player/profile.json");
+    body.tag = tag;
+    const live = makeLive({ enqueue: enqueueJob });
+    const {
+      rows: [gw],
+    } = await db.query("select gateway_id from gateway where token_hash=$1", [
+      sha256(TOKEN_LIVE),
+    ]);
+    for (const mode of ["expired", "completed", "upgraded"]) {
+      const job = await enqueueJob(db, {
+        endpoint: "player",
+        entity_key: tag,
+        lane: "live",
+        record: false,
+      });
+      await db.query(
+        "update job set status='leased',leased_by=$1,leased_at=now(),attempts=1 where job_id=$2",
+        [gw.gateway_id, job.job_id],
+      );
+      let submitted;
+      const submitter = makeCollectorDoor({
+        ingest: async (client, msg, lease) => {
+          assert.equal(msg.job.record, false);
+          if (mode === "expired")
+            await reader.query("update job set attempts=2 where job_id=$1", [
+              job.job_id,
+            ]);
+          if (mode === "upgraded") {
+            const r = await live(reader, {
+              endpoint: "player",
+              entityKey: tag,
+            });
+            assert.equal(r.job_id, Number(job.job_id));
+            assert.equal(r.minted, false);
+          }
+          return processResult(client, msg, lease);
+        },
+      });
+      const submit = () =>
+        submitter.submit(db, authed(TOKEN_LIVE), {
+          lease: job.job_id,
+          status: "ok",
+          body_gzip_b64: gzipSync(JSON.stringify(body)).toString("base64"),
+          fetched_at: new Date().toISOString(),
+        });
+      if (mode === "completed") {
+        await db.query("update budget_state set tokens=1");
+        const racing = makeLive({
+          enqueue: enqueueJob,
+          markRecord: async (client, id) => {
+            submitted = await submit();
+            const { recordOpenJob } =
+              await import("../../ledger/src/ledger.mjs");
+            return recordOpenJob(client, id);
+          },
+        });
+        const r = await racing(reader, { endpoint: "player", entityKey: tag });
+        assert.equal(r.minted, true);
+        assert.notEqual(r.job_id, Number(job.job_id));
+        assert.equal(
+          (await db.query("select tokens::int n from budget_state")).rows[0].n,
+          0,
+        );
+        await db.query("update job set status='done' where job_id=$1", [
+          r.job_id,
+        ]);
+      } else submitted = await submit();
+      assert.equal(submitted.status, mode === "expired" ? 400 : 200);
+      const {
+        rows: [state],
+      } = await db.query(
+        `select status,record,
+ (select count(*)::int from live_fetch_result where job_id=$1) as fetched,
+ (select count(*)::int from api_receipt where job_id=$1) as recorded from job where job_id=$1`,
+        [job.job_id],
+      );
+      assert.deepEqual(state, {
+        status: mode === "expired" ? "leased" : "done",
+        record: mode === "upgraded",
+        fetched: Number(mode === "completed"),
+        recorded: Number(mode === "upgraded"),
+      });
+      if (mode === "expired")
+        await db.query("update job set status='done' where job_id=$1", [
+          job.job_id,
+        ]);
+    }
+  } finally {
+    await reader.end();
+  }
+});

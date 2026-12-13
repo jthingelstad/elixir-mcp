@@ -556,7 +556,7 @@ export function makeCollectorDoor({
       // the job identity comes from the row - nothing client-supplied
       // to sign or verify (0040 replaced the HMAC lease token).
       const { rows: leased } = await db.query(
-        `select job_id, endpoint, entity_key, lane, record from job
+        `select job_id, endpoint, entity_key, lane, record, attempts from job
          where job_id = $1 and leased_by = $2 and status = 'leased'`,
         [jobId, gw.gateway_id],
       );
@@ -566,7 +566,14 @@ export function makeCollectorDoor({
         isRetiredRecordingEndpoint(job.endpoint) ||
         (job.lane === "bulk" && !(await bulkJobWanted(db, job)))
       ) {
-        await completeJob(db, { jobId, gatewayId: gw.gateway_id });
+        if (
+          !(await completeJob(db, {
+            jobId,
+            gatewayId: gw.gateway_id,
+            attempt: job.attempts,
+          }))
+        )
+          return { status: 400, body: { error: "bad_lease" } };
         return { status: 200, body: { ok: true, outcome: "retired" } };
       }
 
@@ -646,7 +653,7 @@ export function makeCollectorDoor({
       let outcome;
       for (let attempt = 1; ; attempt++) {
         try {
-          outcome = await ingest(db, envelope);
+          outcome = await ingest(db, envelope, { leaseAttempt: job.attempts });
           break;
         } catch (err) {
           if (attempt === 1 && TRANSIENT_SQLSTATES.has(err?.code)) {
@@ -670,7 +677,16 @@ export function makeCollectorDoor({
           return { status: 500, body: { error: "ingest_failed" } };
         }
       }
-      await completeJob(db, { jobId, gatewayId: gw.gateway_id });
+      if (
+        outcome?.outcome === "bad_lease" ||
+        (!outcome?.leaseCompleted &&
+          !(await completeJob(db, {
+            jobId,
+            gatewayId: gw.gateway_id,
+            attempt: job.attempts,
+          })))
+      )
+        return { status: 400, body: { error: "bad_lease" } };
       // Contact, not success: last_success_at is owned by ingest and
       // advances only on ADMISSION (issue #7) — a client-declared "ok"
       // whose payload was rejected must not look like a good fetch.

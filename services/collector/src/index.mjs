@@ -32,8 +32,9 @@ const handler = makeHandler({
     process.env.ORIGIN_SECRET_PREVIOUS,
   ),
   door: makeCollectorDoor({
-    ingest: (db, envelope) =>
+    ingest: (db, envelope, lease) =>
       processResult(db, envelope, {
+        ...lease,
         ...(archive ? { archive } : {}),
         ...(outbox
           ? {
