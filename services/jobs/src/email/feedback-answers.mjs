@@ -17,6 +17,7 @@
  *  enqueue that was not marked finds it already sent and only marks it.
  *  The jobs function has concurrency one. */
 import { openJobsClient } from "../db.mjs";
+import { createHash } from "node:crypto";
 import { upsertIssue } from "@elixir-mcp/mail/ledger";
 import { deliver } from "@elixir-mcp/mail/deliver";
 import { emailOnSql } from "@elixir-mcp/mail/prefs";
@@ -25,6 +26,24 @@ import { accountWindowItems, digest } from "./digest.mjs";
 
 const SETTLE_MINUTES = 10;
 const ANSWER_KIND = "account_feedback_responded";
+
+// A stable UUIDv8 scoped to the recipient and exact answer revision.
+// The issue's creation time pins the archive day even after midnight.
+function answerSendId(f) {
+  const bytes = createHash("sha256")
+    .update(`feedback-answer/${f.account_id}/${f.feedback_id}/${f.revision_us}`)
+    .digest();
+  bytes[6] = 0x80 | (bytes[6] & 0x0f);
+  bytes[8] = 0x80 | (bytes[8] & 0x3f);
+  const h = bytes.subarray(0, 16).toString("hex");
+  return [
+    h.slice(0, 8),
+    h.slice(8, 12),
+    h.slice(12, 16),
+    h.slice(16, 20),
+    h.slice(20),
+  ].join("-");
+}
 
 /** The answer's item: the account's own item for this feedback, answered
  *  at this instant (the row and its event are written in one statement,
@@ -84,6 +103,7 @@ export async function runFeedbackAnswers({
     const { rows } = await db.query(
       `select f.feedback_id, f.account_id, f.responded_at,
               f.responded_at::text as responded_at_exact,
+              (extract(epoch from f.responded_at)*1000000)::bigint as revision_us,
               f.response_seen_at,
               coalesce(btrim(f.response), '') <> '' as has_words,
               a.email, a.timezone, a.kind, a.status as account_status, a.is_owner,
@@ -131,7 +151,19 @@ export async function runFeedbackAnswers({
           subjectKey: String(f.feedback_id),
           facts,
         });
+        const {
+          rows: [issue],
+        } = await db.query(
+          "select composed_at from email_issue where issue_id=$1",
+          [issueId],
+        );
+        if (!issue) {
+          result.skipped++;
+          continue;
+        }
         const sent = await deliver({
+          sendId: answerSendId(f),
+          now: issue.composed_at,
           db,
           enqueue,
           secret,
