@@ -176,6 +176,11 @@ Parameters:
       Cloudflare Turnstile on sign-in mail (packages/auth turnstile.mjs).
       observe checks and records and refuses nobody; enforce refuses a
       missing token at the door and a failed one at the relay.
+  DatabaseAccess:
+    Type: String
+    Default: legacy
+    AllowedValues: [legacy, prepare, collector, app, isolated]
+    Description: Prepare logins before moving the collector, app and workers in order.
   SecretEpoch:
     Type: String
     Default: "0"
@@ -186,6 +191,15 @@ Parameters:
       (docs/SECRETS.md).
 
 Conditions:
+  HasRuntimeKeys: !Not [!Equals [!Ref DatabaseAccess, legacy]]
+  CollectorLogin: !Or
+    - !Equals [!Ref DatabaseAccess, collector]
+    - !Equals [!Ref DatabaseAccess, app]
+    - !Equals [!Ref DatabaseAccess, isolated]
+  AppLogin: !Or
+    - !Equals [!Ref DatabaseAccess, app]
+    - !Equals [!Ref DatabaseAccess, isolated]
+  WorkerLogin: !Equals [!Ref DatabaseAccess, isolated]
   HasSiteCert: !Not [!Equals [!Ref SiteCertificateArn, ""]]
   HasDbSnapshot: !Not [!Equals [!Ref DbSnapshotIdentifier, ""]]
   HasOriginSecret: !Not [!Equals [!Ref OriginSecret, ""]]
@@ -592,10 +606,8 @@ Resources:
   # against the ARCHIVE_BUCKET / OUTBOX_BUCKET environment each one
   # actually receives.
   #
-  # The shared PostgreSQL credential is NOT split here. Doing that
-  # properly means separate database roles with migration-managed
-  # GRANT/REVOKE, which is a larger and riskier change than an IAM
-  # rewrite and wants its own pass.
+  # DatabaseAccess stages PostgreSQL roles separately. The migration
+  # runner reconciles grants and verifies all logins before cutover.
 
   # Public web: mails through the outbox, counts what is stuck there for
   # the status page, and, until the collector routes leave it (they moved
@@ -1546,7 +1558,10 @@ Resources:
           # (infra/certificates; build.mjs copies them into each DB
           # function's package). Was no-verify: encrypted, but any server
           # could answer (#71).
-          DATABASE_URL: !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+          DATABASE_URL: !If
+            - AppLogin
+            - !Sub "postgres://elixir_runtime_app:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_app_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+            - !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
           NODE_EXTRA_CA_CERTS: /var/task/certificates/rds.pem
           SECRET_EPOCH: !Ref SecretEpoch
           # Every backend is named and bounded:
@@ -1668,7 +1683,10 @@ Resources:
             ApplicationLogLevel: INFO
             SystemLogLevel: INFO
         EnvironmentVariables:
-          DATABASE_URL: !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+          DATABASE_URL: !If
+            - CollectorLogin
+            - !Sub "postgres://elixir_runtime_collector:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_collector_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+            - !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
           NODE_EXTRA_CA_CERTS: /var/task/certificates/rds.pem
           SECRET_EPOCH: !Ref SecretEpoch
           PGAPPNAME: elixir-mcp-collector
@@ -1747,7 +1765,10 @@ Resources:
             ApplicationLogLevel: INFO
             SystemLogLevel: INFO
         EnvironmentVariables:
-          DATABASE_URL: !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+          DATABASE_URL: !If
+            - AppLogin
+            - !Sub "postgres://elixir_runtime_app:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_app_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+            - !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
           NODE_EXTRA_CA_CERTS: /var/task/certificates/rds.pem
           SECRET_EPOCH: !Ref SecretEpoch
           PGAPPNAME: elixir-mcp-mcp
@@ -1828,7 +1849,10 @@ Resources:
         SecurityGroupIds: [!Ref LambdaSecurityGroup]
       Environment:
         Variables:
-          DATABASE_URL: !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+          DATABASE_URL: !If
+            - WorkerLogin
+            - !Sub "postgres://elixir_runtime_worker:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_worker_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+            - !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
           NODE_EXTRA_CA_CERTS: /var/task/certificates/rds.pem
           SECRET_EPOCH: !Ref SecretEpoch
           PGAPPNAME: elixir-mcp-scheduler
@@ -1978,7 +2002,10 @@ Resources:
         SecurityGroupIds: [!Ref LambdaSecurityGroup]
       Environment:
         Variables:
-          DATABASE_URL: !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+          DATABASE_URL: !If
+            - WorkerLogin
+            - !Sub "postgres://elixir_runtime_worker:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_worker_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+            - !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
           NODE_EXTRA_CA_CERTS: /var/task/certificates/rds.pem
           SECRET_EPOCH: !Ref SecretEpoch
           DROP_GAMES_QUEUE_ARN: !GetAtt DropGamesQueue.Arn
@@ -2056,6 +2083,19 @@ Resources:
       Environment:
         Variables:
           DATABASE_URL: !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+          DATABASE_ACCESS: !Ref DatabaseAccess
+          DB_APP_PASSWORD: !If
+            - HasRuntimeKeys
+            - !Sub "{{resolve:secretsmanager:${AppSecretName}:SecretString:db_app_password}}"
+            - !Ref AWS::NoValue
+          DB_COLLECTOR_PASSWORD: !If
+            - HasRuntimeKeys
+            - !Sub "{{resolve:secretsmanager:${AppSecretName}:SecretString:db_collector_password}}"
+            - !Ref AWS::NoValue
+          DB_WORKER_PASSWORD: !If
+            - HasRuntimeKeys
+            - !Sub "{{resolve:secretsmanager:${AppSecretName}:SecretString:db_worker_password}}"
+            - !Ref AWS::NoValue
           NODE_EXTRA_CA_CERTS: /var/task/certificates/rds.pem
           SECRET_EPOCH: !Ref SecretEpoch
           PGAPPNAME: elixir-mcp-migrate
@@ -2094,7 +2134,10 @@ Resources:
         SecurityGroupIds: [!Ref LambdaSecurityGroup]
       Environment:
         Variables:
-          DATABASE_URL: !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+          DATABASE_URL: !If
+            - WorkerLogin
+            - !Sub "postgres://elixir_runtime_worker:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_worker_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
+            - !Sub "postgres://elixir:{{resolve:secretsmanager:${AppSecretName}:SecretString:db_password}}@${Database.Endpoint.Address}:5432/elixir_mcp?sslmode=verify-full"
           NODE_EXTRA_CA_CERTS: /var/task/certificates/rds.pem
           SECRET_EPOCH: !Ref SecretEpoch
           PGAPPNAME: elixir-mcp-jobs

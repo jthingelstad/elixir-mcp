@@ -1,0 +1,80 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { scratchDb } from "../../../infra/test-support/scratch-db.mjs";
+import { checkDatabaseAccess } from "../../../infra/scripts/parameters.mjs";
+import { grantRuntime, reconcileRuntime } from "../src/runtime-access.mjs";
+import { TRIMMED } from "../../../packages/record/src/retention.mjs";
+import {
+  accountsToWake,
+  clansToWake,
+} from "../../../packages/syndication/src/wake.mjs";
+
+test("a deploy cannot switch traffic before role preparation", async () => {
+  for (const stage of ["legacy", "prepare", undefined])
+    checkDatabaseAccess(stage, false);
+  for (const stage of ["collector", "app", "isolated"]) {
+    assert.throws(() => checkDatabaseAccess(stage, false), /prepare/);
+    checkDatabaseAccess(stage, true);
+  }
+  assert.equal(await reconcileRuntime(null, null, {}), false);
+  await assert.rejects(
+    reconcileRuntime(null, null, { DATABASE_ACCESS: "prepare" }),
+    /distinct/,
+  );
+});
+
+test("runtime roles can use their own tables but cannot change the schema or migration ledger", async () => {
+  const s = await scratchDb("runtime_access");
+  const { db } = s;
+  try {
+    await db.query("begin");
+    for (const kind of ["app", "collector", "worker"]) {
+      const role = "scratch_" + randomUUID().replaceAll("-", "");
+      await db.query(`create role ${role} nologin`);
+      await grantRuntime(db, kind, role);
+      await grantRuntime(db, kind, role);
+      await db.query(`set local role ${role}`);
+      const denied = async (sql) => {
+        await db.query("savepoint negative");
+        await assert.rejects(db.query(sql), { code: "42501" });
+        await db.query("rollback to negative");
+      };
+      await denied("create table public.unexpected (id int)");
+      await denied("delete from schema_migrations where false");
+      await denied("alter table account add column unexpected int");
+      if (kind === "collector") {
+        await db.query("select job_id from job limit 0 for update");
+        await db.query(
+          "select account_id,role,is_owner,kind,max_player_recordings from account where false for update",
+        );
+        await accountsToWake(db, "#ABC");
+        await clansToWake(db, "#ABC");
+        await db.query("delete from battle_participant where false");
+        await denied("select email from account");
+        await denied("select * from session");
+        await denied("select * from service_token");
+        await denied("select * from timeline_discord");
+        await denied("delete from claim where false");
+      } else {
+        await db.query("select max(id) from schema_migrations");
+        await db.query("select account_id from account limit 0");
+        if (kind === "app") {
+          await db.query("delete from timeline_reader where false");
+          await denied("delete from battle where false");
+          await denied("delete from timeline_story where false");
+        } else {
+          await db.query("delete from timeline_story where false");
+          for (const { table } of TRIMMED)
+            await db.query(`delete from ${table} where false`);
+          await denied("delete from service_token where false");
+          await denied("insert into session default values");
+        }
+      }
+      await db.query("reset role");
+    }
+  } finally {
+    await db.query("rollback");
+    await s.drop();
+  }
+});

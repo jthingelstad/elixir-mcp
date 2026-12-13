@@ -69,6 +69,7 @@ import {
 import { buildAll } from "./build.mjs";
 import {
   buildParameters,
+  checkDatabaseAccess,
   originRotation,
   webBuildParameters,
 } from "./parameters.mjs";
@@ -252,6 +253,7 @@ async function runMigrations(d, functionName) {
   );
   if (invoked.FunctionError)
     throw new DeployExit(1, `MIGRATE FAILED: ${JSON.stringify(migrateResult)}`);
+  d.runtimeReady = migrateResult?.runtimeReady;
   console.error(`migrations: ${JSON.stringify(migrateResult)}`);
   // The ladder's `-- vacuum after:` step never fails it; a vacuum that
   // failed or did not fit is a warning with the op that finishes it.
@@ -756,6 +758,7 @@ export const DEPLOY_PHASES = [
       // --param=Key=Value: one-time explicit values for PRESERVED
       // parameters (a parameter's first deploy cannot UsePreviousValue).
       const paramOverrides = { ...d.args.params };
+      checkDatabaseAccess(paramOverrides.DatabaseAccess, d.runtimeReady);
 
       // --rotate-origin-secret (docs/SECRETS.md): the current value is
       // read from the deployed web door, since the stack masks NoEcho

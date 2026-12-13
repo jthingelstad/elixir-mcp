@@ -73,6 +73,7 @@ export async function migrate({
   databaseUrl,
   migrationsDir,
   log = () => {},
+  runtimeAccess,
   vacuumDeadline = Date.now() + VACUUM_AFTER_BUDGET_MS,
 }) {
   const migrations = await loadMigrations(migrationsDir);
@@ -116,6 +117,7 @@ export async function migrate({
         });
       }
     }
+    const runtimeReady = await runtimeAccess?.(client);
     const tables = [...new Set(pending.flatMap((m) => m.vacuumAfter))];
     const vacuumed = [];
     for (const table of tables) {
@@ -131,6 +133,7 @@ export async function migrate({
     }
     return {
       applied: applied.length,
+      ...(runtimeReady ? { runtimeReady } : {}),
       ran: pending.length,
       ...(vacuumed.length ? { vacuumed } : {}),
     };

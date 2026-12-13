@@ -9,7 +9,8 @@ the steps that need a value are Jamie's, in the Secrets Manager console.
 | `session_secret` | app secret `elixir-mcp/app` | web-api, mcp (sessions); jobs (older unsubscribe links) | Session secret |
 | `session_secret_previous` | app secret, only during a rotation | web-api, mcp, when `SessionSecretPreviousInSecret=true` | Session secret |
 | `unsubscribe_secret` | app secret | web-api, jobs, when `UnsubscribeKeyInSecret=true` | Unsubscribe key |
-| `db_password` | app secret; the RDS master password | the seven database functions and the `Database` resource | Database password |
+| `db_password` | app secret; the RDS master password | migrate and the `Database` resource, plus functions still on the legacy login | Database password |
+| `db_app_password`, `db_collector_password`, `db_worker_password` | app secret | migrate and each respective runtime group, staged with `DatabaseAccess` | Runtime database logins |
 | `buttondown_api_token` | app secret | email-relay | Any other app-secret key |
 | `clan_sealing_secret` | app secret | web-api, email-relay, jobs, timeline-sync (`CLAN_MODEL_SECRET`): seals Clan's stored model keys and Discord webhooks, the timeline's Discord webhooks, and the outbox requests that carry them | Clan sealing secret |
 | `moderation_api_key` | its own secret `elixir-mcp/moderation` (2026-11-17); an Anthropic API key of Elixir's own, for comment checks | email-relay reads it at runtime and keeps it in memory, only when `CommentsEnabled=true` (never an environment variable) | Moderation key |
@@ -123,6 +124,16 @@ The deploy owns this value; nobody types it.
 2. Once that deploy has finished, deploy with `--param=OriginSecretPrevious=`
    (empty). Until you do, the next `--rotate-origin-secret` refuses to run.
 
+## Runtime database logins
+
+1. Jamie adds three distinct 64-character random hex strings to the app secret in the console, one for each key in the table above. Keep the master key.
+2. Deploy with `--param=DatabaseAccess=prepare`. This installs the keys on migrate. Traffic stays on the existing login. The next platform deploy runs the migration hook with these keys.
+3. Deploy with `--param=DatabaseAccess=collector`. Look for `runtimeReady` in the migration result. All three logins are verified on fresh connections before the stack changes. Check the collector status, successful lease and submit activity and normal queue depth from existing traffic.
+4. Deploy with `--param=DatabaseAccess=app --acceptance`. Check the signed-in pages, MCP and error logs. Then deploy with `--param=DatabaseAccess=isolated` and check the scheduler, jobs and Timeline sync. At this stage only migrate uses the owner login. Keep the keys for rollback.
+5. If runtime permissions fail, deploy the previous stage and fix the allowlists in `services/migrate/src/runtime-access.mjs` before trying again. The runner reapplies grants under the migration lock on each platform deploy. Add new tables there in the same change as their migration.
+
+For rotation, first deploy `--param=DatabaseAccess=legacy` and wait for traffic to move. Jamie replaces the three runtime keys. Repeat steps 2–4. Never edit the live keys between preparation and switching traffic.
+
 ## Database password
 
 RDS has one master password, so for a few minutes the functions and the
@@ -132,8 +143,8 @@ database disagree. Choose a quiet hour.
    new URL-safe value (`openssl rand -hex 24`). Nothing changes live yet.
 2. Deploy with `--param=SecretEpoch=<YYYY-MM-DD>`. The deploy's migration
    step still runs on the old password, which is still the database's.
-   The stack update then re-reads `db_password` into all six database
-   functions (web-api, mcp, collector, scheduler, migrate, jobs). From here until
+   The stack update then re-reads `db_password` into migrate and any functions
+   still on the legacy login. From here until
    step 3 they cannot connect, so the deploy's smoke fails. That failure
    is expected.
 3. Jamie, in the RDS console: `elixir-mcp-enc`, Modify, set the master

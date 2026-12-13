@@ -1,8 +1,8 @@
 /**
  * Attested facts are the one viewer-dependent read in a universal-reads
  * system: who sees a fact is decided per reader
- * in one place. So only two runtime modules may name the table: the read
- * (`packages/tools/src/activity/entries.mjs`, factItems) and the write
+ * in one place. So only the named runtime modules may name the table: the read
+ * (`packages/timeline/src/facts.mjs`, factItems) and the write
  * (`packages/record/src/attested-facts.mjs`). A third reader would carry
  * the facts past the visibility rule, into a mail, a cache or a report.
  * Migrations, tests and docs may name it.
@@ -16,7 +16,11 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../../..");
 const ALLOWED = new Set([
-  "packages/tools/src/activity/entries.mjs",
+  "services/migrate/src/runtime-access.mjs", // permission lists only
+  "packages/timeline/src/entries.mjs",
+  "packages/timeline/src/identity.mjs",
+  "packages/timeline/src/facts.mjs",
+  "packages/timeline/src/news.mjs",
   "packages/record/src/attested-facts.mjs",
 ]);
 
@@ -45,7 +49,7 @@ function runtimeSources() {
 // there and nowhere else in the file: no query, so no reader.
 const CENSUS = "packages/auth/src/account-remove.mjs";
 
-test("only the read and the write name attested_fact", () => {
+test("only the guarded reads, writes and grants name attested_fact", () => {
   const files = runtimeSources();
   assert.ok(files.length > 100, `scanned ${files.length} files`);
   const naming = files.filter(
@@ -54,6 +58,14 @@ test("only the read and the write name attested_fact", () => {
       /\battested_fact\b/.test(readFileSync(path.join(repoRoot, f), "utf8")),
   );
   assert.deepEqual(naming.sort(), [...ALLOWED].sort());
+  const grants = readFileSync(
+    path.join(repoRoot, "services/migrate/src/runtime-access.mjs"),
+    "utf8",
+  );
+  assert.doesNotMatch(
+    grants,
+    /\b(?:from|join|update|into)\s+(?:public\.)?attested_fact\b/i,
+  );
   const census = readFileSync(path.join(repoRoot, CENSUS), "utf8");
   const lines = census.split("\n").filter((l) => /\battested_fact\b/.test(l));
   assert.deepEqual(
