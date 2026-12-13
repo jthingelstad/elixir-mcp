@@ -42,7 +42,7 @@ is where the war-days gap lived.
 
 | Surface | Path | Must agree with |
 |---|---|---|
-| Timeline entries | `packages/tools/src/activity/entries.mjs`, `summary.mjs` | the tools for the same fact (war, battles, donations) |
+| Timeline entries | `packages/timeline/src/entries.mjs`, `summary.mjs` | the tools for the same fact (war, battles, donations) |
 | Participation SQL | `packages/record/src/participation-sql.mjs` | `clans_participation`, `clans_standings`, war tools |
 | Product mail | `services/jobs/src/email/build-*.mjs`, `packages/mail/src/render.mjs`, `packages/mail/fixtures/` | the tools the builder should call; wording in docs |
 | Web app (Home, Find, You, Stats, Clan, Settings) | `apps/web/src/**` | tool semantics, docs wording, privacy (analytics.js) |

@@ -22,6 +22,7 @@
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { scratchDb } from "../../../packages/ingest/test/helpers.mjs";
@@ -717,6 +718,15 @@ test("a post about nothing in the record never reaches the record's timeline, wh
   // removal, the comment-delivery op and the sweeps names the table, but for the readers of posts
   // about battles (0292: what highlights were), which read only those.
   const root = fileURLToPath(new URL("../../../", import.meta.url));
+  // The permission lists name the table once for app and once for
+  // workers. A grant does not make the migration runner a post reader.
+  const grants = "services/migrate/src/runtime-access.mjs";
+  const policy = readFileSync(root + grants, "utf8");
+  assert.equal(policy.match(/\baccount_post\b/g)?.length, 2);
+  assert.doesNotMatch(
+    policy,
+    /\b(?:from|join|update|into)\s+(?:public\.)?account_post\b/i,
+  );
   const files = execFileSync("git", ["grep", "-l", "account_post", "--", "."], {
     cwd: root,
     encoding: "utf8",
@@ -729,7 +739,10 @@ test("a post about nothing in the record never reaches the record's timeline, wh
           f,
         ),
     )
-    .filter((f) => !BATTLE_POST_READERS.includes(f) && !/\/test\//.test(f));
+    .filter(
+      (f) =>
+        f !== grants && !BATTLE_POST_READERS.includes(f) && !/\/test\//.test(f),
+    );
   assert.deepEqual(files, []);
 });
 

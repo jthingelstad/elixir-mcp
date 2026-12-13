@@ -121,7 +121,16 @@ export async function grantRuntime(db, kind, name) {
   } else {
     await db.query(`grant select (id) on public.schema_migrations to ${role}`);
   }
+  if (kind === "app") {
+    // The signed-in account removal also deletes these dependent rows.
+    await db.query(`grant select,delete on public.timeline_discord_told,
+      public.collector_version_event,public.email_send,public.year_recap_notice to ${role}`);
+  }
   if (kind === "worker") {
+    // Jobs may clear an expired address but cannot mint a session.
+    await db.query(
+      `grant update (last_seen_from) on public.session to ${role}`,
+    );
     // Retention selects and deletes batches from a closed list.
     await db.query(`grant select,delete on public.account_visit_day,public.claim_challenge,
     public.oauth_family,public.oauth_token,public.session,public.discord_login,public.magic_login,
