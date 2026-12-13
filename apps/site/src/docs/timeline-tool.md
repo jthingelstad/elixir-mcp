@@ -51,6 +51,7 @@ next_cursor, has_more, notes, docs, meta }`.
   on purpose, pass the same `from` with `to` at the cut, which the note
   names and `timeline_more_to` carries (`null` when nothing was cut), the
   same `basis`, and `mark_read: false`.
+- A query timeout or an oversized MCP result leaves your pointer where it was. Retry the same window.
 - `read_to` is your pointer after this call. With `mark_read: false` it is
   unchanged: that is the dry run. It is `null` until something has been
   marked read on the account; the default window is then the last day.

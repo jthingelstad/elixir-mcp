@@ -12,7 +12,7 @@ import { responseMeta, ERROR_CLASS } from "@elixir-mcp/contracts";
 import { TOOL_GROUPS } from "@elixir-mcp/contracts";
 import { ToolFailure, TOOLS_VERSION } from "./tools.mjs";
 import { pendingHints } from "./tools/shared.mjs";
-import { MCP_RESULT_MAX_CHARS } from "./result-text.mjs";
+import { renderToolResultText } from "./result-text.mjs";
 import { captureCall } from "./capture.mjs";
 
 const MAX_AUDIT_ARG_BYTES = 4000;
@@ -509,6 +509,28 @@ export function makeInvoker({
       lockTimeoutMs,
     });
     const restoreTimeout = () => restoreBudget(db, budget);
+    let bookmark = false;
+    const finish = async (answer) => {
+      if (finalizeMeta && answer.body?.meta) {
+        try {
+          await finalizeMeta(answer.body.meta);
+        } catch (err) {
+          console.error("finalize_meta_failed", name, err?.name);
+        }
+      }
+      const start = performance.now();
+      const rendered = renderToolResultText(registry, name, answer.body);
+      timings.serialize_ms = performance.now() - start;
+      return {
+        ...answer,
+        ...rendered,
+        resultBytes: Buffer.byteLength(rendered.text),
+        ...(rendered.truncated && {
+          isError: true,
+          errorCode: "result_too_large",
+        }),
+      };
+    };
     const raced = raceTool({
       db,
       registry,
@@ -518,6 +540,12 @@ export function makeInvoker({
       timings,
       ctx: {
         account,
+        async beginBookmark() {
+          if (budget && (budget.closed || performance.now() >= budget.deadline))
+            throw budget.failure();
+          bookmark = true;
+          await db.query("begin");
+        },
         live: live ? timedLive(live, timings) : null,
         notifyOwner,
         // The door the call came through: a tool may lay out its
@@ -532,7 +560,7 @@ export function makeInvoker({
     });
     try {
       const body = await raced.answer;
-      await restoreTimeout();
+      if (!bookmark) await restoreTimeout();
       // The two pending hints ride EVERY response: they used
       // to ride only the tools that built a full envelope, so the consumer
       // whose one regular call is elixir_timeline never saw
@@ -541,18 +569,22 @@ export function makeInvoker({
         const hints = await pendingHints(db, account);
         for (const [k, v] of Object.entries(hints)) body.meta[k] = v;
       }
-      const s0 = performance.now();
-      const resultBytes = JSON.stringify(body).length;
-      timings.serialize_ms = performance.now() - s0;
-      outcome = {
+      outcome = await finish({
         body: stampRequestId(body, requestId),
         isError: false,
-        resultBytes,
-        // Mirror the protocol renderer's condition: auditing runs
-        // before rendering, so compute rather than observe (sol-6 F8).
-        truncated: surface !== "web" && resultBytes > MCP_RESULT_MAX_CHARS,
-      };
+      });
+      if (bookmark) {
+        if (budget && performance.now() >= budget.deadline)
+          throw budget.failure();
+        const result = await db.query(outcome.isError ? "rollback" : "commit");
+        bookmark = false;
+        // COMMIT in an aborted transaction can resolve with ROLLBACK.
+        if (!outcome.isError && result.command === "ROLLBACK")
+          throw new Error("bookmark transaction aborted");
+      }
     } catch (err) {
+      if (budget) budget.closed = true;
+      if (bookmark) await db.query("rollback").catch(() => {});
       if (err instanceof ToolFailure) {
         outcome = {
           body: failureBody(err, requestId),
@@ -599,16 +631,7 @@ export function makeInvoker({
       await restoreTimeout().catch((err) =>
         console.error("query_timeout_restore_failed", name, err?.message),
       );
-      // The protocol layer stamps meta.quota (the after-the-call balance)
-      // through this hook BEFORE capture, so the captured response is the
-      // one the client received, quota included.
-      if (finalizeMeta && outcome?.body?.meta) {
-        try {
-          await finalizeMeta(outcome.body.meta);
-        } catch (err) {
-          console.error("finalize_meta_failed", name, err?.message);
-        }
-      }
+      if (!outcome.text) outcome = await finish(outcome);
       const rounded = {
         db_ms: Math.round(timings.db_ms),
         db_queries: timings.db_queries,
@@ -659,7 +682,7 @@ export function makeInvoker({
         principalKind,
       });
     }
-    return { body: outcome.body, isError: outcome.isError };
+    return { body: outcome.body, isError: outcome.isError, text: outcome.text };
   };
 }
 

@@ -1984,3 +1984,75 @@ test("limit never cuts inside items that share one instant, so every item is rea
     );
   }
 });
+
+test("failed and oversized polls leave the named reader at its last successful window", async () => {
+  const { db } = ctx;
+  const reader = "retry-poll";
+  const args = {
+    reader,
+    from: new Date(Date.now() - 600000).toISOString(),
+    to: new Date(Date.now() - 2000).toISOString(),
+    mark_read: true,
+  };
+  const registry = makeRegistry();
+  const poll = (after) =>
+    makeInvoker({
+      db,
+      account: { accountId: owner },
+      deadlineMs: 15000,
+      registry: {
+        ...registry,
+        async invoke(...a) {
+          const body = await registry.invoke(...a);
+          return after(body);
+        },
+      },
+    })("elixir_timeline", args);
+  const saved = async () =>
+    (
+      await db.query(
+        "select read_to from timeline_reader where account_id=$1 and reader=$2",
+        [owner, reader],
+      )
+    ).rows[0]?.read_to?.toISOString();
+  const failed = await poll(() => {
+    throw new Error("failure preparing the response");
+  });
+  assert.equal(failed.isError, true);
+  assert.equal(await saved(), undefined);
+  const tooLarge = await poll((body) => ({
+    ...body,
+    notes: ["x".repeat(48001)],
+  }));
+  assert.equal(tooLarge.body.error.code, "result_too_large");
+  assert.equal(await saved(), undefined);
+  const good = await poll((body) => body);
+  assert.equal(good.isError, false);
+  assert.equal(await saved(), args.to);
+});
+
+test("a timeout during a bookmark write is rolled back before the next poll", async () => {
+  const { db } = ctx;
+  const reader = "deadline-poll";
+  const delayed = {
+    async query(sql, ...params) {
+      const r = await db.query(sql, ...params);
+      if (sql.includes("insert into timeline_reader"))
+        throw Object.assign(new Error("statement timeout"), { code: "57014" });
+      return r;
+    },
+  };
+  const read = makeInvoker({
+    db: delayed,
+    account: { accountId: owner },
+    registry: makeRegistry(),
+    deadlineMs: 15000,
+  });
+  const failed = await read("elixir_timeline", { reader, mark_read: true });
+  assert.equal(failed.body.error.code, "query_timeout");
+  const saved = await db.query(
+    "select read_to from timeline_reader where account_id=$1 and reader=$2",
+    [owner, reader],
+  );
+  assert.equal(saved.rowCount, 0);
+});
