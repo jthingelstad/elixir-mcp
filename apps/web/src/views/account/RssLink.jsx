@@ -1,3 +1,4 @@
+import { CopyButton } from "../../components/CopyButton.jsx";
 import { useWrite } from "../../client/index.ts";
 import {
   ConfirmAction,
@@ -5,7 +6,6 @@ import {
   Panel,
   WriteError,
   useClock,
-  useFlash,
 } from "@elixir-mcp/ui";
 import { useState } from "react";
 import { api } from "../../api.js";
@@ -23,7 +23,6 @@ export function RssLinkPanel() {
   const { whenDay } = useClock();
   const read = useRssLink();
   const [shown, setShown] = useState(null);
-  const [copied, flash] = useFlash();
   const make = useWrite(api.resetRssLink, { invalidate: [keys.rss] });
   const off = useWrite(api.rssLinkOff, { invalidate: [keys.rss] });
   const on = read.data?.on === true;
@@ -103,16 +102,7 @@ export function RssLinkPanel() {
         <div className="panel__body">
           <p className="m-0">
             <span className="mono break-all">{shown}</span>{" "}
-            <button
-              type="button"
-              className="btn btn--sm"
-              onClick={() => {
-                navigator.clipboard?.writeText(shown);
-                flash();
-              }}
-            >
-              {copied ? "Copied" : "Copy link"}
-            </button>
+            <CopyButton text={shown} label="Copy link" icon={false} />
           </p>
           <p className="hint m-0">
             Copy it now: Elixir keeps only a fingerprint of the link and cannot

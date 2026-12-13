@@ -1,3 +1,4 @@
+import { CopyButton } from "../../components/CopyButton.jsx";
 import { useWrite } from "../../client/index.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -12,7 +13,6 @@ import {
   Rows,
   WriteError,
   useClock,
-  useFlash,
 } from "@elixir-mcp/ui";
 import { api } from "../../api.js";
 import { CapabilityEditor } from "../../components/CapabilityEditor.jsx";
@@ -159,7 +159,6 @@ export function Connections({ me, navigate }) {
   const conns = read.data;
   const refusals = conns?.refusals ?? [];
   const clients = conns?.connections ?? [];
-  const [copied, flash] = useFlash();
 
   const invalidate = useInvalidate();
   // A dismissed refusal also clears the rail's alert dot, which reads the
@@ -194,18 +193,7 @@ export function Connections({ me, navigate }) {
   });
 
   const url = "https://elixir.poapkings.com/mcp";
-  const copy = (
-    <button
-      type="button"
-      className="btn btn--sm"
-      onClick={() => {
-        navigator.clipboard?.writeText(url);
-        flash();
-      }}
-    >
-      {copied ? "Copied" : "Copy /mcp address"}
-    </button>
-  );
+  const copy = <CopyButton text={url} label="Copy /mcp address" icon={false} />;
 
   if (read.isError && !conns)
     return (

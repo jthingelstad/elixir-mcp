@@ -1,32 +1,10 @@
-import { Icon, useFlash } from "@elixir-mcp/ui";
-
 /**
  * The parts a public page shares (2026-11-17, out of Battle.jsx): a battle's
  * page and a session's page say the same words to a reader with no account
  * and copy their link the same way.
  */
 
-export function CopyButton({
-  text,
-  label = "Copy",
-  className = "btn btn--sm",
-}) {
-  const [copied, flash] = useFlash();
-  return (
-    <button
-      type="button"
-      className={className}
-      onClick={() => {
-        navigator.clipboard?.writeText(text);
-        flash();
-      }}
-    >
-      <Icon name={copied ? "check" : "copy"} size={14} />
-      {copied ? "Copied" : label}
-    </button>
-  );
-}
-
+export { CopyButton } from "../components/CopyButton.jsx";
 const here = () =>
   encodeURIComponent(window.location.pathname + window.location.search);
 

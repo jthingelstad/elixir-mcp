@@ -1,3 +1,4 @@
+import { CopyButton } from "../components/CopyButton.jsx";
 import { FeedRows } from "./FeedItem.jsx";
 import { PlayerName } from "@elixir-mcp/ui";
 import { useState } from "react";
@@ -22,7 +23,6 @@ import {
   Tag,
   TagText,
   useClock,
-  useFlash,
   Skeleton,
 } from "@elixir-mcp/ui";
 import { useNav } from "../App.jsx";
@@ -795,21 +795,15 @@ function Unfollow({ tag, name, linked = false, clanmate = false }) {
 /** Your own page offers your Follow me link: the tag, and nothing else. A
  *  copy is one aggregate event, never who copied it. */
 function CopyFollowMe({ tag }) {
-  const [copied, flash] = useFlash();
   return (
-    <button
-      type="button"
-      className="btn btn--sm"
-      onClick={() => {
-        navigator.clipboard?.writeText(
-          `${window.location.origin}${followMeHref([tag])}`,
-        );
-        trackEvent("home.follow_me_copied");
-        flash();
-      }}
-    >
-      <Icon name={copied ? "check" : "copy"} size={14} />
-      {copied ? "Copied" : "Copy my Follow me link"}
-    </button>
+    <CopyButton
+      text={
+        typeof window === "undefined"
+          ? ""
+          : window.location.origin + followMeHref([tag])
+      }
+      label="Copy my Follow me link"
+      onCopied={() => trackEvent("home.follow_me_copied")}
+    />
   );
 }

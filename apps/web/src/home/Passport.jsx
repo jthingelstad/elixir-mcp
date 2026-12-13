@@ -1,3 +1,4 @@
+import { CopyButton } from "../components/CopyButton.jsx";
 import { useEffect, useRef } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -16,7 +17,6 @@ import {
   TagText,
   earnedDay,
   stampTitle,
-  useFlash,
 } from "@elixir-mcp/ui";
 import { STAMPS, stampById } from "@elixir-mcp/stamps/catalog";
 import { useNav } from "../App.jsx";
@@ -304,22 +304,17 @@ function Who({ passport, owner, count }) {
 }
 
 function OwnerActions({ id }) {
-  const [copied, flash] = useFlash();
   return (
     <div className="kit-passport__actions">
-      <button
-        type="button"
+      <CopyButton
         className="btn"
-        onClick={() => {
-          navigator.clipboard?.writeText(
-            `${window.location.origin}${passportHref(id)}`,
-          );
-          flash();
-        }}
-      >
-        <Icon name={copied ? "check" : "copy"} size={14} />
-        {copied ? "Copied" : "Copy passport link"}
-      </button>
+        text={
+          typeof window === "undefined"
+            ? ""
+            : window.location.origin + passportHref(id)
+        }
+        label="Copy passport link"
+      />
       <Link className="btn" to={`${SETTINGS}/profile`}>
         Your profile
       </Link>
