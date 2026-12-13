@@ -5,14 +5,8 @@
  * `removeAccount` (@elixir-mcp/auth/account-remove), which ops'
  * `{account_remove}` runs too; this adds what only the web-api can reach:
  *
- * - The mailing list: before the address is nulled, an email-lane
- *   `newsletter_remove` for the relay to delete it at Buttondown. Handed
- *   over before the commit, so a failed hand-over leaves the account as
- *   it was and the person can try again; only when the account had an
- *   address.
- * - The sent mail's bodies under mail/sent/ in the archive bucket, after
- *   the commit, best-effort: a failure is a count in the log, never a
- *   failed request.
+ * After commit, tell the newsletter once, best effort. The archive
+ * delete is also tried immediately. Jobs retries leftover object keys.
  *
  * The address and the keys are never logged.
  */
@@ -35,7 +29,7 @@ export const REFUSAL_MESSAGES = {
  * promoted a moment ago is read as it is now.
  *
  * Returns the removal's result (without `sent_mail`), or `{ error }`:
- * `not_found`, or `unavailable` when the mailing list's hand-over failed.
+ * `not_found` when the account does not exist.
  */
 export async function runRemoval(
   db,
@@ -51,6 +45,7 @@ export async function runRemoval(
 ) {
   await db.query("begin");
   let result;
+  let email;
   try {
     const { rows } = await db.query(
       `select role, is_owner, email from account where account_id = $1 for update`,
@@ -75,22 +70,21 @@ export async function runRemoval(
       await db.query("rollback");
       return result;
     }
-    if (rows[0].email && removeFromNewsletter) {
-      try {
-        await removeFromNewsletter(rows[0].email);
-      } catch {
-        await db.query("rollback");
-        console.error({ event: "account_remove_newsletter_failed", via });
-        return { error: "unavailable" };
-      }
-    }
+    email = rows[0].email;
     await db.query("commit");
   } catch (err) {
     await db.query("rollback").catch(() => {});
     throw err;
   }
+  if (email && removeFromNewsletter) {
+    try {
+      await removeFromNewsletter(email);
+    } catch {
+      console.error({ event: "account_remove_newsletter_failed", via });
+    }
+  }
   const { sent_mail: sent, ...rest } = result;
-  const mail = await deleteSentMail({ store: archive, sends: sent });
+  const mail = await deleteSentMail({ db, store: archive, sends: sent });
   console.info({
     event: "account_removed",
     via,

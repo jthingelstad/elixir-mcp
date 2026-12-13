@@ -436,6 +436,16 @@ export async function removeAccount(
     [ids],
   );
 
+  // The archive worker must be able to finish even if the web process
+  // exits immediately after commit. No address or account identifier.
+  if (!dryRun && mail.length)
+    await db.query(
+      `insert into mail_archive_cleanup(send_id,archive_day)
+     select send_id,(enqueued_at at time zone 'UTC')::date from email_send
+     where account_id=any($1::uuid[]) and archived on conflict do nothing`,
+      [ids],
+    );
+
   // The subject locks, in the claims package's order (account rows
   // first, above; then each subject, sorted), before any reason goes.
   if (!dryRun)

@@ -69,11 +69,20 @@ export async function recordSend(
   accountId,
   { sendId, subject = null, archived = false, at = new Date() } = {},
 ) {
-  await db.query(
+  const sent = await db.query(
     `insert into email_send (send_id, issue_id, account_id, subject, archived, enqueued_at)
      select $1,$2,$3,$4,$5,$6 from account
       where account_id=$3 and status='approved' for share
      on conflict do nothing`,
     [sendId, issueId, accountId, subject, archived, at],
   );
+  // Removal may have won between composing the body and this write.
+  // A duplicate on an active account must never schedule deletion.
+  if (archived && sent.rowCount === 0)
+    await db.query(
+      `insert into mail_archive_cleanup(send_id,archive_day)
+     select $1,($2::timestamptz at time zone 'UTC')::date from account
+     where account_id=$3 and email_hash like 'removed:%' on conflict do nothing`,
+      [sendId, at, accountId],
+    );
 }

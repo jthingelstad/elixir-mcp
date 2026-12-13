@@ -1,3 +1,4 @@
+import { drainArchiveCleanup } from "@elixir-mcp/mail/archive";
 import { publishPublicStats } from "./public-stats.mjs";
 import { clanLifecycle, runClanEvaluation } from "./clan.mjs";
 import { isActiveEmailKind, inactiveEmailReason } from "@elixir-mcp/contracts";
@@ -222,7 +223,10 @@ export async function sweepOperational(databaseUrl) {
 export async function sweepOperationalRows(db) {
   const war_unresolved = await warBattlesUnresolved(db);
   process.stdout.write(`${warUnresolvedEmf(war_unresolved)}\n`);
-  const out = { war_unresolved };
+  const out = {
+    war_unresolved,
+    archive_cleanup: await drainArchiveCleanup(db, await mailArchiveStore()),
+  };
   out.rate_limit = (
     await db.query(
       `delete from rate_limit where window_start < now() - interval '7 days'`,

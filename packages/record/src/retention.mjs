@@ -207,6 +207,7 @@ export const TRIMMED = Object.freeze([
 
 /** Time-keyed rows another sweep deletes on a shorter clock. */
 export const OWN_TRIMS = Object.freeze({
+  mail_archive_cleanup: "on success or after 24 hours, sweepOperational",
   rate_limit: "7 days, sweepOperational (services/jobs)",
   credential_refusal: "30 days, sweepOperational",
   magic_login: "30 days past expiry, sweepOperational",

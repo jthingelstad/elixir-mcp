@@ -51,15 +51,6 @@ export function accountRemoveRoutes({
         removeFromNewsletter,
         archive,
       });
-      if (result.error === "unavailable")
-        return json(
-          503,
-          {
-            error: "unavailable",
-            message: "Nothing was deleted. Try again in a minute.",
-          },
-          { "retry-after": "60" },
-        );
       if (result.error) return json(404, { error: "not_found" });
       if (result.refused) {
         const message =

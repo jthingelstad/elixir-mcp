@@ -13,7 +13,7 @@ const policy = {
       battle_participant_round battlelog_read_gap capture_audit
       capture_efficiency_daily card card_role card_role_version clan_membership
       clan_snapshot_daily collector_fetch_error collector_release_history deck
-      deck_alias email_issue email_send game_event game_event_day live_fetch_result
+      deck_alias mail_archive_cleanup email_issue email_send game_event game_event_day live_fetch_result
       mode_season passport_launch player_badge player_card
       player_daily_battle_rollup player_pol_season player_profile_membership
       player_progress_daily player_snapshot_daily player_week_form
@@ -58,7 +58,7 @@ const policy = {
       account_block account_discord account_email_pref account_passport
       account_push_pref account_stamp_earned bell_seen card_role card_role_version
       collector_release_history collector_release_note deck_alias oauth_client
-      post_report service_token timeline_cheer timeline_share`,
+      mail_archive_cleanup post_report service_token timeline_cheer timeline_share`,
     write: `
       account account_clan account_clan_declined account_event account_follow
       account_post admitted_read_day api_payload api_receipt arena attested_fact
@@ -115,6 +115,10 @@ export async function grantRuntime(db, kind, name) {
    grant usage on schema public to ${role};
    grant select on ${sqlList(reads)} to ${role};
    grant select, insert, update, delete on ${sqlList(writers)} to ${role}`);
+  if (kind === "app" || kind === "worker")
+    await db.query(
+      `grant insert,delete on public.mail_archive_cleanup to ${role}`,
+    );
   if (kind === "collector") {
     for (const [grant, table] of collectorColumns)
       await db.query(`grant ${grant} on public.${table} to ${role}`);
