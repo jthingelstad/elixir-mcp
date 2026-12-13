@@ -36,8 +36,8 @@
  */
 import pg from "pg";
 import { backfillAccount } from "@elixir-mcp/stamps/backfill";
-import { buildTimeline, subjectsFor } from "@elixir-mcp/tools/activity/entries";
-import { cheerable } from "@elixir-mcp/tools/activity/cheers";
+import { buildTimeline, subjectsFor } from "@elixir-mcp/timeline/entries";
+import { cheerable } from "@elixir-mcp/timeline/cheers";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEYS = new Set(["apply", "after", "limit", "budget_ms"]);

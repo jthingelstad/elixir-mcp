@@ -3,7 +3,7 @@
  *  Jamie, 2026-11-16: "should we be sending push notifications via the
  *  web?" Every minute, for each person with a device turned on, this reads
  *  what the bell would show them that they have not been told (the bell's
- *  own read, @elixir-mcp/tools/activity/bell), coalesces it into at most
+ *  own read, @elixir-mcp/timeline/bell), coalesces it into at most
  *  one notice, records it, and writes one web-push/ object per device for
  *  the relay to send. Counts, never who.
  *
@@ -24,7 +24,7 @@ import {
   clipText,
   readAnswers,
   readAwayActivity,
-} from "@elixir-mcp/tools/activity/bell";
+} from "@elixir-mcp/timeline/bell";
 import {
   closeStillWanted,
   CLOSE_DAILY_CAP,

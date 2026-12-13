@@ -41,7 +41,11 @@
     "./attested-facts": "./src/attested-facts.mjs",
     "./event-origin": "./src/event-origin.mjs",
     "./retention": "./src/retention.mjs",
-    "./read-facts": "./src/read-facts.mjs"
+    "./read-facts": "./src/read-facts.mjs",
+    "./war-period": "./src/war-period.mjs",
+    "./recorded-players": "./src/recorded-players.mjs",
+    "./event-payloads": "./src/event-payloads.mjs",
+    "./battle-values": "./src/battle-values.mjs"
   },
   "scripts": {
     "test": "node --test '**/*.test.mjs'"

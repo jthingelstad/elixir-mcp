@@ -157,15 +157,21 @@ export const useHomeNeeds = () =>
     queryFn: payload(api.homeNeeds),
   });
 
-/** Your circle this week (2026-11-16): its own read, so the feed never
- *  waits on it. */
+/** The first page normally includes the circle. Standalone views and
+ *  older servers can still fetch it independently. */
 export const HOME_CIRCLE_KEY = ["me", "home", "circle"];
-export const useHomeCircle = () =>
-  useQuery({
+export function useHomeCircle(feed) {
+  const first = feed?.data?.pages?.[0];
+  const standalone = useQuery({
     queryKey: HOME_CIRCLE_KEY,
     queryFn: payload(api.homeCircle),
-    staleTime: 60_000,
+    enabled: !feed || (!feed.isPending && !first?.circle),
+    staleTime: 60000,
   });
+  if (first?.circle)
+    return { data: { circle: first.circle }, isSuccess: first.circle.ok };
+  return feed?.isPending ? { isSuccess: false } : standalone;
+}
 
 /** The bell's dot (slice 7): Home's Needs you read, shared with Home, and
  *  read again at most every few minutes as you move between pages. */

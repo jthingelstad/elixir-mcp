@@ -36,10 +36,10 @@ import {
   sessionDeck,
   sessionSpark,
   subjectsFor,
-} from "@elixir-mcp/tools/activity/entries";
+} from "@elixir-mcp/timeline/entries";
 import { SITTINGS, sessionPathOf } from "@elixir-mcp/ui/session-story";
 import { memberItemPath, timelineItemRef } from "@elixir-mcp/ui/item-link";
-import { itemText } from "@elixir-mcp/tools/activity/summary";
+import { itemText } from "@elixir-mcp/timeline/summary";
 import { BIG_FIRST_KINDS, progressOf } from "@elixir-mcp/tools/friends-week";
 import { verifiedPlayerIdentities } from "@elixir-mcp/auth/player-identities";
 import { battleLinks } from "@elixir-mcp/record/battle-links";

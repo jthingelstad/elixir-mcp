@@ -17,9 +17,9 @@ import {
   learnedLate,
   subjectsFor,
   timelineNews,
-} from "@elixir-mcp/tools/activity/entries";
+} from "@elixir-mcp/timeline/entries";
 import { battleLinks } from "@elixir-mcp/record/battle-links";
-import { TIMELINE_LOOKBACK_MS } from "@elixir-mcp/tools/activity/lookback";
+import { TIMELINE_LOOKBACK_MS } from "@elixir-mcp/timeline/lookback";
 import { discordLine, itemBattleId } from "./lines.mjs";
 import {
   aside,

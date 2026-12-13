@@ -254,3 +254,17 @@ test("nothing to offer, or a failed read, draws no box at all", async () => {
   await new Promise((r) => setTimeout(r, 20));
   expect(again.container.textContent).toBe("");
 });
+
+test("Home shows the circle from the first page without another request", async () => {
+  const feed = {
+    isSuccess: true,
+    data: { pages: [{ circle: { ok: true, friends: FRIENDS } }] },
+  };
+  renderWithProviders(<Circle feed={feed} />);
+  expect(await screen.findByText("Your circle this week")).toBeTruthy();
+  expect(
+    global.fetch.mock.calls.some(([url]) =>
+      String(url).includes("/home/circle"),
+    ),
+  ).toBe(false);
+});

@@ -9,7 +9,7 @@
  *  a day, in the evening of the person's own zone, and only when there is
  *  something.
  *
- *  What it says is the bell's own read (@elixir-mcp/tools/activity/bell,
+ *  What it says is the bell's own read (@elixir-mcp/timeline/bell,
  *  readAwayActivity) with `since` set to what the person has been told
  *  already: the later of their last look at the bell, their last activity
  *  mail and a day ago (and, with web push, the notices they opened). The
@@ -22,10 +22,10 @@
 import { openJobsClient } from "../db.mjs";
 import { upsertIssue } from "@elixir-mcp/mail/ledger";
 import { deliver } from "@elixir-mcp/mail/deliver";
-import { readAwayActivity } from "@elixir-mcp/tools/activity/bell";
+import { readAwayActivity } from "@elixir-mcp/timeline/bell";
 import { emailKindDefault } from "@elixir-mcp/contracts";
 import { emailOnSql } from "@elixir-mcp/mail/prefs";
-import { pushToldAt as readPushToldAt } from "@elixir-mcp/tools/activity/push";
+import { pushToldAt as readPushToldAt } from "@elixir-mcp/timeline/push";
 
 export const ACTIVITY_KIND = "activity_today";
 /** The local hour the mail goes in: the evening, after a day's play. */

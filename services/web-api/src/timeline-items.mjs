@@ -3,8 +3,8 @@
  * Public sharing uses the same game/people read without a member seat. */
 import { blockedSql } from "@elixir-mcp/claims";
 import { normalizeTag } from "@elixir-mcp/contracts";
-import { buildTimeline, subjectsFor } from "@elixir-mcp/tools/activity/entries";
-import { ITEM_ID_RE, cheerable } from "@elixir-mcp/tools/activity/cheers";
+import { buildTimeline, subjectsFor } from "@elixir-mcp/timeline/entries";
+import { ITEM_ID_RE, cheerable } from "@elixir-mcp/timeline/cheers";
 import { visiblePost } from "@elixir-mcp/posts";
 import { SITTINGS } from "@elixir-mcp/ui/session-story";
 import { annotateFeed } from "./feed.mjs";

@@ -544,6 +544,7 @@ imported by name.
 | --- | --- |
 | `http` | native Hono HTTP server, request deadlines and exclusive PostgreSQL pool leases |
 | `contracts` | response meta, errors, groups, principals, modes, archetypes, the collector contract, the OpenAPI document |
+| `timeline` | shared story reads, grouping, evidence and presentation for tools, Home, notifications and syndication. Start at `entries.mjs` for live windows and `story-store.mjs` for stored ones. It cannot depend on tools. |
 | `tools` | the tool registry and everything around a call (invoker, quota, identity, live fetch, capture); MCP and web-api are its doors |
 | `record` | the record's data functions and clocks, the SQL a tool and a job both read, attested facts |
 | `claims` | who is recorded and why: claims, tracking reasons, pooled slot quotas |

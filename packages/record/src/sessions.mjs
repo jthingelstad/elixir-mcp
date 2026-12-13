@@ -2,7 +2,7 @@
  * A session (a sitting): a run of one player's battles where no two
  * consecutive battles are SESSION_GAP_MS or more apart. Sessions are not
  * stored; every reader derives them from battle times with this one rule:
- * the Timeline's sittings (@elixir-mcp/tools/activity/entries) and the
+ * the Timeline's sittings (@elixir-mcp/timeline/entries) and the
  * year recap (./year-recap.mjs).
  */
 

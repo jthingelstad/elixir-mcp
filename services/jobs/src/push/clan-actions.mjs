@@ -2,8 +2,8 @@
  *  morning run names each verified member with new Actions; this owes
  *  them one notice per clan per UTC day, which the minute's push drain
  *  sends. Owed only when the account has a device and the kind on. */
-import { owePush } from "@elixir-mcp/tools/activity/push";
-import { clipText } from "@elixir-mcp/tools/activity/bell";
+import { owePush } from "@elixir-mcp/timeline/push";
+import { clipText } from "@elixir-mcp/timeline/bell";
 
 const SITE = "https://elixir.poapkings.com";
 

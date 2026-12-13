@@ -33,7 +33,7 @@ import pg from "pg";
 import {
   storySpan,
   writeSubjectStories,
-} from "@elixir-mcp/tools/activity/story-store";
+} from "@elixir-mcp/timeline/story-store";
 import { RECORDED_PLAYERS_SQL } from "@elixir-mcp/tools/recorded-players";
 import { vacuumAnalyze } from "./vacuum.mjs";
 

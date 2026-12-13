@@ -27,8 +27,8 @@ import {
   verifierOf,
 } from "@elixir-mcp/claims";
 import { normalizeTag } from "@elixir-mcp/contracts";
-import { ITEM_ID_RE } from "@elixir-mcp/tools/activity/cheers";
-import { subjectsFor } from "@elixir-mcp/tools/activity/entries";
+import { ITEM_ID_RE } from "@elixir-mcp/timeline/cheers";
+import { subjectsFor } from "@elixir-mcp/timeline/entries";
 import { ownFeedItem } from "../cheers.mjs";
 import { readItemRef } from "../timeline-item-ref.mjs";
 import {

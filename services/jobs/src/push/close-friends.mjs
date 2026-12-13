@@ -34,11 +34,8 @@
 import { blockedSql } from "@elixir-mcp/claims";
 import { battleLinks } from "@elixir-mcp/record/battle-links";
 import { sessionHeadline, sessionPathOf } from "@elixir-mcp/ui/session-story";
-import { clipText, proofOf } from "@elixir-mcp/tools/activity/bell";
-import {
-  buildTimeline,
-  itemVisibility,
-} from "@elixir-mcp/tools/activity/entries";
+import { clipText, proofOf } from "@elixir-mcp/timeline/bell";
+import { buildTimeline, itemVisibility } from "@elixir-mcp/timeline/entries";
 
 export const CLOSE_KIND = "close_friends";
 /** At most this many close friends notices a day: below the drain's day

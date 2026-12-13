@@ -3,7 +3,7 @@
  * publication, moderation, account status or the retained record.
  */
 import { normalizeTag } from "@elixir-mcp/contracts";
-import { storyId, subjectsFor } from "@elixir-mcp/tools/activity/entries";
+import { storyId, subjectsFor } from "@elixir-mcp/timeline/entries";
 import { SITTINGS } from "@elixir-mcp/ui/session-story";
 import { memberItemPath } from "@elixir-mcp/ui/item-link";
 import { readPublishedPost, readVisiblePost } from "@elixir-mcp/posts";

@@ -59,8 +59,8 @@ import { battleLinks } from "@elixir-mcp/record/battle-links";
 import { masteryCard } from "@elixir-mcp/record/badge-names";
 import { verifiedAvatars } from "./avatars.mjs";
 import { timelineItemRef } from "./timeline-item-ref.mjs";
-import { proofOf } from "@elixir-mcp/tools/activity/bell";
-import { PEOPLE_KIND_SCHEMAS } from "@elixir-mcp/tools/activity/schemas";
+import { proofOf } from "@elixir-mcp/timeline/bell";
+import { PEOPLE_KIND_SCHEMAS } from "@elixir-mcp/timeline/schemas";
 import {
   badgeArtPath,
   modeGroupOf,
@@ -71,7 +71,7 @@ import {
   scoresOf,
   sessionDeck,
   sessionSpark,
-} from "@elixir-mcp/tools/activity/entries";
+} from "@elixir-mcp/timeline/entries";
 
 /** The facts a moment names its proving battle under (follow.mjs). */
 const PROOFS = ["promoted_by", "crossed_by", "best_win"];

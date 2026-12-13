@@ -1,7 +1,7 @@
 import { parseDeckLink } from "@elixir-mcp/contracts";
 import { readVisiblePost, memberPostPath } from "@elixir-mcp/posts";
 import { battleLinks } from "@elixir-mcp/record/battle-links";
-import { subjectsFor } from "@elixir-mcp/tools/activity/entries";
+import { subjectsFor } from "@elixir-mcp/timeline/entries";
 
 /** A member initiates the comparison on a visible post. Only their own
  * verified player can provide the battle. Copy-deck links carry card IDs

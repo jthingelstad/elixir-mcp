@@ -20,10 +20,10 @@ import {
   feedProbeTag,
   readFeedBuilt,
   readFeedStories,
-} from "@elixir-mcp/tools/activity/home-feed";
-import { subjectsFor } from "@elixir-mcp/tools/activity/entries";
-import { readOrFallback } from "@elixir-mcp/tools/activity/story-reads";
-import { readPostTimeline } from "@elixir-mcp/tools/activity/posts";
+} from "@elixir-mcp/timeline/home-feed";
+import { subjectsFor } from "@elixir-mcp/timeline/entries";
+import { readOrFallback } from "@elixir-mcp/timeline/story-reads";
+import { readPostTimeline } from "@elixir-mcp/timeline/posts";
 import { json } from "../http.mjs";
 import { annotateFeed } from "../feed.mjs";
 import {

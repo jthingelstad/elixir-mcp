@@ -33,12 +33,12 @@
  * Two reports from different accounts hide it until an admin decides.
  */
 import { blockedWith } from "@elixir-mcp/claims";
-import { ITEM_ID_RE } from "@elixir-mcp/tools/activity/cheers";
-import { itemVisibility } from "@elixir-mcp/tools/activity/entries";
+import { ITEM_ID_RE } from "@elixir-mcp/timeline/cheers";
+import { itemVisibility } from "@elixir-mcp/timeline/entries";
 import {
   PEOPLE_KIND_SCHEMAS,
   TIMELINE_KIND_SCHEMAS,
-} from "@elixir-mcp/tools/activity/schemas";
+} from "@elixir-mcp/timeline/schemas";
 import { checkComment, REFUSAL_WORDS } from "./comment-check.mjs";
 import { tidyComment } from "./comment-filter.mjs";
 import { ID_RE } from "./http.mjs";

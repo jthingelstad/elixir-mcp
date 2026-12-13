@@ -11,7 +11,7 @@
  * timeline's story id names the happening, never the reader), never per
  * recipient. Writing a cheer is this module's and the web's alone; nothing
  * here reaches Discord or mail. The counts are read through
- * @elixir-mcp/tools/activity/cheers, which MCP's elixir_cheers reads
+ * @elixir-mcp/timeline/cheers, which MCP's elixir_cheers reads
  * (12.0.0): a person's MCP client reads the counts, never who, and
  * never gives a cheer.
  *
@@ -29,18 +29,18 @@ import {
   buildTimeline,
   itemVisibility,
   shownAt,
-} from "@elixir-mcp/tools/activity/entries";
+} from "@elixir-mcp/timeline/entries";
 import {
   CHEER_KEYS,
   ITEM_ID_RE,
   cheerable,
   cheersFor,
   withCheers as withRecordedCheers,
-} from "@elixir-mcp/tools/activity/cheers";
+} from "@elixir-mcp/timeline/cheers";
 import {
   STORY_READ_PROBES_MS,
   buildFromStories,
-} from "@elixir-mcp/tools/activity/story-reads";
+} from "@elixir-mcp/timeline/story-reads";
 import { proofOf } from "./feed.mjs";
 import { timelineItemRef } from "./timeline-item-ref.mjs";
 import { visiblePost } from "./posts.mjs";

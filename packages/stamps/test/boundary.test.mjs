@@ -38,12 +38,14 @@ const NEVER = [
   "packages/mail/src",
   "packages/syndication/src",
   "packages/tools/src",
+  "packages/timeline/src",
 ];
 
 const ALLOWED = new Set([
-  "packages/tools/src/activity/entries.mjs",
-  "packages/tools/src/activity/schemas.mjs",
-  "packages/tools/src/activity/summary.mjs",
+  "packages/timeline/src/people.mjs",
+
+  "packages/timeline/src/schemas.mjs",
+  "packages/timeline/src/summary.mjs",
 ]);
 
 const READS_STAMPS =

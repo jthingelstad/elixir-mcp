@@ -1,0 +1,21 @@
+{
+  "name": "@elixir-mcp/timeline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.mjs"
+  },
+  "scripts": {
+    "test": "node --test '**/*.test.mjs'"
+  },
+  "dependencies": {
+    "@elixir-mcp/claims": "0.1.0",
+    "@elixir-mcp/contracts": "0.1.0",
+    "@elixir-mcp/ingest": "0.1.0",
+    "@elixir-mcp/posts": "0.1.0",
+    "@elixir-mcp/record": "0.1.0",
+    "@elixir-mcp/stamps": "0.1.0",
+    "@elixir-mcp/ui": "0.1.0"
+  }
+}

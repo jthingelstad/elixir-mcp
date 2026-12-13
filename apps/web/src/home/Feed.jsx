@@ -125,7 +125,7 @@ export function HomeFeed({
   const [asked] = useState(() =>
     typeof window === "undefined" ? null : askedShow(window.location.search),
   );
-  const circle = useHomeCircle();
+  const circle = useHomeCircle(useHomeFeed(mode));
   const hasClose = (circle.data?.circle?.friends?.length ?? 0) > 0;
   const questionsOn =
     me?.features?.posts === true && me?.features?.comments === true;

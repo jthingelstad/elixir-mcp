@@ -4,7 +4,7 @@
  */
 import { readPostMoment } from "@elixir-mcp/posts/moment";
 import { ATTESTED_FACT_TYPES } from "@elixir-mcp/contracts";
-import { TIMELINE_KIND_SCHEMAS } from "@elixir-mcp/tools/activity/schemas";
+import { TIMELINE_KIND_SCHEMAS } from "@elixir-mcp/timeline/schemas";
 import { recapItemId } from "./paths.mjs";
 
 const PEOPLE = new Set(["player_verified", "stamp_earned", "place_set"]);

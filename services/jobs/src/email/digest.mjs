@@ -5,7 +5,7 @@
  *  already told, orders the rest and folds it: what leads, and what
  *  rides as a line. The milestone mail composed here too until it
  *  retired (2026-11-12). */
-import { buildTimeline } from "@elixir-mcp/tools/activity/entries";
+import { buildTimeline } from "@elixir-mcp/timeline/entries";
 
 /** The account's own items in a window (#536 stage 2), as the timeline
  *  serves them to the account: the same derivation, story id and

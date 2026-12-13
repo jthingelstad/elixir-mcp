@@ -1,5 +1,5 @@
 import pg from "pg";
-import { buildTimeline, subjectsFor } from "@elixir-mcp/tools/activity/entries";
+import { buildTimeline, subjectsFor } from "@elixir-mcp/timeline/entries";
 
 /**
  * {explain_timeline: spec} (3.18.0): one
@@ -22,7 +22,7 @@ export async function explainTimeline(databaseUrl, spec = {}) {
     clanMemberBattlesQuery,
     clanMostQuery,
     prefetchStatements,
-  } = await import("@elixir-mcp/tools/activity/entries");
+  } = await import("@elixir-mcp/timeline/entries");
   const db = new pg.Client({ connectionString: databaseUrl });
   await db.connect();
   try {

@@ -31,9 +31,9 @@ import {
   sessionSpark,
   shownAt,
   storedTimeline,
-} from "@elixir-mcp/tools/activity/entries";
-import { readSubjectStories } from "@elixir-mcp/tools/activity/story-store";
-import { TIMELINE_LOOKBACK_DAYS } from "@elixir-mcp/tools/activity/lookback";
+} from "@elixir-mcp/timeline/entries";
+import { readSubjectStories } from "@elixir-mcp/timeline/story-store";
+import { TIMELINE_LOOKBACK_DAYS } from "@elixir-mcp/timeline/lookback";
 
 import { PAIR_DAYS, playerPairCount } from "@elixir-mcp/record/player-pair";
 import { annotateFeed, proofOf, scoresOf, sparkOf } from "../feed.mjs";

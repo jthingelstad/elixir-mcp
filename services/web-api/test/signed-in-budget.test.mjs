@@ -854,18 +854,15 @@ const TIMELINE_STATEMENTS = 32;
 /** A poll of the RSS feed over written stories (2026-11-28; over Home's
  *  stored week from 2026-11-22, 11 statements): the token, the hour's
  *  cap, the reader's follows, the stories' probe and rows under their
- *  timeout, and the live reads over them, plus one news probe a written
- *  subject (story-store.mjs readStories, inside its 1.5 s probes budget):
- *  the one read here that grows with the follows. */
-const RSS_STORED_STATEMENTS = 21;
+ *  timeout and the live reads over them. The fixture fits in one freshness
+ *  statement for players and one for clans. */
+const RSS_STORED_STATEMENTS = 23;
 /** The N new pill's probe over written stories with nothing moved since
  *  (2026-11-28; four over home_feed's row before): the session, the
  *  follows and the subjects' written_at under the stories' timeout, and
  *  the one live-post count. Measured: 10, under 50 shared buffers, no
  *  game record table. A subject that moved reads its rows as well. */
 const NEW_STATEMENTS = 10;
-const storedSubjects = async () =>
-  (await subjectsFor(seed.db, seed.accountId)).length;
 
 /** The batched walk of an observed week's learned battles for the late
  *  captures among them (told at their played time since 2026-11-23):
@@ -920,7 +917,7 @@ test("the timeline page walks the week's late captures once, and the feed only w
         `/api/rss/${token}`,
         {},
         {
-          statements: RSS_STORED_STATEMENTS + (await storedSubjects()),
+          statements: RSS_STORED_STATEMENTS,
           // 55 over Home's stored row; about 3000 now, nearly all the
           // news probes, where the build reads tens of thousands.
           buffers: 3500,
@@ -963,7 +960,9 @@ test("Home's week, built, walks the week's late captures once", async () => {
     // timeout finds nothing written (ten statements with the savepoint),
     // and the posts and clan facts are read live over the built week
     // under a timeout of their own (six), as on every read.
-    { statements: TIMELINE_STATEMENTS + 20, buffers: 42000 },
+    // The first page now includes the circle (rate check, friends,
+    // suggestions and faces) using the same week.
+    { statements: TIMELINE_STATEMENTS + 24, buffers: 42000 },
   );
   // Every followed player's late captures in one statement (2026-11-23),
   // as the timeline page reads them.

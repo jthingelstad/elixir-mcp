@@ -28,11 +28,8 @@ import {
 } from "@elixir-mcp/claims";
 import { readAccountPassport } from "@elixir-mcp/stamps";
 import { followsOf } from "@elixir-mcp/tools/social";
-import {
-  buildTimeline,
-  itemVisibility,
-} from "@elixir-mcp/tools/activity/entries";
-import { TIMELINE_LOOKBACK_DAYS } from "@elixir-mcp/tools/activity/lookback";
+import { buildTimeline, itemVisibility } from "@elixir-mcp/timeline/entries";
+import { TIMELINE_LOOKBACK_DAYS } from "@elixir-mcp/timeline/lookback";
 import { verifiedAvatars, withAvatar } from "./avatars.mjs";
 import { accountConnections, withPlayerConnections } from "./connections.mjs";
 import { HANDLE, normalizeHandle } from "./handle.mjs";
