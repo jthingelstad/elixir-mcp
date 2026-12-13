@@ -436,16 +436,6 @@ export function adminRoutes({
         removeFromNewsletter,
         archive: capture,
       });
-      if (result.error === "unavailable")
-        return json(
-          503,
-          {
-            error: "unavailable",
-            message:
-              "The mailing list could not be reached. Nothing was deleted.",
-          },
-          { "retry-after": "60" },
-        );
       if (result.error) return json(404, { error: "not_found" });
       if (result.refused === "above_grant")
         return json(403, {

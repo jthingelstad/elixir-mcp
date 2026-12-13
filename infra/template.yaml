@@ -902,6 +902,12 @@ Resources:
                 Resource: !Sub
                   - ${Arn}/mail/*
                   - Arn: !GetAtt ArchiveBucket.Arn
+              # Finish account removals interrupted after commit.
+              - Effect: Allow
+                Action: s3:DeleteObject
+                Resource: !Sub
+                  - ${Arn}/mail/sent/*
+                  - Arn: !GetAtt ArchiveBucket.Arn
               # The VPC reaches nothing but S3, so mail's
               # messages leave through the outbox.
               - Effect: Allow

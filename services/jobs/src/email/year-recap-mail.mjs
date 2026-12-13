@@ -180,10 +180,11 @@ async function run(
         } else out.skipped.already_sent++;
       }
       if (dryRun) continue;
-      await db.query(
+      const notice = await db.query(
         `insert into year_recap_notice
            (account_id, year, shape, player_tag, clan_tag, send_id)
-         values ($1, $2, $3, $4, $5, $6)
+         select account_id,$2,$3,$4,$5,$6 from account
+          where account_id=$1 and status='approved' for share
          on conflict (account_id, year) do nothing`,
         [
           a.account_id,
@@ -194,7 +195,7 @@ async function run(
           sendId,
         ],
       );
-      out.noticed++;
+      out.noticed += notice.rowCount;
     }
     if (out.incomplete || rows.length < BATCH) break;
   }

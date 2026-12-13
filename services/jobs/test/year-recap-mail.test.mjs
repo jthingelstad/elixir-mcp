@@ -269,3 +269,34 @@ test("a mail sent by a run that stopped before its notice is not sent again", as
   );
   assert.equal(rows[0].n, 1);
 });
+
+test("a late recap notice cannot recreate personal state after removal", async () => {
+  const { db } = scratch;
+  await db.query("delete from year_recap_notice where account_id=$1", [
+    ids.solo,
+  ]);
+  let reached = false;
+  const interrupted = {
+    query: async (sql, args) => {
+      if (sql.includes("insert into year_recap_notice")) {
+        reached = true;
+        await db.query(
+          "update account set status='disabled' where account_id=$1",
+          [ids.solo],
+        );
+      }
+      return db.query(sql, args);
+    },
+  };
+  const r = await run({ dry_run: false }, { db: interrupted });
+  assert.ok(reached);
+  assert.equal(r.noticed, 0);
+  assert.equal(
+    (
+      await db.query("select from year_recap_notice where account_id=$1", [
+        ids.solo,
+      ])
+    ).rowCount,
+    0,
+  );
+});

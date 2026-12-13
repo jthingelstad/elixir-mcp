@@ -214,19 +214,18 @@ test("the owner's account and a live collector are refused, with a reason", asyn
   assert.equal((await row(operator)).email, "op@example.com");
 });
 
-test("a mailing list that cannot be told leaves the account as it was", async () => {
+test("newsletter handoff failure never rolls back account deletion", async () => {
   const me = await person("d-listdown", { email: "down@example.com" });
   newsletterDown = true;
   try {
     const res = await del(me);
-    assert.equal(res.statusCode, 503);
-    assert.equal(res.headers["retry-after"], "60");
+    assert.equal(res.statusCode, 200);
   } finally {
     newsletterDown = false;
   }
   const kept = await row(me);
-  assert.equal(kept.email, "down@example.com");
-  assert.equal(kept.email_hash, "d-listdown");
+  assert.equal(kept.email, null);
+  assert.match(kept.email_hash, /^removed:/);
 });
 
 test("Admin's dry run counts and writes nothing", async () => {
@@ -335,4 +334,92 @@ test("only staff, and the hierarchy holds", async () => {
 
   const bad = await adminRemove(STAFF, { account_id: "not-a-uuid" });
   assert.equal(bad.statusCode, 404);
+});
+
+test("only committed archive keys drain and partial failures survive a restart", async () => {
+  const { drainArchiveCleanup } = await import("@elixir-mcp/mail/archive");
+  const { runRemoval } = await import("../src/account-removal.mjs");
+  const accountId = await person("cleanup-crash", {
+    email: "cleanup@example.com",
+  });
+  const { db } = scratch;
+  for (const n of [1, 2])
+    await sentMail(accountId, "33333333-3333-4333-8333-33333333333" + n);
+  const before = newsletter.length;
+  const options = {
+    accountId,
+    via: "self",
+    dryRun: false,
+    removeFromNewsletter: async (email) => {
+      assert.equal((await row(accountId)).email, null);
+      newsletter.push(email);
+    },
+  };
+  const interrupted = {
+    query: async (sql, args) => {
+      if (sql === "commit") throw Error("aborted");
+      return db.query(sql, args);
+    },
+  };
+  const pending = async () =>
+    (await db.query("select from mail_archive_cleanup")).rowCount;
+  await assert.rejects(runRemoval(interrupted, options), /aborted/);
+  assert.equal(newsletter.length, before);
+  assert.equal(await pending(), 0);
+  const r = await runRemoval(db, options);
+  assert.equal(newsletter.length, before + 1);
+  assert.equal(r.mail_failed, 2);
+  assert.equal(await pending(), 2);
+  const store = {
+    bucket: "archive",
+    s3: { send: async (cmd) => ({ Errors: [cmd.input.Delete.Objects[1]] }) },
+  };
+  const partial = await drainArchiveCleanup(db, store);
+  assert.equal(partial.pending, 1);
+  assert.equal(partial.failed, 1);
+  store.s3.send = async () => {
+    throw Error("unavailable");
+  };
+  assert.equal((await drainArchiveCleanup(db, store)).pending, 1);
+  store.s3.send = async () => ({});
+  assert.equal((await drainArchiveCleanup(db, store)).deleted, 1);
+  assert.equal((await drainArchiveCleanup(db, store)).pending, 0);
+  await db.query(
+    "insert into mail_archive_cleanup values(gen_random_uuid(),current_date,now()-interval '25 hours')",
+  );
+  assert.equal((await drainArchiveCleanup(db, store)).expired, 1);
+});
+
+test("a body archived across removal gets a cleanup pointer instead of a new send", async () => {
+  const { recordSend } = await import("@elixir-mcp/mail/ledger");
+  const accountId = await person("delayed-mail", {
+    email: "delayed@example.com",
+  });
+  const { db } = scratch;
+  const {
+    rows: [issue],
+  } = await db.query(
+    "insert into email_issue(kind,period_key) values('clan_actions_waiting','cleanup') returning issue_id",
+  );
+  const sendId = "44444444-4444-4444-8444-444444444444";
+  assert.equal((await del(accountId)).statusCode, 200);
+  await recordSend(db, issue.issue_id, accountId, {
+    sendId,
+    archived: true,
+    at: new Date("2026-01-01T23:30:00Z"),
+  });
+  assert.equal(
+    (await db.query("select from email_send where send_id=$1", [sendId]))
+      .rowCount,
+    0,
+  );
+  assert.deepEqual(
+    (
+      await db.query(
+        "select archive_day::text as day from mail_archive_cleanup where send_id=$1",
+        [sendId],
+      )
+    ).rows,
+    [{ day: "2026-01-01" }],
+  );
 });

@@ -15,7 +15,7 @@
  * Not reachable from here, so listed in `manual`: the newsletter address
  * at Buttondown and the sent-mail bodies under mail/sent/ in the archive
  * bucket (the keys are returned; this function holds no DeleteObject),
- * both of which the web-api path does itself; call captures under
+ * jobs deletes the bodies and the operator checks the result. Captures under
  * calls/, which expire on their own 28-day rule; and the relay's
  * timeline-discord-state/<account>/ records in the outbox bucket, which
  * expire with the bucket's 14-day rule.
@@ -71,7 +71,7 @@ function withManual(result, dryRun) {
     manual: [
       "Remove the address from the Buttondown newsletter list by hand.",
       result.mail_archived
-        ? `Delete ${result.mail_archived} sent-mail bodies from the archive bucket (mail_archive_keys).`
+        ? `Jobs will delete ${result.mail_archived} archived bodies on the hourly sweep. Use mail_archive_keys for verification.`
         : "No sent-mail bodies are archived.",
       "Call captures under calls/ expire on their own 28-day rule.",
       "Timeline cross-post records under timeline-discord-state/<account>/ in the outbox bucket expire on its 14-day rule.",

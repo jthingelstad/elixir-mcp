@@ -10,6 +10,18 @@ reserved for deploy. Read the private answer from the invocation. Its log
 summary gives the operation, elapsed milliseconds and outcome, plus
 allowlisted preview and migration counters. Never paste results in issues.
 
+On account removal the web door attempts Buttondown removal once after
+commit. A failed handoff logs `account_remove_newsletter_failed` without
+the address. Provider drops stay best effort. Never replay a removal
+against a later opt-in. Ops retains its manual provider step.
+
+The hourly operational sweep's `archive_cleanup` gives pending, oldest_s,
+deleted, failed and expired counts. A failed archive deletion leaves only
+a random send ID and UTC archive day for retry. Check bucket access before
+the next sweep if failures persist. The worker drops expired keys at its
+first run after 24 hours and reports the count. Expiry is an unresolved
+delete. The normal bucket lifecycle remains in force.
+
 Everything here is a read unless it says WRITE. Every write goes through
 `npm run op` (`infra/scripts/op.mjs`) or `deploy.mjs`, both of which take
 the production lock (`infra/scripts/lib/production-lock.mjs`, one holder,

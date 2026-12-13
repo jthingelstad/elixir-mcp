@@ -78,14 +78,14 @@ export async function readSentMail({ store, at, sendId }) {
 }
 
 /** A deleted account's archived mail (2026-11-23): the bodies removed,
- *  best-effort, after the removal has committed. S3's batch delete, a
+ *  after the removal has committed. S3's batch delete, a
  *  thousand keys a call, each call capped at five seconds, so a long mail
  *  history stays inside the web handler's deadline (Codex on #1218).
  *  Never throws; answers how many went and how many did not, so the
  *  caller logs counts and never a key. Absent store = nothing deleted. */
-export async function deleteSentMail({ store, sends, timeoutMs = 5_000 }) {
+export async function deleteSentMail({ db, store, sends, timeoutMs = 5_000 }) {
   if (!store?.s3 || !store?.bucket || !sends?.length)
-    return { deleted: 0, failed: 0 };
+    return { deleted: 0, failed: sends?.length ?? 0 };
   const keys = sends.map(({ enqueued_at: at, send_id: sendId }) =>
     sentMailKey(at, sendId),
   );
@@ -101,12 +101,41 @@ export async function deleteSentMail({ store, sends, timeoutMs = 5_000 }) {
         }),
         { abortSignal: AbortSignal.timeout(timeoutMs) },
       );
-      const errors = out?.Errors?.length ?? 0;
-      failed += errors;
-      deleted += batch.length - errors;
+      const errors = new Set((out?.Errors ?? []).map((e) => e.Key));
+      // Quiet responses name only failures. Preserve the whole batch
+      // if S3 cannot identify which key failed.
+      const done = errors.has(undefined)
+        ? []
+        : sends
+            .slice(i, i + batch.length)
+            .filter((_, j) => !errors.has(batch[j]));
+      if (db && done.length)
+        await db.query(
+          "delete from mail_archive_cleanup where send_id=any($1::uuid[])",
+          [done.map((x) => x.send_id)],
+        );
+      failed += batch.length - done.length;
+      deleted += done.length;
     } catch {
       failed += batch.length;
     }
   }
   return { deleted, failed };
+}
+
+// One bounded batch per hourly sweep. S3 deletion of an absent key
+// succeeds, including after a crash between deletion and acknowledgement.
+export async function drainArchiveCleanup(db, store) {
+  const expired = await db.query(
+    "delete from mail_archive_cleanup where requested_at<=now()-interval '24 hours'",
+  );
+  const { rows: sends } =
+    await db.query(`select send_id,archive_day::text as enqueued_at
+   from mail_archive_cleanup order by requested_at,send_id limit 1000`);
+  const result = await deleteSentMail({ db, store, sends });
+  const {
+    rows: [remaining],
+  } = await db.query(`select count(*)::int as pending,
+ coalesce(extract(epoch from now()-min(requested_at))::int,0) as oldest_s from mail_archive_cleanup`);
+  return { ...result, ...remaining, expired: expired.rowCount };
 }
