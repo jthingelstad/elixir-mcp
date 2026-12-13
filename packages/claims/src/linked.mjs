@@ -124,10 +124,17 @@ async function writeAccountFollow(db, readerId, ownerId, via) {
     return { error: "not_found" };
   await db.query("begin");
   try {
-    await db.query(
-      `select account_id from account where account_id = $1 for update`,
-      [readerId],
+    // Lock both ends in UUID order, including reciprocal follows. Removal
+    // can have committed since the reader and owner were resolved.
+    const active = await db.query(
+      `select account_id from account where account_id in ($1,$2)
+       and status = 'approved' order by account_id for update`,
+      [readerId, ownerId],
     );
+    if (active.rowCount !== 2) {
+      await db.query("rollback");
+      return { error: "not_found" };
+    }
     const { rows } = await db.query(
       `select count(*)::int as n from account_follow where account_id = $1`,
       [readerId],
