@@ -161,8 +161,21 @@ export async function runFeedbackAnswers({
           result.skipped++;
           continue;
         }
+        const sendId = answerSendId(f);
+        // A crash after the archive PUT can outlive both the answer
+        // and its owner. Reserve its opaque cleanup key until recordSend
+        // takes ownership. Jobs runs this producer and drain serially.
+        // A retry after a committed send must never re-arm deletion.
+        if (archive?.s3 && archive.bucket)
+          await db.query(
+            `insert into mail_archive_cleanup(send_id,archive_day)
+             select $1,($2::timestamptz at time zone 'UTC')::date
+             where not exists (select from email_send where send_id=$1)
+             on conflict do nothing`,
+            [sendId, issue.composed_at],
+          );
         const sent = await deliver({
-          sendId: answerSendId(f),
+          sendId,
           now: issue.composed_at,
           db,
           enqueue,

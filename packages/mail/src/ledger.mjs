@@ -70,10 +70,15 @@ export async function recordSend(
   { sendId, subject = null, archived = false, at = new Date() } = {},
 ) {
   const sent = await db.query(
-    `insert into email_send (send_id, issue_id, account_id, subject, archived, enqueued_at)
+    `with saved as (
+      insert into email_send (send_id, issue_id, account_id, subject, archived, enqueued_at)
      select $1,$2,$3,$4,$5,$6 from account
       where account_id=$3 and status='approved' for share
-     on conflict do nothing`,
+     on conflict do nothing returning send_id, archived
+    ), claimed as (
+      delete from mail_archive_cleanup c using saved s
+      where s.archived and c.send_id=s.send_id
+    ) select send_id from saved`,
     [sendId, issueId, accountId, subject, archived, at],
   );
   // Removal may have won between composing the body and this write.
