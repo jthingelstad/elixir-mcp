@@ -293,5 +293,31 @@ export function createWebPushWorker({
   };
 }
 
+/**
+ * The web-push/ lane's `readObject`: the object's text, or null once it is
+ * gone. A notice already sent (or refused) is deleted, and S3 can deliver
+ * its notification twice. Without bucket-wide list a missing key answers
+ * 403, not NoSuchKey, so an exact-key, one-result list proves the absence
+ * (as turnstile.mjs does); until 2026-12-14 that 403 threw, the record
+ * retried five times and dead-lettered a push that was already handled.
+ * `get(key)` returns the text; `list(key)` is the one-result list.
+ */
+export function pushObjectReader({ bucket, get, list }) {
+  return async ({ bucket: objBucket, key }) => {
+    if (objBucket !== bucket) throw new Error("unsupported push bucket");
+    try {
+      return await get(key);
+    } catch (err) {
+      if (err?.name === "NoSuchKey") return null;
+      if (err?.$metadata?.httpStatusCode === 403) {
+        const listed = await list(key);
+        if (listed?.KeyCount === 0 && listed?.IsTruncated === false)
+          return null;
+      }
+      throw err;
+    }
+  };
+}
+
 /** A receipt's key on the outbox. */
 export const pushReceiptKey = () => `push-receipt/${randomUUID()}.json`;

@@ -17,6 +17,7 @@ import {
 import {
   checkPushMessage,
   createWebPushWorker,
+  pushObjectReader,
   encryptPayload,
   vapidFromSecret,
   vapidSigner,
@@ -306,4 +307,51 @@ test("worker: 410 is gone, 429 retries then gives up, 400 is refused, off sends 
   assert.equal(off.sent.length, 0);
   assert.deepEqual(off.receipts, []);
   assert.deepEqual(off.deleted, [OBJ.key]);
+});
+
+test("the push lane's reader proves a 403 is a missing object, and nothing else", async () => {
+  const denied = Object.assign(new Error("Access Denied"), {
+    name: "AccessDenied",
+    $metadata: { httpStatusCode: 403 },
+  });
+  const listed = [];
+  const reader = (getResult, listResult) =>
+    pushObjectReader({
+      bucket: "outbox",
+      get: async () => {
+        if (getResult instanceof Error) throw getResult;
+        return getResult;
+      },
+      list: async (key) => {
+        listed.push(key);
+        return listResult;
+      },
+    });
+  const obj = { bucket: "outbox", key: "web-push/a.json" };
+
+  assert.equal(await reader("{}", null)(obj), "{}");
+  assert.equal(
+    await reader(
+      Object.assign(new Error("gone"), { name: "NoSuchKey" }),
+      null,
+    )(obj),
+    null,
+  );
+  // A duplicate notification for a notice already sent and deleted
+  // (2026-12-14: two dead letters for one refused close_friends push).
+  assert.equal(
+    await reader(denied, { KeyCount: 0, IsTruncated: false })(obj),
+    null,
+  );
+  assert.deepEqual(listed, ["web-push/a.json"]);
+  // The object is there but unreadable: a real fault, so it retries.
+  await assert.rejects(
+    reader(denied, { KeyCount: 1, IsTruncated: false })(obj),
+    /Access Denied/,
+  );
+  await assert.rejects(reader(denied, undefined)(obj), /Access Denied/);
+  await assert.rejects(
+    reader("{}", null)({ bucket: "other", key: "web-push/a.json" }),
+    /unsupported push bucket/,
+  );
 });
