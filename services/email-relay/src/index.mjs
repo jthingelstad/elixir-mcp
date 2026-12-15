@@ -29,6 +29,7 @@ import {
   GetObjectCommand,
   DeleteObjectCommand,
   PutObjectCommand,
+  ListObjectsV2Command,
 } from "@aws-sdk/client-s3";
 import { SQSClient, ChangeMessageVisibilityCommand } from "@aws-sdk/client-sqs";
 import { upgradeDeliveryStore } from "./upgrade-delivery.mjs";
@@ -37,6 +38,7 @@ import { makeHandler, queueUrlOf } from "./handler.mjs";
 import { makeTurnstileCheck, turnstileVerdictStore } from "./turnstile.mjs";
 import {
   createWebPushWorker,
+  pushObjectReader,
   pushReceiptKey,
   vapidFromSecret,
 } from "./web-push.mjs";
@@ -236,19 +238,26 @@ const webPushWorker = process.env.OUTBOX_BUCKET
         return out.SecretString;
       }),
       subject: "https://elixir.poapkings.com",
-      readObject: async ({ bucket, key }) => {
-        if (bucket !== process.env.OUTBOX_BUCKET)
-          throw new Error("unsupported push bucket");
-        try {
+      readObject: pushObjectReader({
+        bucket: process.env.OUTBOX_BUCKET,
+        get: async (key) => {
           const out = await s3.send(
-            new GetObjectCommand({ Bucket: bucket, Key: key }),
+            new GetObjectCommand({
+              Bucket: process.env.OUTBOX_BUCKET,
+              Key: key,
+            }),
           );
           return await out.Body.transformToString();
-        } catch (err) {
-          if (err?.name === "NoSuchKey") return null;
-          throw err;
-        }
-      },
+        },
+        list: (key) =>
+          s3.send(
+            new ListObjectsV2Command({
+              Bucket: process.env.OUTBOX_BUCKET,
+              Prefix: key,
+              MaxKeys: 1,
+            }),
+          ),
+      }),
       deleteObject: ({ bucket, key }) =>
         s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })),
       receipt: (body) =>

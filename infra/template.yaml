@@ -1253,6 +1253,17 @@ Resources:
               - Effect: Allow
                 Action: [s3:GetObject, s3:DeleteObject]
                 Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-${AWS::AccountId}/web-push/*
+              # A notice already sent is deleted; its duplicate notification's
+              # GET then answers 403, and an exact-key, one-result list in this
+              # lane proves the absence (2026-12-14).
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-${AWS::AccountId}
+                Condition:
+                  StringLike:
+                    s3:prefix: web-push/*
+                  NumericLessThanEquals:
+                    s3:max-keys: "1"
               - Effect: Allow
                 Action: s3:PutObject
                 Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-${AWS::AccountId}/push-receipt/*
