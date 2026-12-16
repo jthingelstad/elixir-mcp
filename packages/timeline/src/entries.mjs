@@ -69,7 +69,7 @@ export {
   readTimelineEvidence,
 } from "./evidence.mjs";
 export { subjectsFor, followedAccountIds } from "./subjects.mjs";
-export { cleanEventName, warDeckTallyOpen } from "./sessions.mjs";
+export { warDeckTallyOpen } from "./sessions.mjs";
 export { prefetchStatements } from "./player-reads.mjs";
 export { buildPlayerEntry } from "./player.mjs";
 export {
@@ -78,11 +78,10 @@ export {
   clanMostQuery,
   buildClanEntry,
 } from "./clan.mjs";
-export { peopleItems, playerHighlights } from "./people.mjs";
+export { playerHighlights } from "./people.mjs";
 export { classifiedExitLinks, windowFacts, factItems } from "./facts.mjs";
 export {
   shownAt,
-  mergeStories,
   itemVisibility,
   isPublishable,
   localOf,
