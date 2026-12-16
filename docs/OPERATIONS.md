@@ -254,7 +254,10 @@ failure, and never delete what you have not read.
   worker's log (`/aws/lambda/elixir-mcp-email-relay`) for why it failed,
   fix the source, and only then redrive the DLQ so the worker reads the
   object again. Objects and DLQ messages live 14 days. A successful
-  worker deletes its own object; never delete one unexamined.
+  worker deletes its own object; never delete one unexamined. A dead
+  letter whose object is already gone was handled by an earlier
+  delivery: since 2026-12-15 the relay reads it as done, so a redrive
+  only clears it (web-push/ objects ride this queue too).
   The timeline's lanes work the same way. `timeline-sync/` (60 s
   delay), `timeline-hold/` (300 s: a story still being held) and
   `timeline-editor/` (a clan's model editing its activity channel, one

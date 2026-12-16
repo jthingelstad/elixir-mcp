@@ -1233,13 +1233,16 @@ Resources:
                 Action: [s3:GetObject, s3:DeleteObject]
                 Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-${AWS::AccountId}/email/*
               # Missing-key GETs can return 403. The adapter confirms absence
-              # with an exact-key, one-result list inside these two prefixes.
+              # with an exact-key, one-result list inside these prefixes. The
+              # mail lane's too (2026-12-15): a mail already sent is deleted,
+              # and a second notification for it must read as gone.
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-${AWS::AccountId}
                 Condition:
                   StringLike:
                     s3:prefix:
+                      - email/*
                       - clan-model/reply/*
                       - clan-model/claim/*
                       - clan-discord/reply/*

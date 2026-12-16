@@ -17,7 +17,7 @@ import {
 import {
   checkPushMessage,
   createWebPushWorker,
-  pushObjectReader,
+  outboxObjectReader,
   encryptPayload,
   vapidFromSecret,
   vapidSigner,
@@ -316,7 +316,7 @@ test("the push lane's reader proves a 403 is a missing object, and nothing else"
   });
   const listed = [];
   const reader = (getResult, listResult) =>
-    pushObjectReader({
+    outboxObjectReader({
       bucket: "outbox",
       get: async () => {
         if (getResult instanceof Error) throw getResult;
@@ -352,6 +352,6 @@ test("the push lane's reader proves a 403 is a missing object, and nothing else"
   await assert.rejects(reader(denied, undefined)(obj), /Access Denied/);
   await assert.rejects(
     reader("{}", null)({ bucket: "other", key: "web-push/a.json" }),
-    /unsupported push bucket/,
+    /unsupported outbox bucket/,
   );
 });
