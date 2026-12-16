@@ -38,7 +38,7 @@ import { makeHandler, queueUrlOf } from "./handler.mjs";
 import { makeTurnstileCheck, turnstileVerdictStore } from "./turnstile.mjs";
 import {
   createWebPushWorker,
-  pushObjectReader,
+  outboxObjectReader,
   pushReceiptKey,
   vapidFromSecret,
 } from "./web-push.mjs";
@@ -140,6 +140,26 @@ export function makeButtondownRemover({
 }
 
 const s3 = new S3Client({});
+
+/** The mail and web-push lanes' reader: an object's text, or null once it
+ *  is gone, a 403 proved absent by an exact-key list (outboxObjectReader). */
+const outboxReader = outboxObjectReader({
+  bucket: process.env.OUTBOX_BUCKET,
+  get: async (key) => {
+    const out = await s3.send(
+      new GetObjectCommand({ Bucket: process.env.OUTBOX_BUCKET, Key: key }),
+    );
+    return await out.Body.transformToString();
+  },
+  list: (key) =>
+    s3.send(
+      new ListObjectsV2Command({
+        Bucket: process.env.OUTBOX_BUCKET,
+        Prefix: key,
+        MaxKeys: 1,
+      }),
+    ),
+});
 const sqs = new SQSClient({});
 
 const modelWorker =
@@ -238,26 +258,7 @@ const webPushWorker = process.env.OUTBOX_BUCKET
         return out.SecretString;
       }),
       subject: "https://elixir.poapkings.com",
-      readObject: pushObjectReader({
-        bucket: process.env.OUTBOX_BUCKET,
-        get: async (key) => {
-          const out = await s3.send(
-            new GetObjectCommand({
-              Bucket: process.env.OUTBOX_BUCKET,
-              Key: key,
-            }),
-          );
-          return await out.Body.transformToString();
-        },
-        list: (key) =>
-          s3.send(
-            new ListObjectsV2Command({
-              Bucket: process.env.OUTBOX_BUCKET,
-              Prefix: key,
-              MaxKeys: 1,
-            }),
-          ),
-      }),
+      readObject: outboxReader,
       deleteObject: ({ bucket, key }) =>
         s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })),
       receipt: (body) =>
@@ -320,17 +321,9 @@ export const handler = makeHandler({
     configurationSet: process.env.SES_CONFIGURATION_SET ?? "elixir-mcp",
   }),
   suppressed: makeSuppressionCheck(),
-  readObject: async ({ bucket, key }) => {
-    try {
-      const out = await s3.send(
-        new GetObjectCommand({ Bucket: bucket, Key: key }),
-      );
-      return await out.Body.transformToString();
-    } catch (err) {
-      if (err?.name === "NoSuchKey") return null;
-      throw err;
-    }
-  },
+  // A mail already sent is deleted; a second notification for it reads as
+  // gone rather than retrying a 403 into the dead-letter queue (2026-12-15).
+  readObject: outboxReader,
   deleteObject: ({ bucket, key }) =>
     s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })),
   // Sign-in mail's Turnstile check. Without the secret (TurnstileKeyInSecret

@@ -294,17 +294,17 @@ export function createWebPushWorker({
 }
 
 /**
- * The web-push/ lane's `readObject`: the object's text, or null once it is
- * gone. A notice already sent (or refused) is deleted, and S3 can deliver
- * its notification twice. Without bucket-wide list a missing key answers
+ * A relay lane's `readObject` (web-push/, and email/ since 2026-12-15): the
+ * object's text, or null once it is gone. A notice or mail already sent (or
+ * refused) is deleted, and S3 can deliver its notification twice. Without bucket-wide list a missing key answers
  * 403, not NoSuchKey, so an exact-key, one-result list proves the absence
  * (as turnstile.mjs does); until 2026-12-14 that 403 threw, the record
  * retried five times and dead-lettered a push that was already handled.
  * `get(key)` returns the text; `list(key)` is the one-result list.
  */
-export function pushObjectReader({ bucket, get, list }) {
+export function outboxObjectReader({ bucket, get, list }) {
   return async ({ bucket: objBucket, key }) => {
-    if (objBucket !== bucket) throw new Error("unsupported push bucket");
+    if (objBucket !== bucket) throw new Error("unsupported outbox bucket");
     try {
       return await get(key);
     } catch (err) {
