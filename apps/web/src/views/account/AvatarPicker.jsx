@@ -25,6 +25,8 @@ export function hasVerifiedPlayer(me) {
  * Settings › Profile's picture (2026-11-14): one Clash Royale card, its
  * base art cropped to the avatar's circle. Pick a tile, then Save; Remove
  * goes back to initials. The catalog's cards only, never a tower troop.
+ * With an image saved, the catalog stays folded behind Change image
+ * (2026-12-18): a wall of every card is not what Settings opens on.
  */
 export function AvatarPicker({ me, refresh }) {
   const current = avatarCardOf(me?.avatar_card_id);
@@ -33,6 +35,7 @@ export function AvatarPicker({ me, refresh }) {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
+  const [choosing, setChoosing] = useState(current === null);
   const catalog = useCardCatalog();
   const cards = useMemo(
     () =>
@@ -56,6 +59,7 @@ export function AvatarPicker({ me, refresh }) {
     setBusy(false);
     if (r?.ok) {
       setDraft(undefined);
+      if (card !== null) setChoosing(false);
       setNote(card === null ? "Removed. Your initials are back." : "Saved.");
     } else setNote(r?.data?.message ?? "That could not be saved. Try again.");
     refresh();
@@ -87,50 +91,81 @@ export function AvatarPicker({ me, refresh }) {
             )}
           </div>
         </div>
-        <input
-          type="search"
-          className="input avpick__search"
-          aria-label="Search cards"
-          placeholder="Search cards"
-          value={query}
-          onChange={(ev) => setQuery(ev.target.value)}
-        />
-        {catalog.isPending ? (
-          <p className="page-head__note m-0">Loading cards…</p>
-        ) : catalog.isError || cards.length === 0 ? (
-          <p className="page-head__note m-0">
-            The cards could not be loaded. Try again later.
-          </p>
-        ) : shown.length === 0 ? (
-          <p className="page-head__note m-0">No card matches that.</p>
-        ) : (
-          <div className="avpick__grid" role="group" aria-label="Cards">
-            {shown.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className="avpick__tile"
-                aria-pressed={c.id === picked}
-                onClick={() => {
-                  setNote(null);
-                  setDraft(c.id);
-                }}
-              >
-                <Avatar name={c.name} card={c.id} />
-                <span className="avpick__name">{c.name}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        {choosing ? (
+          <>
+            <input
+              type="search"
+              className="input avpick__search"
+              aria-label="Search cards"
+              placeholder="Search cards"
+              value={query}
+              onChange={(ev) => setQuery(ev.target.value)}
+            />
+            {catalog.isPending ? (
+              <p className="page-head__note m-0">Loading cards…</p>
+            ) : catalog.isError || cards.length === 0 ? (
+              <p className="page-head__note m-0">
+                The cards could not be loaded. Try again later.
+              </p>
+            ) : shown.length === 0 ? (
+              <p className="page-head__note m-0">No card matches that.</p>
+            ) : (
+              <div className="avpick__grid" role="group" aria-label="Cards">
+                {shown.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className="avpick__tile"
+                    aria-pressed={c.id === picked}
+                    onClick={() => {
+                      setNote(null);
+                      setDraft(c.id);
+                    }}
+                  >
+                    <Avatar name={c.name} card={c.id} />
+                    <span className="avpick__name">{c.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        ) : null}
         <div className="avpick__actions">
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={busy || picked === current || picked === null}
-            onClick={() => save(picked)}
-          >
-            Save
-          </button>
+          {choosing ? (
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={busy || picked === current || picked === null}
+              onClick={() => save(picked)}
+            >
+              Save
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setNote(null);
+                setChoosing(true);
+              }}
+            >
+              Change image
+            </button>
+          )}
+          {choosing && current !== null ? (
+            <button
+              type="button"
+              className="btn btn--quiet"
+              disabled={busy}
+              onClick={() => {
+                setDraft(undefined);
+                setQuery("");
+                setChoosing(false);
+              }}
+            >
+              Cancel
+            </button>
+          ) : null}
           {current !== null && (
             <button
               type="button"

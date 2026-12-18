@@ -109,6 +109,9 @@ test("Remove clears the saved image; with no verified player, only you see it", 
   };
   expect(hasVerifiedPlayer(me)).toBe(false);
   renderWithProviders(<AvatarPicker me={me} refresh={refresh} />);
+  // With an image saved the catalog stays folded until Change image.
+  expect(screen.queryByRole("group", { name: "Cards" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Change image" }));
   await waitFor(() => screen.getByRole("group", { name: "Cards" }));
   expect(screen.getByText(/only you see it, in your top bar/)).toBeTruthy();
   expect(
