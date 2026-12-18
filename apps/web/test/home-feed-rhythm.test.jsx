@@ -237,7 +237,9 @@ test("2026-11-17: small moments are lines, and several in a row are one group", 
       small("k", "king_tower_leveled", "#0YCLUPC9", "Ash", "x", { level: 15 }),
     ),
   ).toBe(false);
-  // A headline keeps its card; so does a clan's item or a close friend's.
+  // A headline keeps its card; so does a clan's own item or a close
+  // friend's. A player's moment that also names their clan (every member's
+  // does) is still the player's, and still small (2026-12-18).
   expect(
     smallMoment(small("h", "best_trophies_band", "#0QPPRRC9", "Pip", "x")),
   ).toBe(false);
@@ -245,6 +247,12 @@ test("2026-11-17: small moments are lines, and several in a row are one group", 
     smallMoment({
       ...maxed,
       subjects: [...maxed.subjects, { kind: "clan", tag: "#0PYLQ2" }],
+    }),
+  ).toBe(true);
+  expect(
+    smallMoment({
+      ...maxed,
+      subjects: [{ kind: "clan", tag: "#0PYLQ2" }],
     }),
   ).toBe(false);
   expect(smallMoment({ ...maxed, groups: ["friends", "close"] })).toBe(false);
@@ -341,4 +349,28 @@ test("0289: a first win names the card as its deck slot does, and keeps its card
   expect(smallMoment({ kind: "card_first_win", facts: {}, subjects: [] })).toBe(
     false,
   );
+});
+
+test("2026-12-18: one player's cards back to back share one face", () => {
+  const tower = small("t1", "king_tower_leveled", "#0YCLUPC9", "Ash", "x", {
+    level: 14,
+  });
+  const card = small("t2", "card_unlocked", "#0YCLUPC9", "Ash", "y", {
+    card: "Witch",
+  });
+  const other = small("t3", "card_unlocked", "#0QPPRRC9", "Pip", "z", {
+    card: "Witch",
+  });
+  const { container } = renderWithProviders(
+    <FeedRows rows={[tower, card, other].map((it) => ({ it }))} />,
+  );
+  const items = container.querySelectorAll("article.kit-feed__item");
+  expect(items).toHaveLength(3);
+  expect(items[0].className).toMatch(/kit-feed__item--continues/);
+  expect(items[1].className).toMatch(/kit-feed__item--cont\b/);
+  expect(items[1].querySelector(".kit-feed__head--cont")).not.toBeNull();
+  // The name stays for a screen reader.
+  expect(items[1].querySelector(".sr-only").textContent).toBe("Ash");
+  // A different player starts their own face again.
+  expect(items[2].className).not.toMatch(/kit-feed__item--cont\b/);
 });

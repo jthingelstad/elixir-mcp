@@ -745,7 +745,7 @@ channels tells it twice.
   its next three facts ([Email](/docs/email#the-digests)). The timeline itself keeps every item, newest
   first.
 
-When friends play the same event run, the Timeline groups their sessions and any visible posts about their battles in that run. Rotating events appear ahead of familiar weekly fixtures. From a session you played with a followed friend, **Your games with…** opens Together for the player you used. Together can tell when you teamed up one day and faced each other another.
+From a session you played with a followed friend, **Your games with…** opens Together for the player you used. Together can tell when you teamed up one day and faced each other another.
 
 A player’s **This week in play** compares repeated decks in the same mode, including a single card or form change within an archetype. Open **Compare decks** for both sets of eight. Mastery stories count appearances among up to 30 known collection decks apiece in recent Ranked and Trophy Road games. A promotion game can show that the player brought a different deck from their previous recorded game in that mode.
 

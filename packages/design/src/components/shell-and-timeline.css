@@ -448,6 +448,23 @@ html {
   margin: var(--s-3) 0 0;
   color: var(--ink-dim);
 }
+/* The rail's panels (2026-12-18): the week's modes stay one row, tighter,
+   scrolling rather than leaving one mode alone on a line; a row's label
+   reads under its panel's title, not over it. */
+.kit-week .kit-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.kit-week .kit-chip {
+  padding-inline: 10px;
+}
+.kit-home__side .kit-row__title {
+  font-size: var(--t-body-sm);
+}
+.kit-home__side .kit-row__right {
+  font-variant-numeric: tabular-nums;
+}
 .kit-week .kit-stats {
   margin-top: var(--s-3);
 }
@@ -1101,11 +1118,24 @@ html {
 .kit-feed__item {
   display: grid;
   gap: var(--s-2);
-  padding: var(--s-5) 0;
+  padding: var(--s-4) 0;
   border-radius: 0;
   background: none;
   overflow-wrap: anywhere;
   border-bottom: 1px solid var(--line-soft);
+}
+
+/* One player's cards back to back share one face (2026-12-18): no rule
+   between them, and the later ones start at their time. */
+.kit-feed__item--continues {
+  padding-bottom: var(--s-2);
+  border-bottom: 0;
+}
+.kit-feed__item--cont {
+  padding-top: var(--s-2);
+}
+.kit-feed__head--cont {
+  display: block;
 }
 
 .kit-feed__band {
@@ -1352,7 +1382,7 @@ a.kit-mbattle:hover {
   grid-column: 1 / -1;
   min-width: 0;
   gap: var(--s-2);
-  margin-top: var(--s-1);
+  margin: 0 0 calc(-1 * var(--s-2)) -10px;
 }
 .kit-item-actions__row {
   display: grid;
@@ -1424,6 +1454,22 @@ a.kit-mbattle:hover {
 }
 .kit-item-actions > .kit-comments {
   margin-top: 0;
+}
+/* The Timeline's actions are quiet (2026-12-18): borderless glyphs that
+   keep their full hit, so the item's own news leads and the row reads as
+   a footer. Yours stays filled; a hover or focus still shows the pill. */
+.kit-item-actions__row .kit-cheer:not(.kit-cheer--mine),
+.kit-item-actions__row .kit-comment-action {
+  border-color: transparent;
+}
+.kit-item-actions__row .kit-comment-action {
+  padding: 0 8px;
+}
+.kit-item-actions__row .kit-item-share__action:not(.btn--primary) {
+  color: var(--ink-faint);
+}
+.kit-item-actions__row .kit-item-share__action:not(.btn--primary):hover {
+  color: var(--ink);
 }
 .kit-line__main {
   display: grid;

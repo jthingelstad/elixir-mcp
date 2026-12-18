@@ -17,6 +17,7 @@ import { accountHref, accountOf } from "../lib/account.js";
 import {
   feedRows,
   groupSaid,
+  isClanItem,
   modeWord,
   momentSaid,
   momentsSaid,
@@ -96,22 +97,6 @@ function Who({ who, close = false, plain = false }) {
     );
   return <span className="kit-feed__name">You</span>;
 }
-
-const isClanLine = (it) =>
-  (it.subjects ?? []).length > 0 &&
-  (it.subjects ?? []).every((s) => s.kind === "clan");
-
-/** A clan's own item, or a member's coming, going or role in it: these wear
- *  the clan's band and gold edge (canvas .item.clan). */
-const CLAN_MEMBER_KINDS = new Set([
-  "member_joined",
-  "member_left",
-  "member_role_changed",
-]);
-const isClanItem = (it) =>
-  isClanLine(it) ||
-  (CLAN_MEMBER_KINDS.has(it.kind) &&
-    (it.subjects ?? []).some((s) => s.kind === "clan"));
 
 /** The word after the clan's name on its band. */
 const BAND_WORDS = {
@@ -284,6 +269,8 @@ function StoryItem({
   publicView = false,
   commentEntry = null,
   accountLinks = true,
+  continued = false,
+  continues = false,
 }) {
   const { when } = useClock();
   const sitting = SITTINGS.has(it.kind);
@@ -364,7 +351,7 @@ function StoryItem({
   );
   return (
     <article
-      className={`kit-feed__item${clan ? " kit-feed__item--clan" : ""}${moment && isHeadline(it) ? " kit-feed__item--headline" : ""}`}
+      className={`kit-feed__item${clan ? " kit-feed__item--clan" : ""}${moment && isHeadline(it) ? " kit-feed__item--headline" : ""}${continued ? " kit-feed__item--cont" : ""}${continues ? " kit-feed__item--continues" : ""}`}
     >
       {clanSubject ? (
         <p className="kit-feed__band">
@@ -380,22 +367,33 @@ function StoryItem({
           {band ? ` · ${band}` : null}
         </p>
       ) : null}
-      <header className="kit-feed__head">
-        <Avatar
-          name={who?.name ?? who?.tag ?? "You"}
-          tag={who?.tag}
-          card={who?.kind === "player" ? (it.avatar_card_id ?? null) : null}
-          clan={who ? who.kind !== "player" : false}
-        />
-        <div className="kit-feed__who">
-          <Who
-            who={who}
-            close={!publicView && isClose(it)}
-            plain={publicView}
-          />
+      {continued ? (
+        // The same player as the item above (2026-12-18): one face and
+        // name for the run, each item keeps its own time.
+        <header className="kit-feed__head kit-feed__head--cont">
+          <span className="sr-only">
+            <TagText>{who?.name ?? who?.tag ?? "You"}</TagText>
+          </span>
           <When it={it} />
-        </div>
-      </header>
+        </header>
+      ) : (
+        <header className="kit-feed__head">
+          <Avatar
+            name={who?.name ?? who?.tag ?? "You"}
+            tag={who?.tag}
+            card={who?.kind === "player" ? (it.avatar_card_id ?? null) : null}
+            clan={who ? who.kind !== "player" : false}
+          />
+          <div className="kit-feed__who">
+            <Who
+              who={who}
+              close={!publicView && isClose(it)}
+              plain={publicView}
+            />
+            <When it={it} />
+          </div>
+        </header>
+      )}
       {post ? (
         <PostBody it={it} />
       ) : moment ? (
@@ -962,7 +960,22 @@ export function FeedRows({
   commentEntry = null,
   accountLinks = true,
 }) {
-  return feedRows(rows).map((row, i) => (
+  const drawn = feedRows(rows);
+  // Back-to-back cards about one player share a face (2026-12-18): the
+  // second and later drop the avatar and name. Never across the "New since"
+  // line, an opened item's evidence, a clan's own item or a product update.
+  const joins = drawn.map((row, i) => {
+    const prev = drawn[i - 1];
+    if (!prev || prev.type !== "item" || row.type !== "item") return false;
+    if (prev.newLine || prev.it.id === openId) return false;
+    const solo = (it) =>
+      it.kind !== "product_update" && it.kind !== "post" && !isClanItem(it);
+    if (!solo(prev.it) || !solo(row.it)) return false;
+    const a = subjectOf(prev.it);
+    const b = subjectOf(row.it);
+    return a?.kind === "player" && b?.kind === "player" && a.tag === b.tag;
+  });
+  return drawn.map((row, i) => (
     <div key={row.it.id ?? i}>
       {row.type === "group" ? (
         <SessionGroup
@@ -1000,6 +1013,8 @@ export function FeedRows({
           cheerWhere={cheerWhere}
           commentEntry={entryFor(commentEntry, row.it)}
           accountLinks={accountLinks}
+          continued={joins[i]}
+          continues={joins[i + 1] ?? false}
         />
       )}
       {row.type === "item" && openId === row.it.id && below
