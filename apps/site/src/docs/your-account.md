@@ -326,7 +326,9 @@ browser's when you are not.
 
 **Settings › Profile › Profile image** lets you pick one Clash Royale card
 as your picture. Search the cards by name, tap one to see it in the circle,
-then tap **Save**. **Remove** puts your initials back.
+then tap **Save**. Once you've saved one, the cards fold away: tap
+**Change image** to pick again, or **Cancel** to keep the one you have.
+**Remove** puts your initials back.
 
 - It shows on the players you've verified, your main player and your
   verified alts: in feeds, on player pages, in Find, in clan lists and on
