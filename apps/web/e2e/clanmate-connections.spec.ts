@@ -394,64 +394,11 @@ test("a blocked canonical clanmate has no Friend or Close controls", async ({
   await expect(page.locator(".kit-clanmate-connection")).toHaveCount(0);
 });
 
-test("the Timeline automatically introduces a clanmate through the cards both players brought", async ({
+test("the Timeline shows no clanmate card; Find › Your clan lists every match", async ({
   page,
 }) => {
-  await mockApi(
-    page,
-    homeApi({
-      "GET /api/me": [
-        200,
-        {
-          ...ME,
-          claims: [
-            {
-              player_tag: HOME.first.player.player_tag,
-              is_primary: true,
-              status: "verified",
-              relationship: "primary",
-            },
-          ],
-        },
-      ],
-      "GET /api/me/people/clan": [
-        200,
-        {
-          ok: true,
-          players: [
-            {
-              ...MATE,
-              player_tag: MATE.tag,
-              shared_play: {
-                own_name: "Ash",
-                mode: "Ranked",
-                shared: 7,
-                exact: false,
-                card: null,
-                own_cards: ["Fireball"],
-                peer_cards: ["Poison"],
-              },
-            },
-          ],
-        },
-      ],
-    }),
-  );
-  await page.goto("/timeline");
-  await expect(
-    page.getByText("A clanmate who plays your cards", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Ash brought Fireball. Ada brought Poison.", {
-      exact: false,
-    }),
-  ).toBeVisible();
-});
-
-test("Dismiss puts the clanmate notice away until another clanmate is the best match; Find keeps every match", async ({
-  page,
-}) => {
-  // Jamie, 2026-11-26: the notice "needs a way to 'Dismiss' / 'close' it".
+  // The Timeline's clanmate card was taken out (2026-12-18, Jamie: "an
+  // interesting test but in reality is just clutter"); Find keeps the list.
   await page.setViewportSize({ width: 320, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   const play = (shared: number) => ({
@@ -463,7 +410,6 @@ test("Dismiss puts the clanmate notice away until another clanmate is the best m
     own_cards: ["Fireball"],
     peer_cards: ["Poison"],
   });
-  let cedar = 5;
   const CEDAR = "#02G2PJC0";
   await mockApi(
     page,
@@ -494,7 +440,7 @@ test("Dismiss puts the clanmate notice away until another clanmate is the best m
               tag: CEDAR,
               player_tag: CEDAR,
               name: "Cedar",
-              shared_play: play(cedar),
+              shared_play: play(5),
             },
           ],
           used: 3,
@@ -504,20 +450,6 @@ test("Dismiss puts the clanmate notice away until another clanmate is the best m
     }),
   );
   await page.goto("/timeline");
-  const notice = page.locator("section.kit-spotlight");
-  await expect(notice).toContainText("A clanmate who plays your cards");
-  await expect(notice).toContainText(ADA.player.name);
-  const dismiss = notice.getByRole("button", { name: "Dismiss" });
-  await target(dismiss);
-  await accessible(page, "section.kit-spotlight");
-  await noSideways(page);
-  if (shots) await notice.screenshot({ path: `${shots}/spotlight-320.png` });
-  await dismiss.click();
-  await expect(notice).toHaveCount(0);
-  // Kept across a reload, and the next best match does not take its place.
-  const people = page.waitForResponse(/\/api\/me\/people\/clan/);
-  await page.reload();
-  await people;
   await expect(page.locator(".kit-feed").first()).toBeVisible();
   await expect(
     page.getByText("A clanmate who plays your cards", { exact: true }),
@@ -528,9 +460,4 @@ test("Dismiss puts the clanmate notice away until another clanmate is the best m
   const list = page.locator(".kit-clanpeople-list");
   await expect(list).toContainText(ADA.player.name);
   await expect(list).toContainText("Cedar");
-  // Another clanmate becomes the best match: the notice is back, for them.
-  cedar = 8;
-  await page.goto("/timeline");
-  await expect(notice).toContainText("Cedar");
-  await expect(notice).not.toContainText(ADA.player.name);
 });

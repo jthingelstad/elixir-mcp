@@ -86,7 +86,7 @@ export function Comments({ it, entry = null, renderActions = null }) {
         }}
       >
         <Icon name="message-circle" size={18} />
-        <span aria-hidden="true">{onCard ? count : ""}</span>
+        <span aria-hidden="true">{onCard && count > 0 ? count : ""}</span>
         {onCard ? (
           <span id={`${threadId}-count`} className="sr-only">
             {count}{" "}

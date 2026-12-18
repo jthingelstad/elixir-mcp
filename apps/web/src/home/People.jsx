@@ -11,7 +11,6 @@ import {
   useClock,
   WriteError,
   ErrorState,
-  Icon,
 } from "@elixir-mcp/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useWrite } from "../client/index.ts";
@@ -36,9 +35,6 @@ import {
   metLine,
   roleLabel,
   slotsLine,
-  dismissSpotlight,
-  spotlightDismissed,
-  spotlightMatch,
   starterPlan,
   whyLines,
 } from "./logic.js";
@@ -495,50 +491,6 @@ function ClanPlayLine({ play: p, name }) {
         ? `${p.card.name} appeared in ${p.card.mine} of ${p.own_name}’s ${p.card.mine_total} recorded ${p.mode} battles and ${p.card.theirs} of ${name}’s ${p.card.theirs_total}. `
         : ""}
     </span>
-  );
-}
-
-/** The Timeline features one match; Find uses the same cached roster for
- *  the full list. `who` is whose dismissals this browser keeps (keptFor):
- *  a dismissed best match hides the notice, never giving way to the next
- *  (spotlightMatch, dismissSpotlight). */
-export function ClanDeckSpotlight({ who = null }) {
-  const read = usePeople("clan");
-  const [dismissed, setDismissed] = useState(() => spotlightDismissed(who));
-  const mate = spotlightMatch(read.data?.players);
-  if (!read.isSuccess || !mate || dismissed.includes(mate.player_tag))
-    return null;
-  return (
-    <Panel
-      title="A clanmate who plays your cards"
-      pad
-      className="kit-spotlight"
-      action={
-        <button
-          type="button"
-          className="btn btn--quiet kit-spotlight__dismiss"
-          aria-label="Dismiss"
-          onClick={() => setDismissed(dismissSpotlight(who, mate.player_tag))}
-        >
-          <Icon name="x" size={18} />
-        </button>
-      }
-    >
-      <Link to={playerHref(mate.player_tag)}>
-        <PlayerName tag={mate.player_tag}>
-          <TagText>{mate.name ?? mate.player_tag}</TagText>
-        </PlayerName>
-      </Link>
-      <p>
-        <ClanPlayLine
-          play={mate.shared_play}
-          name={mate.name ?? mate.player_tag}
-        />
-      </p>
-      <p className="kit-tiny">
-        Up to 30 recorded battles each in the last 14 days.
-      </p>
-    </Panel>
   );
 }
 

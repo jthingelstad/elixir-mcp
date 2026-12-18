@@ -130,64 +130,6 @@ export function keepMode(who, mode) {
 }
 
 /**
- * The Timeline's clanmate notice, "A clanmate who plays your cards"
- * (Jamie, 2026-11-26: it "needs a way to 'Dismiss' / 'close' it"). It
- * features the best match only: the one sharing the most cards, an exact
- * deck first, then the card you both play most, then the tag. Dismissing
- * it remembers that clanmate, per account, in this browser, as the feed's
- * Show and mode are (no server table for one notice). A dismissed best
- * match shows nothing rather than the next best, so the notice comes back
- * only when a clanmate not dismissed becomes the best match. Find › Your
- * clan still lists every match.
- */
-const SPOTLIGHT_KEY = "elixir.home.spotlight-dismissed:";
-/** How many dismissed clanmates are kept: a clan is 50 at most. */
-const SPOTLIGHT_KEPT = 50;
-
-/** The best match among clanmates with shared play, or null. */
-export function spotlightMatch(players) {
-  const matches = (players ?? []).filter((p) => p.shared_play);
-  const both = (p) =>
-    Math.min(p.shared_play.card?.mine ?? 0, p.shared_play.card?.theirs ?? 0);
-  matches.sort(
-    (a, b) =>
-      b.shared_play.shared - a.shared_play.shared ||
-      Number(b.shared_play.exact) - Number(a.shared_play.exact) ||
-      both(b) - both(a) ||
-      a.player_tag.localeCompare(b.player_tag),
-  );
-  return matches[0] ?? null;
-}
-
-/** The clanmates this reader dismissed from the notice here. */
-export function spotlightDismissed(who) {
-  if (!who) return [];
-  try {
-    const v = JSON.parse(
-      window.localStorage.getItem(SPOTLIGHT_KEY + who) ?? "[]",
-    );
-    return Array.isArray(v) ? v.filter((t) => typeof t === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Remember a dismissed clanmate; the list it keeps, newest last. Never
- *  throws: with storage blocked the notice stays away for this visit. */
-export function dismissSpotlight(who, tag) {
-  const kept = [...spotlightDismissed(who).filter((t) => t !== tag), tag].slice(
-    -SPOTLIGHT_KEPT,
-  );
-  if (!who) return kept;
-  try {
-    window.localStorage.setItem(SPOTLIGHT_KEY + who, JSON.stringify(kept));
-  } catch {
-    // Storage blocked: dismissed for this visit only.
-  }
-  return kept;
-}
-
-/**
  * Home's year card (0327): "Your 2026 in Elixir is ready", shown while
  * `GET /api/me/home` carries `year_recap` (the server's window, from the
  * mail day through January) until this reader dismisses it here. Kept per
@@ -898,15 +840,37 @@ export function shortSession(it) {
   return modeChips(it.facts).every((c) => c.key === "league");
 }
 
+const isClanLine = (it) =>
+  (it.subjects ?? []).length > 0 &&
+  (it.subjects ?? []).every((s) => s.kind === "clan");
+
+/** A clan's own item, or a member's coming, going or role in it: these wear
+ *  the clan's band and gold edge (canvas .item.clan). A player's moment
+ *  that also names their clan is the player's, not the clan's. */
+const CLAN_MEMBER_KINDS = new Set([
+  "member_joined",
+  "member_left",
+  "member_role_changed",
+]);
+export const isClanItem = (it) =>
+  isClanLine(it) ||
+  (CLAN_MEMBER_KINDS.has(it.kind) &&
+    (it.subjects ?? []).some((s) => s.kind === "clan"));
+
 /** The moments small enough for one line (2026-11-17, the owner's profile
  *  moments): a badge level, a maxed card, a best challenge run, a 12-win
  *  run. A headline (a new best, league or Arena), a new card or form and
  *  a King Tower level (the owner, 2026-11-17: timeline material) keep
- *  their card. Never a clan's item (it wears
- *  its clan's band), a close friend's, or one with comments. */
+ *  their card. Never a clan's own item (it wears
+ *  its clan's band; a player's moment naming their clan is still theirs,
+ *  2026-12-18), a close friend's, or one with comments. */
 const SMALL_MOMENTS = new Set([
   "badge_earned",
   "card_maxed",
+  // A collection level step and a quiet spell (2026-12-18, the UI
+  // refinement): a number moving and an absence, one line each.
+  "collection_level_step",
+  "quiet_crossed",
   "challenge_best_run",
   "twelve_win_run",
   // A Ranked season's finish (0289): every friend who played says it on
@@ -918,7 +882,7 @@ const SMALL_MOMENTS = new Set([
 ]);
 export function smallMoment(it) {
   if (!SMALL_MOMENTS.has(it?.kind)) return false;
-  if ((it.subjects ?? []).some((s) => s.kind === "clan")) return false;
+  if (isClanItem(it)) return false;
   if ((it.groups ?? []).includes("close")) return false;
   return !((it.comments?.count ?? 0) > 0);
 }
