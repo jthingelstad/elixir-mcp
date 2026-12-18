@@ -145,7 +145,8 @@ function Group({ status, rows, you, war, clan, navigate }) {
               : []),
             {
               head: "",
-              className: "whitespace-normal text-right text-mono text-ink-dim",
+              className:
+                "standing__evidence whitespace-normal text-mono text-ink-dim",
               cell: (r) =>
                 r.evidence || <span className="nil">Nothing recorded yet</span>,
             },

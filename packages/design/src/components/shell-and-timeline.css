@@ -2234,6 +2234,11 @@ a.kit-scard:focus-visible {
 .kit-connection-state__primary--close {
   color: var(--gold);
 }
+/* A clan's own roster lists only its members, so a friend's second line,
+   "Clanmate", says nothing there and only made rows uneven (2026-12-18). */
+.roster-table__follow .kit-connection-state__secondary {
+  display: none;
+}
 .kit-clanmate-connection {
   display: grid;
   gap: 4px;

@@ -412,7 +412,9 @@
    second line on a narrow phone rather than scrolling sideways. */
 .clan-run {
   display: grid;
-  gap: var(--s-4);
+  /* Run's own tabs sit apart from the section's title (2026-12-18), so
+     "To do" reads as a heading, not a fifth pill. */
+  gap: var(--s-6);
   align-items: start;
 }
 .clan-run__tabs ul {
@@ -1150,5 +1152,17 @@
     color: var(--ink-faint);
     content: attr(data-label);
     font-size: var(--t-body-sm);
+  }
+}
+
+/* A Standing row's numbers wrap under the name on a phone; there they read
+   from the left edge like the name above them, not ragged at the right
+   (2026-12-18). */
+.standing__evidence {
+  text-align: right;
+}
+@media (max-width: 760px) {
+  .standing__evidence {
+    text-align: left;
   }
 }
