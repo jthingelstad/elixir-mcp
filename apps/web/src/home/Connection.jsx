@@ -5,7 +5,13 @@ export const isClanmateConnection = (person) =>
   Boolean(person?.clanmate) &&
   ["clanmate", "friend"].includes(person?.connection);
 
-export function ClanmateState({ friend = false, close = false }) {
+/** `inClan`: the list is a clan's own members, where everyone is a
+ *  clanmate, so a friend's second "Clanmate" line is left off (2026-12-18). */
+export function ClanmateState({
+  friend = false,
+  close = false,
+  inClan = false,
+}) {
   const label = friend ? (close ? "Close friend" : "Friend") : "Clanmate";
   return (
     <span className="kit-connection-state">
@@ -15,7 +21,7 @@ export function ClanmateState({ friend = false, close = false }) {
         <Icon name={friend ? (close ? "star" : "check") : "users"} size={13} />{" "}
         {label}
       </span>
-      {friend ? (
+      {friend && !inClan ? (
         <span className="kit-tiny kit-connection-state__secondary">
           Clanmate
         </span>
