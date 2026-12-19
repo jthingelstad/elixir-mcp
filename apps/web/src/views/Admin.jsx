@@ -398,6 +398,7 @@ function AdminDiscord() {
       <section className="mt-[18px]">
         <LogTable
           admin
+          section
           title="Where to look"
           note="Each timeline and clan that posted in the window, the most refused, lost and deleted first. Open one for its posts whole."
           cols={[

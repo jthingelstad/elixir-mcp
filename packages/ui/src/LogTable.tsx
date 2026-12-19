@@ -106,6 +106,9 @@ export function LogTable({
   /** Admin's pages stay as they are (2026-11-05): the old head, and a
    *  table that scrolls sideways inside its box on a phone. */
   admin = false,
+  /** A second table on an Admin page (2026-12-18): its title is a section
+   *  heading under the page's own, not a second page title. */
+  section = false,
 }: {
   title: ReactNode;
   note?: ReactNode;
@@ -128,6 +131,7 @@ export function LogTable({
   loading?: boolean;
   error?: ReactNode;
   admin?: boolean;
+  section?: boolean;
 }) {
   const [picked, setPicked] = useState<Record<string, string>>(
     () => initialFilters ?? {},
@@ -163,7 +167,11 @@ export function LogTable({
         <div className="mb-[18px] flex flex-wrap items-end gap-[14px]">
           <div>
             {crumb && <div className="page__crumb">{crumb}</div>}
-            <h1 className="page__title">{title}</h1>
+            {section ? (
+              <h2 className="page__section">{title}</h2>
+            ) : (
+              <h1 className="page__title">{title}</h1>
+            )}
             {note && <p className="page__lede">{note}</p>}
           </div>
           {actions && <div className="ml-auto">{actions}</div>}
