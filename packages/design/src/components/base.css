@@ -528,6 +528,15 @@ html[data-session="in"] [data-session-face="out"] {
   max-width: 66ch;
   text-wrap: pretty;
 }
+/* A section's title under the page's own (2026-12-18). */
+.page__section {
+  margin: 0;
+  font-family: var(--font);
+  font-weight: 600;
+  font-size: var(--t-h2);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
 .page__crumb {
   font-size: var(--t-body-sm);
   margin-bottom: 14px;

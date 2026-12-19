@@ -85,7 +85,7 @@ function ClientRow({ client: c, disconnect, onSaved }) {
     <Row
       title={
         <>
-          {name} <span className="hint">As you</span>
+          {name} <span className="chip ml-2">As you</span>
         </>
       }
       detail={

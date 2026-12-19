@@ -288,13 +288,17 @@ export function Usage({ me }) {
         sub="Your daily budget and where it went."
         aside={
           // Quiet (round three): the page's one filled button is Connect an
-          // AI when nothing has called yet; Requests is a way along.
-          <Link
-            className="btn btn--sm btn--quiet"
-            to={`${SETTINGS}/usage/requests`}
-          >
-            Requests
-          </Link>
+          // AI when nothing has called yet; Requests is a way along. Once
+          // there are calls the Requests row below is the way (2026-12-18),
+          // so the head carries no second copy of it.
+          nothing ? (
+            <Link
+              className="btn btn--sm btn--quiet"
+              to={`${SETTINGS}/usage/requests`}
+            >
+              Requests
+            </Link>
+          ) : null
         }
       />
       <p className="m-0">{quota.resets}.</p>

@@ -76,7 +76,7 @@ export function Fleet({ navigate }) {
         </Link>
       </div>
       <PageHead
-        title="Collectors"
+        title="Fleet"
         sub="Every machine fetching for the record, inside one shared budget."
         aside={
           <>

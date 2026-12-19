@@ -937,7 +937,8 @@
 /* Round three (2026-11-13): the page's four heads are the kit's panel
    head (as Settings' other pages and Home's panels), one size and one gap
    each, and All sent sits on its head's line at the panel action's size. */
-.mail-pref .section-title {
+.mail-pref .section-title,
+.push-device .section-title {
   margin: 0;
   font: 700 var(--t-body-sm) / 1.4 var(--font);
   letter-spacing: 0;
