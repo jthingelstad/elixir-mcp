@@ -75,6 +75,7 @@ export function FollowMember({ clanTag, playerTag, name = null }) {
       <ClanmateState
         friend={row.connection === "friend"}
         close={row.close === true}
+        inClan
       />
     ) : (
       <span className="kit-tiny">Clan member</span>

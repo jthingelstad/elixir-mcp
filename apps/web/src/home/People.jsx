@@ -96,6 +96,7 @@ function Person({ p, detail, used, limit, roster = false, met = false }) {
           <ClanmateState
             friend={p.connection === "friend"}
             close={p.close === true}
+            inClan={roster}
           />
         ) : roster ? (
           <span className="kit-tiny">Clan member</span>

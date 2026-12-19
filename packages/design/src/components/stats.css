@@ -306,10 +306,13 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* The key flows as one line of entries, each as wide as its words
+   (2026-12-18): fixed columns wrapped short entries onto two lines and left
+   "To come." alone on a row. */
 .stats-legend {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 6px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
   margin: 0;
   padding: 10px 18px;
   font-size: var(--t-caption);
