@@ -9,8 +9,8 @@
  * `PRICES_AS_OF`. A use sends no batch, fast mode or inference_geo. It
  * marks the clan's context for the prompt cache (2026-10-11): tokens
  * written to the cache cost 1.25 times the input rate (five-minute
- * cache), and tokens read from it a twentieth of it on the 5.5 Opus and
- * Sonnet models, a tenth on the others. Claude Haiku 5.5 is priced by
+ * cache), and tokens read from it a twentieth of it on Opus 5.6 and 5.5
+ * and Sonnet 5.5, a tenth on the others. Claude Haiku 5.5 is priced by
  * prompt length: a prompt over 100,000 tokens pays its higher rates.
  *
  * A model missing here (one Anthropic released after this table) is
@@ -19,7 +19,7 @@
  * passed for want of a price. Such a use is marked `estimated`.
  */
 
-export const PRICES_AS_OF = "2026-10-10";
+export const PRICES_AS_OF = "2026-12-22";
 
 /** [input, output] dollars per million tokens, by model id without a date. */
 const PER_MTOK = {
@@ -27,6 +27,7 @@ const PER_MTOK = {
   "claude-mythos-5-1": [10, 50],
   "claude-fable-5": [10, 50],
   "claude-mythos-5": [10, 50],
+  "claude-opus-5-6": [4, 20],
   "claude-opus-5-5": [4, 20],
   "claude-opus-5": [5, 25],
   "claude-opus-4-8": [5, 25],
@@ -62,7 +63,11 @@ const ANY = highest(Object.keys(PER_MTOK));
 
 /** Cache writes and reads as multiples of the input rate. */
 const CACHE_WRITE = 1.25;
-const CACHE_READ = { "claude-opus-5-5": 0.05, "claude-sonnet-5-5": 0.05 };
+const CACHE_READ = {
+  "claude-opus-5-6": 0.05,
+  "claude-opus-5-5": 0.05,
+  "claude-sonnet-5-5": 0.05,
+};
 const CACHE_READ_OTHER = 0.1;
 
 /** A model's id without its date (`claude-haiku-4-5-20251001`). */

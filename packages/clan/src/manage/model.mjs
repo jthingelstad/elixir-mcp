@@ -11,7 +11,7 @@
  * Which model writes is Clan's choice, per use (Jamie, 2026-10-11:
  * "The model is our selection based on how the product should work. The
  * key and its budget are the external decisions."): `MODEL_FOR` in
- * `words.mjs` lists the 5.5 generation in order for each purpose, and a
+ * `words.mjs` lists the current generation in order for each purpose, and a
  * use runs on the first of them the key's model list reaches
  * (`modelFor`). A key that reaches none of them is refused when it is
  * added, and a use whose models are all out of reach is refused
@@ -57,7 +57,7 @@
  * (its prompt's length and its whole output budget), so an uncertain
  * call is never free (#455).
  *
- * A leader's draft may outlast one web request (Opus 5.5 at medium
+ * A leader's draft may outlast one web request (Opus at medium
  * effort, 2026-10-11): `write` with `defer` starts it on the bridge and
  * answers `{ pending }` when the reply has not landed in the request's
  * time; the page then asks `collect` until it has, for up to

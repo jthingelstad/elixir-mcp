@@ -62,11 +62,13 @@ Elixir refuses Run's pages to them:
   game, marked where it carries a number or a name it was not given. It
   never makes or completes a decision.
   Clan chooses the model for each use, and **Model & voice** shows which:
-  Claude Opus 5.5 drafts the recruiting pitch and the messages on
+  Claude Opus 5.6 drafts the recruiting pitch and the messages on
   Actions, and Claude Sonnet 5.5 edits the activity channel.
-  When the key cannot reach that model, the use takes the other of the
-  two, then Claude Haiku 5.5; it never falls back to an older model, and
-  a key that reaches none of the three is not accepted. Which models the
+  When the key cannot reach that model, the use takes the next it can:
+  Claude Opus 5.5 stands in for Opus 5.6, then the other of the two, then
+  Claude Haiku 5.5. It never falls back to an older model than these, and
+  a key that reaches none of them is not accepted. Claude Opus 5.6 needs
+  the Anthropic account to allow 30-day data retention. Which models the
   key reaches is checked with Anthropic when the key is added and again
   about once a day when a leader opens the model editor. The key and its monthly
   cap are the leaders' choice; the model is not.

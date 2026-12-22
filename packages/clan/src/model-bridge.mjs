@@ -5,7 +5,7 @@
  * redelivery must never spend the clan's tokens twice.
  *
  * A call may be waited for (`write`) or started and collected (`start`,
- * `collect`; 2026-10-11): a leader's draft on Opus 5.5 at medium effort
+ * `collect`; 2026-10-11): a leader's draft on Opus at medium effort
  * can take longer than the web API's 30 s, so the request starts, the
  * page asks again, and the reply is read when it lands. The relay's own
  * wait is the request's `timeout_ms` (at most `MODEL_TIMEOUT_MS`). */

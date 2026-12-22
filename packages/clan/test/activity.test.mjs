@@ -48,7 +48,7 @@ function fakeAnthropic() {
         ok: true,
         models: state.models ?? [
           { id: "claude-sonnet-5", name: "Claude Sonnet 5" },
-          { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
+          { id: "claude-opus-5-6", name: "Claude Opus 5.6" },
           { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
           { id: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
         ],
@@ -522,7 +522,7 @@ test("writeUnattended: the editor's rounds are one run against the day's cap, ea
   );
 });
 
-test("writeUnattended: Sonnet 5.5 out of reach takes the next 5.5 model; none in reach keeps Elixir's own lines", async () => {
+test("writeUnattended: Sonnet 5.5 out of reach takes the next model; none in reach keeps Elixir's own lines", async () => {
   const h = harness();
   const c = await signedIn(h);
   const leads = async () => true;
@@ -536,7 +536,7 @@ test("writeUnattended: Sonnet 5.5 out of reach takes the next 5.5 model; none in
     (await h.model.writeUnattended(TAG, request(), { ownerLeads: leads })).ok,
     true,
   );
-  assert.equal(h.anthropic.state.calls.at(-1)[2].model, "claude-opus-5-5");
+  assert.equal(h.anthropic.state.calls.at(-1)[2].model, "claude-opus-5-6");
   // Only an older generation in reach: refused before anything is sent,
   // and the caller posts Elixir's own lines.
   await h.ledger.saveModelKey(TAG, {

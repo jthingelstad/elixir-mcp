@@ -790,8 +790,8 @@ test.describe("signed in", () => {
             set_at: "2026-09-25T10:00:00Z",
             model_for: {
               recruit_pitch: {
-                id: "claude-opus-5-5",
-                name: "Claude Opus 5.5",
+                id: "claude-opus-5-6",
+                name: "Claude Opus 5.6",
               },
             },
             models_refreshed_at: "2026-10-10T12:00:00Z",
@@ -825,7 +825,7 @@ test.describe("signed in", () => {
       page.getByText(/^With Anthropic, Sat Oct 10( 2026)?$/),
     ).toBeVisible();
     await expect(
-      page.getByText("Recruiting pitch: Claude Opus 5.5"),
+      page.getByText("Recruiting pitch: Claude Opus 5.6"),
     ).toBeVisible();
     await accessible(page, "model and voice with a key");
   });

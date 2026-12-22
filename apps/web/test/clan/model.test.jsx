@@ -45,7 +45,7 @@ const status = (extra = {}) => ({
   set_by_name: "Ada",
   set_at: "2026-09-25T10:00:00Z",
   model_for: {
-    recruit_pitch: { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
+    recruit_pitch: { id: "claude-opus-5-6", name: "Claude Opus 5.6" },
   },
   refused_at: null,
   readable: true,
@@ -80,7 +80,7 @@ describe("the clan's model", () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText("2 of 20 uses")).toBeTruthy();
-    expect(screen.getByText("Recruiting pitch: Claude Opus 5.5")).toBeTruthy();
+    expect(screen.getByText("Recruiting pitch: Claude Opus 5.6")).toBeTruthy();
     expect(screen.queryByLabelText("Model")).toBeNull();
     // The recent use names the model it ran on.
     expect(screen.getByText("Claude Sonnet 5")).toBeTruthy();
@@ -102,7 +102,7 @@ describe("the clan's model", () => {
           discord_activity: { label: "Discord activity" },
         },
         model_for: {
-          recruit_pitch: { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
+          recruit_pitch: { id: "claude-opus-5-6", name: "Claude Opus 5.6" },
           discord_activity: {
             id: "claude-sonnet-5-5",
             name: "Claude Sonnet 5.5",
@@ -112,7 +112,7 @@ describe("the clan's model", () => {
     });
     renderWithProviders(<Model clan={leaderClan} />);
     expect(
-      await screen.findByText("Recruiting pitch: Claude Opus 5.5"),
+      await screen.findByText("Recruiting pitch: Claude Opus 5.6"),
     ).toBeTruthy();
     expect(
       screen.getByText("Discord activity: Claude Sonnet 5.5"),
@@ -171,7 +171,7 @@ describe("the clan's model", () => {
     renderWithProviders(<Model clan={leaderClan} />);
     expect(await screen.findByText("sk-ant-…WXYZ")).toBeTruthy();
     await waitFor(() => expect(failing).toHaveBeenCalledTimes(1));
-    expect(screen.getByText("Recruiting pitch: Claude Opus 5.5")).toBeTruthy();
+    expect(screen.getByText("Recruiting pitch: Claude Opus 5.6")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -223,7 +223,7 @@ describe("the clan's model", () => {
           set: true,
           refused: false,
           model_for: {
-            recruit_pitch: { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
+            recruit_pitch: { id: "claude-opus-5-6", name: "Claude Opus 5.6" },
           },
         },
         pitch,

@@ -35,12 +35,12 @@ import {
 
 const HAIKU_45 = "claude-haiku-4-5-20251001";
 const HAIKU_55 = "claude-haiku-5-5";
-const OPUS_55 = "claude-opus-5-5";
+const OPUS_56 = "claude-opus-5-6";
 const SONNET_55 = "claude-sonnet-5-5";
 const SONNET = { id: "claude-sonnet-5", name: "Claude Sonnet 5" };
 const H45 = { id: HAIKU_45, name: "Claude Haiku 4.5" };
 const H55 = { id: HAIKU_55, name: "Claude Haiku 5.5" };
-const O55 = { id: OPUS_55, name: "Claude Opus 5.5" };
+const O56 = { id: OPUS_56, name: "Claude Opus 5.6" };
 const S55 = { id: SONNET_55, name: "Claude Sonnet 5.5" };
 
 const GOOD = `sk-ant-api03-${"a".repeat(40)}WXYZ`;
@@ -122,7 +122,7 @@ function fakeAnthropic() {
       if (key !== GOOD && key !== OTHER) return { ok: false, status: 401 };
       return {
         ok: true,
-        models: state.models ?? [H45, SONNET, O55, S55, H55],
+        models: state.models ?? [H45, SONNET, O56, S55, H55],
       };
     },
     // The bridge's start/collect, when a test turns them on (`deferred`):
@@ -237,7 +237,7 @@ test("model: a leader adds the clan's key; it is checked, sealed, kept out of th
   const put = await api(h, c, "PUT", MODEL, { key: GOOD });
   assert.equal(put.status, 200, JSON.stringify(put.body));
   // Clan's model for each use, never one the leader picked.
-  assert.equal(put.body.model_for.recruit_pitch.id, OPUS_55);
+  assert.equal(put.body.model_for.recruit_pitch.id, OPUS_56);
   assert.equal(put.body.model_for.discord_activity.id, SONNET_55);
   const s = await api(h, c, "GET", MODEL);
   assert.equal(s.body.set, true);
@@ -246,8 +246,8 @@ test("model: a leader adds the clan's key; it is checked, sealed, kept out of th
   assert.equal(s.body.usable, true);
   assert.equal(s.body.owner_leads, true);
   assert.deepEqual(s.body.model_for.leader_message, {
-    id: OPUS_55,
-    name: "Claude Opus 5.5",
+    id: OPUS_56,
+    name: "Claude Opus 5.6",
   });
   for (const gone of ["model", "models", "model_listed"])
     assert.equal(gone in s.body, false, gone);
@@ -307,7 +307,7 @@ test("model: a leader drafts the pitch from clan facts only; the draft is tidied
   const view = await api(h, c, "GET", "/api/clans/0QC8RCGY/recruit");
   assert.equal(view.body.model.set, true);
   assert.equal(view.body.model.refused, false);
-  assert.equal(view.body.model.model_for.recruit_pitch.id, OPUS_55);
+  assert.equal(view.body.model.model_for.recruit_pitch.id, OPUS_56);
   const r = await api(h, c, "POST", DRAFT, { note: "stress war days" });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.draft.tagline, "War first, friends always");
@@ -327,7 +327,7 @@ test("model: a leader drafts the pitch from clan facts only; the draft is tidied
   // What was sent: clan facts, its words and the note; never a member.
   const [, key, sent] = h.anthropic.state.calls.at(-1);
   assert.equal(key, GOOD);
-  assert.equal(sent.model, OPUS_55, "the leaders' drafts run on Opus 5.5");
+  assert.equal(sent.model, OPUS_56, "the leaders' drafts run on Opus 5.6");
   assert.match(sent.prompt, /Required trophies to join: 5,000/);
   assert.match(sent.prompt, /Steady wars, friendly chat/);
   assert.match(sent.prompt, /stress war days/);
@@ -1208,9 +1208,9 @@ test("model: an uncertain dispatch is counted and tells a leader to check uses b
   assert.equal(status.body.uses.recent[0].code, "outcome_unknown");
 });
 
-test("model: each use runs on the first of its 5.5 models the key reaches", async () => {
+test("model: each use runs on the first of its models the key reaches", async () => {
   const h = harness();
-  // Opus 5.5 out of this key's reach: the drafts take Sonnet 5.5.
+  // Opus 5.6 out of this key's reach: the drafts take Sonnet 5.5.
   h.anthropic.state.models = [H45, SONNET, S55, H55];
   const c = await signedIn(h);
   const put = await api(h, c, "PUT", MODEL, { key: GOOD });
@@ -1238,7 +1238,7 @@ test("model: a key that reaches no 5.5 model is refused when added, and a use no
   const put = await api(h, c, "PUT", MODEL, { key: GOOD });
   assert.equal(put.status, 400);
   assert.equal(put.body.error, "no_models");
-  assert.match(put.body.message, /Claude Opus 5\.5/);
+  assert.match(put.body.message, /Claude Opus 5\.6/);
   assert.equal((await api(h, c, "GET", MODEL)).body.set, false);
   // A key whose list no longer reaches the generation (as a refresh can
   // find it): nothing older stands in.
@@ -1283,7 +1283,7 @@ test("model: the leader's choice of model is retired; a model saved before it is
   });
   const r = await api(h, c, "POST", DRAFT, {});
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(h.anthropic.state.calls.at(-1)[2].model, OPUS_55);
+  assert.equal(h.anthropic.state.calls.at(-1)[2].model, OPUS_56);
   assert.equal(
     (await h.ledger.modelKey("#0QC8RCGY")).model,
     HAIKU_45,
@@ -1406,12 +1406,12 @@ test("model list: a key read before the 5.5 models is due; one refresh puts its 
   assert.equal(modelsCalls(h), 2);
   h.clock.t += MODELS_REFRESH_MS;
   assert.equal((await api(h, c, "GET", MODEL)).body.refresh_due, true);
-  h.anthropic.state.models = [H55, O55];
+  h.anthropic.state.models = [H55, O56];
   assert.equal((await api(h, c, "POST", REFRESH)).body.refreshed, true);
   assert.equal(modelsCalls(h), 3);
   assert.equal(
     (await api(h, c, "GET", MODEL)).body.model_for.clan_chat.id,
-    OPUS_55,
+    OPUS_56,
     "a model the key gains is used as soon as the list shows it",
   );
 });
@@ -1515,7 +1515,7 @@ test("model list: drafting never reads the list; a model Anthropic no longer ser
   assert.equal(modelsCalls(h), 1, "only adding the key read it");
   assert.equal((await api(h, c, "GET", MODEL)).body.refresh_due, false);
   h.anthropic.state.write = (key, request) =>
-    request.model === OPUS_55
+    request.model === OPUS_56
       ? { ok: false, status: 404, code: "not_found_error" }
       : {
           ok: true,
@@ -1526,9 +1526,9 @@ test("model list: drafting never reads the list; a model Anthropic no longer ser
   const gone = await api(h, c, "POST", DRAFT, {});
   assert.equal(gone.status, 409);
   assert.equal(gone.body.error, "model_unavailable");
-  assert.match(gone.body.message, /no longer serves Claude Opus 5\.5/);
+  assert.match(gone.body.message, /no longer serves Claude Opus 5\.6/);
   assert.equal(modelsCalls(h), 1, "the failing draft does not wait on a read");
-  assert.ok(!(await listedIds(h)).includes(OPUS_55), "off the list at once");
+  assert.ok(!(await listedIds(h)).includes(OPUS_56), "off the list at once");
   const s = await api(h, c, "GET", MODEL);
   assert.equal(s.body.refresh_due, true);
   assert.equal(s.body.model_for.recruit_pitch.id, SONNET_55);
@@ -1539,7 +1539,7 @@ test("model list: drafting never reads the list; a model Anthropic no longer ser
 
 test("model list: a 404 that empties the list leaves nothing reachable; the next use refuses before spending", async () => {
   const h = harness();
-  h.anthropic.state.models = [H45, O55];
+  h.anthropic.state.models = [H45, O56];
   const c = await signedIn(h);
   await api(h, c, "PUT", MODEL, { key: GOOD });
   h.anthropic.state.write = () => ({
@@ -1605,8 +1605,8 @@ test("model spend: each use is priced at list rates; the month is summed", async
   await api(h, c, "POST", DRAFT, {});
   await api(h, c, "POST", DRAFT, {});
   const s = await api(h, c, "GET", MODEL);
-  // 700 in and 180 out on Opus 5.5 ($4 / $20 per million): $0.0064 each.
-  assert.equal(s.body.uses.recent[0].model, OPUS_55);
+  // 700 in and 180 out on Opus 5.6 ($4 / $20 per million): $0.0064 each.
+  assert.equal(s.body.uses.recent[0].model, OPUS_56);
   assert.equal(s.body.uses.recent[0].spend_usd, 0.0064);
   assert.equal(s.body.uses.month.spend_usd, 0.0128);
   assert.equal(s.body.uses.month.spend_estimated, false);
@@ -1738,7 +1738,7 @@ test("model: a draft that outlasts the request is collected by its id, once reco
   h.anthropic.state.replies = {
     [id]: {
       ok: true,
-      model: OPUS_55,
+      model: OPUS_56,
       usage: { input_tokens: 900, output_tokens: 60 },
       input: { title: "New Elder", body: "Cheers, Secretname!" },
     },
@@ -1824,7 +1824,7 @@ test("model: a started draft settles on the key that sent it; a key replaced or 
   h.anthropic.state.replies = {
     [second]: {
       ok: true,
-      model: OPUS_55,
+      model: OPUS_56,
       usage: { input_tokens: 900, output_tokens: 60 },
       input: { title: "New Elder", body: "Cheers, Secretname!" },
     },
