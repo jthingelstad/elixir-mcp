@@ -656,12 +656,13 @@ The invariants:
   `unknownNames`). The tool
   is offered with `tool_choice: auto` (a draft's one tool; the editor
   may call its lookups in parallel) and a system
-  line that asks for it, not forced: Opus 5.5 answers a 400 to a forced
-  `tool_choice`. Opus 5.5 always thinks and its thinking counts toward
+  line that asks for it, not forced: Opus 5.6 answers a 400 to a forced
+  `tool_choice`. Opus 5.6 always thinks and its thinking counts toward
   `max_tokens`, so the transport adds `THINKING_ROOM` to the engine's
   word budget. The answer is the `tool_use` block by type; an answer
   without one is `no_answer`. A `refusal` or `max_tokens` stop is an
-  error (`model_refused`, `model_cut_off`) even with a tool call in it,
+  error (`model_refused`, `model_cut_off`), and so is a
+  `schema_enforcement_failed` stop (`model_failed`), even with a tool call in it,
   never a draft: the engine fills missing words with its plain template.
 - Which model a use runs on is `modelFor(purpose, ids)` over the one
   constant `MODEL_FOR` (`packages/clan-engine/src/words.mjs`), against

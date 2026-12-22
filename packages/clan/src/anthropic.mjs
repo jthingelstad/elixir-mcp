@@ -12,11 +12,11 @@
  *
  * The request is the same for every model: no temperature, top_p or
  * top_k, no thinking setting, no assistant prefill. The use's `effort`
- * (`output_config.effort`, which all three 5.5 models take; 2026-10-11)
+ * (`output_config.effort`, which every model Clan uses takes; 2026-10-11)
  * is sent as the engine set it, so a model change never changes how hard
  * a use thinks. The tool is strict (`strict: true`, set by the engine),
  * so its answer matches its schema. The tool is asked for, not forced
- * (2026-10-11): Claude Opus 5.5, the model the leaders' drafts run on,
+ * (2026-10-11): Claude Opus 5.6, the model the leaders' drafts run on,
  * answers a 400 to a forced `tool_choice` and always thinks, so the
  * request names the tool in the system prompt, allows one call (`auto`,
  * no parallel calls), and adds `THINKING_ROOM` to the engine's
@@ -44,6 +44,12 @@ export const MODEL_TIMEOUT_MS = 55_000;
 /** Tokens a model that thinks may spend before its tool call; billed
  *  only when used. */
 export const THINKING_ROOM = 4096;
+/** Stops whose content is never used, even with a tool call in it. */
+const NOT_AN_ANSWER = new Set([
+  "refusal",
+  "max_tokens",
+  "schema_enforcement_failed",
+]);
 
 /**
  * The body of one message (exported for its tests): the instructions,
@@ -191,7 +197,9 @@ export function createAnthropicClient({
      * (`stop_reason: "refusal"`, code `refusal`) or a `max_tokens` stop
      * (code `max_tokens`) is never an answer, even with a tool call in it:
      * a cut-off call's input is partial, and the engine would fill what is
-     * missing with its plain template, a draft nobody wrote.
+     * missing with its plain template, a draft nobody wrote. Nor is a
+     * `schema_enforcement_failed` stop (Opus 5.6, 2026-12-22): its call
+     * never matched the strict tool's schema.
      */
     write(
       key,
@@ -249,6 +257,15 @@ export function createAnthropicClient({
               "The model ran out of room before it finished the draft. Your words are unchanged; try again.",
             usage,
           };
+        if (stop === "schema_enforcement_failed")
+          return {
+            ok: false,
+            status: r.status,
+            code: "schema_enforcement_failed",
+            message:
+              "The model's draft came back in a form Elixir cannot use. Your words are unchanged; try again.",
+            usage,
+          };
         const use = (r.body?.content ?? []).find(
           (c) => c?.type === "tool_use" && c.name === tool.name,
         );
@@ -276,8 +293,9 @@ export function createAnthropicClient({
      * the model called it (its lookups in the same turn are not run);
      * otherwise `calls` are the lookups it asked for (`{ id, name,
      * input }`) and `content` its turn exactly as it came, thinking
-     * included, which the next round sends back. A refusal or a
-     * `max_tokens` stop is never an answer; a turn with neither an answer
+     * included, which the next round sends back. A refusal, a
+     * `max_tokens` or a `schema_enforcement_failed` stop is never an
+     * answer, and none of its lookups run; a turn with neither an answer
      * nor a lookup is `no_answer`.
      */
     turn(key, { timeoutMs: wait = null, ...input }) {
@@ -293,7 +311,7 @@ export function createAnthropicClient({
         if (!r.ok) return r;
         const usage = usageOf(r.body);
         const stop = r.body?.stop_reason ?? null;
-        if (stop === "refusal" || stop === "max_tokens")
+        if (NOT_AN_ANSWER.has(stop))
           return { ok: false, status: r.status, code: stop, usage };
         const content = Array.isArray(r.body?.content) ? r.body.content : [];
         const uses = content.filter((c) => c?.type === "tool_use");

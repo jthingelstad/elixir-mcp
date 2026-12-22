@@ -80,14 +80,35 @@ export const PURPOSES = {
  * The leaders' drafts are read and edited before anything is sent and
  * are few, so they get the strongest writer. The Discord activity
  * editor's posts are sent unread, are many and are checked post by post,
- * so they start one step down. Change the mapping here and nowhere else.
+ * so they start one step down.
+ *
+ * Opus 5.6 took Opus 5.5's place on 2026-12-22 (Jamie). Opus 5.5 stays
+ * behind it for a key whose stored model list was read before then, or
+ * that Anthropic does not offer 5.6. Change the mapping here and nowhere
+ * else.
  */
 export const MODEL_FOR = {
-  recruit_pitch: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
-  leader_message: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
-  clan_chat: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+  recruit_pitch: [
+    "claude-opus-5-6",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+  ],
+  leader_message: [
+    "claude-opus-5-6",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+  ],
+  clan_chat: [
+    "claude-opus-5-6",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+  ],
   discord_activity: [
     "claude-sonnet-5-5",
+    "claude-opus-5-6",
     "claude-opus-5-5",
     "claude-haiku-5-5",
   ],
@@ -107,7 +128,7 @@ export function modelFor(purpose, ids = null) {
   return wanted.find((id) => reach.has(id)) ?? null;
 }
 
-/** A model's name for people: `claude-opus-5-5` reads "Claude Opus 5.5". */
+/** A model's name for people: `claude-opus-5-6` reads "Claude Opus 5.6". */
 export function modelName(id) {
   const m = /^claude-([a-z]+)-(\d+)(?:-(\d))?(?:-\d{8})?$/.exec(
     String(id ?? ""),
@@ -320,7 +341,7 @@ export function pitchFromDraft(input, current = null, { prompt = "" } = {}) {
 
 /** How hard the model thinks for a leader's draft (Claude's `effort`):
  *  the leaders read every draft, so a careful one; `medium` is also
- *  Opus 5.5's own default, set here so a model change never changes it. */
+ *  Opus 5.6's own default, set here so a model change never changes it. */
 export const DRAFT_EFFORT = "medium";
 
 /**

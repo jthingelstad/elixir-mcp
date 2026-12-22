@@ -61,7 +61,7 @@ test("anthropic: a message asks for one tool call on the clan's key, timed witho
   assert.equal(init.headers["x-api-key"], KEY);
   assert.equal(init.headers["anthropic-version"], ANTHROPIC_VERSION);
   const body = JSON.parse(init.body);
-  // Never forced: Claude Opus 5.5 refuses a forced tool_choice with a 400.
+  // Never forced: Claude Opus 5.6 refuses a forced tool_choice with a 400.
   assert.deepEqual(body.tool_choice, {
     type: "auto",
     disable_parallel_tool_use: true,
@@ -191,7 +191,7 @@ test("anthropic: the use's effort and strict tool are sent, the clan's context i
     fetch: async (url, init) => {
       seen.push(init);
       return reply(200, {
-        model: "claude-opus-5-5",
+        model: "claude-opus-5-6",
         stop_reason: "tool_use",
         usage: {
           input_tokens: 90,
@@ -205,7 +205,7 @@ test("anthropic: the use's effort and strict tool are sent, the clan's context i
   });
   const tool = { ...TOOL, strict: true };
   const r = await client.write(KEY, {
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     system: "SYSTEM WORDS",
     context: "THE CLAN\nName: Example Clan",
     prompt: "WHAT HAPPENED",
@@ -238,7 +238,7 @@ test("anthropic: the wait is 55 s, and a request may only shorten it", async () 
       fetch: async () => reply(500, {}),
     });
     const base = {
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       system: "S",
       prompt: "P",
       tool: TOOL,
@@ -254,10 +254,11 @@ test("anthropic: the wait is 55 s, and a request may only shorten it", async () 
   assert.deepEqual(waits, [55_000, 30_000, 55_000]);
 });
 
-test("anthropic: a refusal or a max_tokens stop is never an answer, even with a tool call in it", async () => {
+test("anthropic: a refusal, a max_tokens or a schema_enforcement_failed stop is never an answer, even with a tool call in it", async () => {
   for (const [stop_reason, code] of [
     ["refusal", "refusal"],
     ["max_tokens", "max_tokens"],
+    ["schema_enforcement_failed", "schema_enforcement_failed"],
   ]) {
     for (const content of [
       [],
@@ -361,6 +362,11 @@ test("anthropic: an editor's round may ask several lookups at once and gets its 
 
   next = { ...next, stop_reason: "refusal" };
   assert.equal((await round([{ role: "user", content: "x" }])).code, "refusal");
+  // The answer tool's call is still in it: never read.
+  next = { ...next, stop_reason: "schema_enforcement_failed" };
+  const broken = await round([{ role: "user", content: "x" }]);
+  assert.equal(broken.code, "schema_enforcement_failed");
+  assert.equal("answer" in broken, false);
   next = {
     ...next,
     stop_reason: "end_turn",

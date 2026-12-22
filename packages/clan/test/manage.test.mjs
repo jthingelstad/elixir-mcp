@@ -3243,7 +3243,7 @@ test("actions: a drafted entry keeps the model's words for leaders and co-leader
     kind: "drafted",
     at: new Date(NOW.getTime()).toISOString(),
     by: { tag: "#098R2R0PUL", name: "Ada", role: "leader" },
-    text: "Drafted clan-chat words in the clan's voice (claude-opus-5-5).",
+    text: "Drafted clan-chat words in the clan's voice (claude-opus-5-6).",
     detail: { draft },
   });
   const drafted = (action) => action.log.find((e) => e.kind === "drafted");
