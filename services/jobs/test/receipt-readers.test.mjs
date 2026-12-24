@@ -73,8 +73,8 @@ const PINNED = {
   ],
   "services/migrate/src/ops-analysis.mjs": [1, "the last `hours` of receipts"],
   "services/migrate/src/ops-diagnostics.mjs": [
-    11,
-    "operator diagnostics: counts by endpoint, the last 48 hours, a subject's receipts held, job dedupe, the endpoint census",
+    12,
+    "operator diagnostics: counts by endpoint, the last 48 hours, a subject's receipts held, job dedupe, the endpoint census; the unread replay, at most 27 days back",
   ],
   "services/migrate/src/ops-funnel.mjs": [
     1,
