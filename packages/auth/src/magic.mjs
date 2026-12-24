@@ -254,6 +254,43 @@ async function classifyMismatch(db, emailHash, purpose, value) {
   return "superseded";
 }
 
+/** How long after a code is used a second submit of it is still answered
+ *  as the first was (a double-submitted form, about a second apart). */
+export const REPEAT_SUBMIT_SECONDS = 15;
+
+/**
+ * A second submit of the code this flow has just used.
+ *
+ * It spends one of the code's attempts BEFORE comparing, exactly as
+ * verifyMagicCode does, so guesses after a sign-in are counted against the
+ * same limit as guesses before it. Returns the used row when the value
+ * matches and an attempt was left, otherwise null.
+ */
+export async function verifyRepeatSubmit(
+  db,
+  { emailHash, code, purpose = null, withinSeconds = REPEAT_SUBMIT_SECONDS },
+) {
+  const value = validMagicCode(code);
+  if (!value) return null;
+  const { rows } = await db.query(
+    `update magic_login
+     set attempts = attempts + 1
+     where token_hash = (
+       select token_hash from magic_login
+       where email_hash = $1 and used_at is not null
+         and used_at > now() - make_interval(secs => $3)
+         and ($4::text is null or purpose = $4)
+       order by used_at desc limit 1
+     ) and attempts < $2
+     returning code_hash, purpose, context`,
+    [emailHash, MAX_CODE_ATTEMPTS, withinSeconds, purpose],
+  );
+  const used = rows[0];
+  if (!used || !timingSafeEqualHex(sha256hex(value), used.code_hash))
+    return null;
+  return used;
+}
+
 /**
  * A code this flow burned moments ago, found by its own value.
  *
@@ -264,9 +301,9 @@ async function classifyMismatch(db, emailHash, purpose, value) {
  * completed the connection never happens. Observed 2026-09-09 08:54 and 08:55,
  * two attempts, identical shape.
  *
- * Returning the burned row lets the caller repeat its OWN successful answer
- * instead of contradicting itself. The window is short and the caller still
- * re-checks every binding on the request before acting on it.
+ * Read-only, and only for saying in the log which code a refused submit
+ * presented. The repeat of a sign-in goes through verifyRepeatSubmit, which
+ * counts the attempt.
  */
 export async function findRecentlyUsedCode(
   db,

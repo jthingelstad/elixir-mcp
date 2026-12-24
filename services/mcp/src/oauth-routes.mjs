@@ -40,6 +40,7 @@ import {
   startMagicLogin,
   verifyMagicCode,
   findRecentlyUsedCode,
+  verifyRepeatSubmit,
   authLog,
   emailRef,
   requestRef,
@@ -1097,11 +1098,13 @@ export function makeOauthRoutes({
         // connection. From the outside it looked like the code was refused;
         // from the logs it was accepted and then contradicted.
         //
-        // So a duplicate repeats the first answer rather than denying it.
-        // Nothing is trusted from the replay itself: every binding below is
-        // re-checked against this request, the window is two minutes, and the
-        // auth code minted is single-use like any other, so whichever
-        // navigation wins, exactly one code is redeemable.
+        // So a duplicate repeats the first answer rather than denying it:
+        // the client is sent back with a code, as the first submit was.
+        // Nothing is trusted from the repeat itself. Every binding below is
+        // re-checked against this request, the window is seconds
+        // (REPEAT_SUBMIT_SECONDS), the repeat spends one of the code's
+        // attempts like any other try, and it signs nobody in to the site:
+        // only the first submit sets the session.
         let ctx = verified.ok ? verified.row.context : null;
         let replayed = false;
         if (
@@ -1109,7 +1112,7 @@ export function makeOauthRoutes({
           (verified.reason === "no_live_code" ||
             verified.reason === "already_used")
         ) {
-          const prior = await findRecentlyUsedCode(db, {
+          const prior = await verifyRepeatSubmit(db, {
             emailHash: hash,
             code: form.code,
             purpose: "oauth",
@@ -1230,7 +1233,7 @@ export function makeOauthRoutes({
           account,
           hash,
           boundScope: ctx.scope,
-          how: "code",
+          how: replayed ? "repeat" : "code",
         });
       }
       return html(400, page("Elixir", "<h1>Bad request</h1>"));
