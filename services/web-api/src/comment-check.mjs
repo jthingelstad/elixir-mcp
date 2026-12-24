@@ -228,12 +228,17 @@ export async function monthSpend(db) {
   return Number(rows[0].usd);
 }
 
+/** The spend is always kept. The refused words are kept only while their
+ *  author still has an account: the model can answer after they left. */
 async function logCheck(db, row) {
   await db.query(
     `insert into comment_check
        (account_id, item_id, verdict, stage, category, model,
         input_tokens, output_tokens, cost_usd, body, kind)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+             case when exists (select 1 from account
+                                where account_id = $1 and status = 'approved')
+                  then $10::text end, $11)`,
     [
       row.accountId,
       row.itemId,

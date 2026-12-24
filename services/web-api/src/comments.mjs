@@ -164,7 +164,8 @@ async function openOwners(db, readerId, ownerIds) {
     [readerId, owners],
   );
   const iFollow = new Set(follows.map((r) => r.id));
-  // The owner follows the reader, the same two ways.
+  // The owner follows the reader, the same two ways. A player the reader
+  // only claimed is not theirs: its followers follow someone else.
   const { rows: back } = await db.query(
     `select account_id as id from account_follow
       where followed_account_id = $1 and account_id = any($2::uuid[])
@@ -172,6 +173,7 @@ async function openOwners(db, readerId, ownerIds) {
      select f.account_id from claim f
        join claim me on me.player_tag = f.player_tag and me.account_id = $1
                     and (me.is_primary or me.relationship in ('primary', 'alt'))
+                    and me.status = 'verified'
       where f.relationship = 'friend' and not f.is_primary
         and f.account_id = any($2::uuid[])`,
     [readerId, owners],

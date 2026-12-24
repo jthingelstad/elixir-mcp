@@ -17,6 +17,8 @@ import {
   pooledUsage,
   setRelationship,
   markVerified,
+  followAccountLinked,
+  linkAfterFollow,
   VERIFIED_ELSEWHERE,
 } from "../src/index.mjs";
 import {
@@ -1129,4 +1131,56 @@ test("slots: a free follow whose reason goes away keeps recording and starts cou
     (await addPlayer(db, capped, { tag: "#0CR", via: "test" })).ok,
     true,
   );
+});
+
+test("a follow in flight when a block lands does not outlive it", async () => {
+  // BOB verified C. ALICE's follow has passed its block check when BOB's
+  // block, and the follows it ends, commit.
+  await addPlayer(db, bob, { tag: C, via: "test", makePrimary: true });
+  await db.query(
+    `update claim set status = 'verified', verified_at = now()
+      where account_id = $1 and player_tag = $2`,
+    [bob.accountId, C],
+  );
+  await addPlayer(db, alice, { tag: A, via: "test", makePrimary: true });
+  const racing = () => {
+    let done = false;
+    return {
+      query: async (sql, args) => {
+        if (sql === "begin" && !done) {
+          done = true;
+          await db.query(
+            "insert into account_block(account_id, blocked_account_id) values ($1,$2)",
+            [bob.accountId, alice.accountId],
+          );
+        }
+        return db.query(sql, args);
+      },
+    };
+  };
+  const left = async () =>
+    (
+      await db.query(
+        `select 'account' as kind from account_follow where account_id = $1
+         union all
+         select player_tag from claim
+          where account_id = $1 and relationship = 'friend'`,
+        [alice.accountId],
+      )
+    ).rows;
+  const r = await followAccountLinked(racing(), alice, bob.accountId, {
+    via: "test",
+  });
+  assert.equal(r.error, "not_found");
+  assert.deepEqual(await left(), []);
+
+  // The other door: the player follow committed, then the block.
+  await db.query("delete from account_block");
+  await addPlayer(db, alice, { tag: C, via: "test", follow: true });
+  await db.query(
+    "insert into account_block(account_id, blocked_account_id) values ($1,$2)",
+    [bob.accountId, alice.accountId],
+  );
+  assert.equal(await linkAfterFollow(db, alice, C, { via: "test" }), null);
+  assert.deepEqual(await left(), []);
 });

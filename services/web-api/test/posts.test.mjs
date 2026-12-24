@@ -746,6 +746,24 @@ test("a post about nothing in the record never reaches the record's timeline, wh
   assert.deepEqual(files, []);
 });
 
+test("a post's author is blocked by its id only where the reader can see it", async () => {
+  const {
+    rows: [hidden],
+  } = await scratch.db.query(
+    `insert into account_post (item_id, account_id, player_tag, body)
+     values ('tl_0000000000000000b10e', $1, $2, 'for my followers')
+     returning post_id::text as id`,
+    [AUTHOR, A],
+  );
+  const body = { post_id: hidden.id };
+  const r = await call(STRANGER, "POST", "/api/me/blocks", body);
+  assert.equal(r.statusCode, 404, r.body);
+  assert.ok(!r.body.includes(A));
+  await scratch.db.query("delete from account_post where post_id = $1", [
+    hidden.id,
+  ]);
+});
+
 test("a post is 500 characters at most, longer than a comment", async () => {
   await forget(CLANMATE);
   await aMinuteLater(CLANMATE);

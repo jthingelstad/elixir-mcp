@@ -419,3 +419,43 @@ test("a queued Drop game reaches only its player's audience and retries never do
     }
   }
 });
+
+test("a block either way hides the account's place on its page", async () => {
+  const { db } = scratch;
+  const pk = `place#${V}`;
+  await db.query("insert into clan_state(pk, body) values ($1, $2)", [
+    pk,
+    {
+      pk,
+      player_tag: V,
+      account_id: MAIN,
+      country: "US",
+      region: "MN",
+      city: null,
+      set_at: "2026-11-05T00:00:00.000Z",
+    },
+  ]);
+  const placeFor = async (reader) => {
+    const r = await call(reader, "GET", `/api/accounts/${pageIds.get(MAIN)}`);
+    assert.equal(r.statusCode, 200, r.body);
+    return data(r).account.place;
+  };
+  assert.equal((await placeFor(THIRD)).region, "MN");
+  for (const [a, b] of [
+    [MAIN, THIRD],
+    [THIRD, MAIN],
+  ]) {
+    await db.query(
+      "insert into account_block(account_id, blocked_account_id) values ($1,$2)",
+      [a, b],
+    );
+    assert.equal(await placeFor(THIRD), null);
+    assert.equal(
+      (await placeFor(MAIN)).region,
+      "MN",
+      "their own page keeps it",
+    );
+    await db.query("delete from account_block where account_id = $1", [a]);
+  }
+  await db.query("delete from clan_state where pk = $1", [pk]);
+});

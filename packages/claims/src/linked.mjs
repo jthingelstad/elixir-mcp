@@ -202,7 +202,12 @@ export async function followAccountLinked(
   const readerId = account.accountId;
   if (!(await isPerson(db, readerId))) return { error: "not_entitled" };
   const wrote = await writeAccountFollow(db, readerId, ownerId, via);
-  if (wrote.error) return wrote;
+  if (wrote.error) {
+    // The player follow behind `first` committed before this check.
+    if (first && (await blockedEitherWay(db, readerId, ownerId)))
+      await endBlockedFollow(db, readerId, ownerId);
+    return wrote;
+  }
   const followed = [];
   const skipped = [];
   // The players the reader already follows (or is) need nothing.
@@ -213,8 +218,21 @@ export async function followAccountLinked(
   }
   // A close friend's link keeps one mark (close.mjs).
   if (followed.length || first) await settleCloseLink(db, readerId, ownerId);
+  // A block made while this ran ends it. The block commits first and ends
+  // follows second (blocks.mjs), so either it ends the rows above or this
+  // read sees it: a follow never outlives a block it raced.
+  if (await blockedEitherWay(db, readerId, ownerId)) {
+    await endBlockedFollow(db, readerId, ownerId);
+    return { error: "not_found" };
+  }
   return { ok: true, account_added: wrote.added, followed, skipped };
 }
+
+const endBlockedFollow = (db, readerId, ownerId) =>
+  unfollowAccountLinked(db, { accountId: readerId }, ownerId, {
+    via: "block",
+    quiet: true,
+  });
 
 /**
  * Stop following an account: the account follow and each follow of its
