@@ -94,17 +94,6 @@ export const SHELL_SIGNED_OUT: { key: string; label: string; path: string }[] =
 /** The footer's links, in order, on every surface. */
 export const SHELL_FOOT: { label: string; path: string }[] = manifest.foot;
 
-/** One recorded battle's public page, shown to somebody with no record
- *  yet so they can see what Elixir keeps before signing up: the home
- *  page and signed-out Stats link it. A battle of the maintainer's own
- *  player (King Thing #20JJJ2CCRU, a war win on 2026-10-01); recorded
- *  history is kept indefinitely, so the link stays good. Change it here,
- *  the one place both halves read. */
-export const SHELL_SAMPLE_BATTLE: { label: string; path: string } = {
-  label: manifest.sampleBattle.label,
-  path: manifest.sampleBattle.path,
-};
-
 /** An href with Elixir's origin taken off, for a surface that is on the
  *  origin already (the app, the static site). */
 export function onOrigin(href: string): string {

@@ -86,10 +86,6 @@
     "path": "/settings/profile",
     "icon": "user-round"
   },
-  "sampleBattle": {
-    "label": "See a recorded battle",
-    "path": "/battle/69dcc4e93f15"
-  },
   "createAccount": {
     "label": "Create account",
     "path": "/signin?signup"

@@ -60,9 +60,8 @@ test.describe("Stats signed out", () => {
     await expect(
       page.getByRole("link", { name: "How Stats works" }),
     ).toHaveAttribute("href", "/docs/ladder");
-    await expect(
-      page.getByRole("link", { name: "See a recorded battle" }),
-    ).toHaveAttribute("href", /^\/battle\/[0-9a-f]{12}$/);
+    // A battle page is for signed-in players, so the invite links none.
+    await expect(page.locator('a[href^="/battle/"]')).toHaveCount(0);
     await accessible(page, "stats invite");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByLabel("Email", { exact: true })).toBeVisible();

@@ -1788,16 +1788,14 @@ test(
 );
 
 test(
-  "the home page shows a recorded battle beside its signup",
+  "the home page links no battle page to a signed-out visitor",
   { skip },
   () => {
-    // One battle, named once in the kit's shell manifest, in the gate's
-    // signed-out footnote: a shared battle opens without an account.
+    // A battle page answers 404 to anyone signed out, so the gate's
+    // footnote says who a battle link opens for and links none.
     const html = read("index.html");
-    assert.match(
-      html,
-      /<a href="\/battle\/[0-9a-f]{12}">See a recorded battle<\/a>/,
-    );
+    assert.doesNotMatch(html, /href="\/battle\//);
+    assert.match(html, /Battle links open for signed-in\s+players/);
   },
 );
 
