@@ -222,6 +222,63 @@ test("a new address gets an account only once its code is proved, then is author
   const again = await codeStep(email, mail.code, q, ip);
   assert.equal(again.statusCode, 303, again.body);
   assert.equal(welcomes.length, welcomed, "one welcome");
+  assert.match(
+    new URL(again.headers.location).searchParams.get("code"),
+    /^eac_/,
+    "the client is sent back with a code, as the first submit was",
+  );
+  // Only the first submit signs the browser in to the site.
+  assert.equal(again.headers["set-cookie"], undefined, "no second session");
+  const { rows: sessions } = await db.query(
+    `select count(*)::int as n from session where account_id = $1`,
+    [account.account_id],
+  );
+  assert.equal(sessions[0].n, 1, "one session for one sign-in");
+});
+
+test("a used code is repeated only for seconds, and each try spends an attempt", async () => {
+  const email = "repeat-window@example.com";
+  const ip = nextIp();
+  const q = ask();
+  const { mail } = await emailStep(email, q, ip);
+  const done = await codeStep(email, mail.code, q, ip);
+  assert.equal(done.statusCode, 303, done.body);
+  const wrongCode = mail.code === "000000" ? "111111" : "000000";
+  const attempts = async () =>
+    (
+      await db.query(
+        `select attempts from magic_login
+         where email_hash = $1 and used_at is not null
+         order by used_at desc limit 1`,
+        [emailHash(email)],
+      )
+    ).rows[0].attempts;
+
+  // A guess after the sign-in is refused and counted like any other try.
+  const before = await attempts();
+  const guess = await codeStep(email, wrongCode, q, ip);
+  assert.equal(guess.statusCode, 400);
+  assert.equal(guess.headers?.["set-cookie"], undefined);
+  assert.equal(await attempts(), before + 1, "the guess spent an attempt");
+
+  // Once the attempts are spent, even the right code is not repeated.
+  for (let i = 0; i < 6; i++) await codeStep(email, wrongCode, q, ip);
+  const spent = await codeStep(email, mail.code, q, ip);
+  assert.equal(spent.statusCode, 400, "no repeat once attempts are spent");
+
+  // And after the window, a fresh used code is not repeated at all.
+  const q2 = ask();
+  const { mail: second } = await emailStep(email, q2, ip);
+  const ok = await codeStep(email, second.code, q2, ip);
+  assert.equal(ok.statusCode, 303, ok.body);
+  await db.query(
+    `update magic_login set used_at = used_at - interval '16 seconds'
+     where email_hash = $1`,
+    [emailHash(email)],
+  );
+  const late = await codeStep(email, second.code, q2, ip);
+  assert.equal(late.statusCode, 400, "a late repeat is refused");
+  assert.equal(late.headers?.["set-cookie"], undefined, "and signs nobody in");
 });
 
 test("an unticked news box opens the account without product news", async () => {
