@@ -159,6 +159,24 @@ export function vapidFromSecret(getSecret) {
   };
 }
 
+/** A kind's Topic (RFC 8030 §5.4: at most 32 base64url characters). Apple
+ *  decodes it and answers 400 to a text no bytes encode to, which is any
+ *  whose length is one more than a multiple of four: `close-friends` (13)
+ *  and `followers` (9) sent as plain words never reached an Apple device,
+ *  so the kind is encoded rather than spelled. */
+export const pushTopic = (kind) => b64u(Buffer.from(kind));
+
+/** Why a push service refused, for the log: Apple's `reason`, a bounded
+ *  word, or null. Never any other part of the answer. */
+async function refusalReason(res) {
+  try {
+    const { reason } = JSON.parse(await res.text());
+    return /^[A-Za-z]{1,40}$/.test(reason) ? reason : null;
+  } catch {
+    return null;
+  }
+}
+
 /** One web-push/ object, checked: what the jobs drain wrote. */
 export function checkPushMessage(msg) {
   if (!msg || msg.v !== 1) return null;
@@ -255,7 +273,7 @@ export function createWebPushWorker({
           Urgency: "normal",
           // One per kind: a newer notice of a kind replaces an undelivered
           // older one on the device's push service.
-          Topic: msg.notice.kind.replace(/_/g, "-"),
+          Topic: pushTopic(msg.notice.kind),
           "Content-Type": "application/octet-stream",
           "Content-Encoding": "aes128gcm",
         },
@@ -288,6 +306,7 @@ export function createWebPushWorker({
       msg.notice.kind,
       msg.notice.notice_id,
       status,
+      (await refusalReason(res)) ?? "no_reason",
     );
     await done(obj, { ...base, outcome: "failed" });
   };
