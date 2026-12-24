@@ -10,7 +10,9 @@
  *  - `POST /api/me/comment-reports` `{ id, reason }`.
  *  - `GET` / `PUT /api/me/comment-setting` `{ who }`.
  *  - `GET /api/me/blocks`, `POST /api/me/blocks` `{ account_id }` or
- *    `{ player_tag }` or `{ comment_id }`, `DELETE /api/me/blocks/<page id>`.
+ *    `{ player_tag }`, or `{ comment_id, subjects, item }` or
+ *    `{ post_id }` for one the reader can see now,
+ *    `DELETE /api/me/blocks/<page id>`.
  *  - Admin: `GET /api/admin/comments`, `POST /api/admin/comments/remove`
  *    `{ id }`, `POST /api/admin/comments/dismiss` `{ id }`,
  *    `POST /api/admin/comment-suspensions` `{ account_id, days }`.
@@ -45,7 +47,7 @@ import {
   setCommentSetting,
   suspendCommenting,
 } from "../comments.mjs";
-import { postQueue } from "../posts.mjs";
+import { postQueue, visiblePost } from "../posts.mjs";
 import { json } from "../http.mjs";
 import { writeByOf } from "../deadline.mjs";
 import { readConversations, conversationCursors } from "../conversations.mjs";
@@ -330,25 +332,46 @@ export function commentsRoutes({
         // A post's author (2026-11-17), as a comment's. A post about a
         // battle is drawn with posts off too (0292), so its author can be
         // blocked from it either way; a plain post's only while posts are
-        // on (Codex on #1117).
+        // on (Codex on #1117). Only one the reader may read now, as a
+        // report asks: the answer names its author, and ids are sequential.
         const id = String(body.post_id);
         if (/^[1-9][0-9]{0,18}$/.test(id)) {
           const { rows } = await db.query(
-            `select account_id from account_post
-              where post_id = $1::bigint
-                and (battle_id is not null or $2::boolean)`,
-            [id, posts === true],
+            `select account_id, item_id from account_post
+              where post_id = $1::bigint and status = 'visible'`,
+            [id],
           );
-          target = rows[0]?.account_id ?? null;
+          if (
+            rows[0] &&
+            (await visiblePost(
+              db,
+              account.accountId,
+              rows[0].item_id,
+              await subjectsFor(db, account.accountId),
+              { plain: posts === true, open: true },
+            ))
+          )
+            target = rows[0].account_id;
         }
       } else if (body?.comment_id != null) {
         const id = String(body.comment_id);
         if (/^[1-9][0-9]{0,18}$/.test(id)) {
           const { rows } = await db.query(
-            `select account_id from timeline_comment where comment_id = $1::bigint`,
+            `select account_id, item_id, subject_tag from timeline_comment
+              where comment_id = $1::bigint and status = 'visible'`,
             [id],
           );
-          target = rows[0]?.account_id ?? null;
+          if (
+            rows[0] &&
+            (await feedItem(
+              db,
+              account,
+              rows[0].item_id,
+              [rows[0].subject_tag, ...tagsOf(body?.subjects)],
+              body?.item ?? null,
+            ))
+          )
+            target = rows[0].account_id;
         }
       }
       const out = await blockAccount(db, account, target);

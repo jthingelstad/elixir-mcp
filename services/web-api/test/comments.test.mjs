@@ -46,6 +46,7 @@ const R = "#0LCVJ8YR"; // READER's primary, verified
 const F = "#0UVC8J9R"; // FAN's primary, verified
 const S = "#0PJ8LQ2Y"; // SPAMMER's primary, verified
 const U = "#0QYC9U2P"; // UNVERIFIED's primary, claimed only
+const LENT = "#0J0RVYRR"; // claimed by FAN for one test, never verified
 
 let scratch, handler, offHandler, cappedHandler;
 let OWNER, READER, FAN, SPAMMER, UNVERIFIED, ADMIN;
@@ -416,6 +417,17 @@ test("the owner's setting decides who may comment", async () => {
   });
   assert.equal(data(await list(READER)).open, true);
   assert.equal(data(await list(FAN)).open, false);
+  // A player FAN only claimed is not theirs: the owner following it is
+  // following someone else.
+  await scratch.db.query(
+    "insert into player(player_tag,name) values ($1,'Lent') on conflict do nothing",
+    [LENT],
+  );
+  await follow(OWNER, LENT);
+  await claim(FAN, LENT, "alt");
+  assert.equal(data(await list(FAN)).open, false);
+  assert.equal(data(await post(FAN, "let me in")).error, "not_open");
+  await scratch.db.query("delete from claim where player_tag = $1", [LENT]);
   await set("followers");
   assert.equal(data(await list(FAN)).open, true);
 });
@@ -441,6 +453,20 @@ test("reports: two hide a comment, the reporter stops seeing it at once, the aut
       })
     ).statusCode,
     404,
+  );
+  // Nor may they block its author by the id: the answer lists the block
+  // with the author's page and player.
+  for (const body of [
+    { comment_id: mine.id },
+    { comment_id: mine.id, subjects: [V] },
+  ])
+    assert.equal(
+      (await call(outsider, "POST", "/api/me/blocks", body)).statusCode,
+      404,
+    );
+  assert.deepEqual(
+    data(await call(outsider, "GET", "/api/me/blocks")).blocks,
+    [],
   );
   assert.equal((await report(READER)).statusCode, 404, "never your own");
   assert.equal((await report(FAN)).statusCode, 200);
@@ -835,6 +861,22 @@ test("the model's wait is 12 s, inside the request's deadline, and silence answe
   );
   assert.equal(await stored(WAIT), 0);
   await quiet.close();
+});
+
+test("a refusal that lands after its author left keeps the spend and not the words", async () => {
+  const LEAVER = await commenter("cm-leaver", "#0JVRYLGG");
+  next = async () => {
+    await scratch.db.query(
+      "update account set status = 'disabled' where account_id = $1",
+      [LEAVER],
+    );
+    return { allow: false, category: "harassment" };
+  };
+  await post(LEAVER, "words from someone who left");
+  const [row] = await checks(LEAVER);
+  assert.equal(row.verdict, "refuse");
+  assert.ok(Number(row.cost) > 0);
+  assert.equal(row.body, null);
 });
 
 test("nothing is stored on a refusal, an error, a pause or a pass that lands too late", async () => {

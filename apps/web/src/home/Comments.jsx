@@ -426,7 +426,13 @@ function CommentRow({ c, it, id, fresh = false }) {
             title={`Block ${name}?`}
             body="You won't see each other's comments, and they can't comment on your play or cheer it. Any follows between you end. They won't be told. Battles and player pages stay as they are."
             confirm="Block"
-            run={() => api.block({ comment_id: c.id })}
+            run={() =>
+              api.block({
+                comment_id: c.id,
+                item: it.item_ref,
+                subjects: itemSubjects(it),
+              })
+            }
             onDone={(out) => {
               if (out?.ok) changed(it.id, { everything: true });
             }}

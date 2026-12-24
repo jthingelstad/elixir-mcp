@@ -22,6 +22,7 @@
  */
 import { readOwnedPlaces } from "@elixir-mcp/auth/clan-context";
 import {
+  blockedEitherWay,
   followAccountLinked,
   linkedTagsToFollow,
   unfollowAccountLinked,
@@ -274,7 +275,11 @@ export async function readAccountPage(
         verified_player: players.some((p) => p.state === "verified"),
         discord: account.discord === true,
       },
-      place: await placeOf(db, players),
+      // A block works both ways, the player map included (DECISIONS, "A
+      // block is silent and works both ways"). Null reads as no place set.
+      place: (await blockedEitherWay(db, reader.accountId, account.account_id))
+        ? null
+        : await placeOf(db, players),
       follows: await followsOf(db, account.account_id),
       followers: counts.followers,
       following_accounts: counts.following,
