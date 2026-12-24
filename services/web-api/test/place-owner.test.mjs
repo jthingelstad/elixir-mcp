@@ -114,7 +114,7 @@ function socialFor(key) {
   return createSocialService({
     ledger: createPostgresLedger(scratch.db),
     geo,
-    ownedPlaces: (tags) => readOwnedPlaces(scratch.db, tags),
+    ownedPlaces: (tags) => readOwnedPlaces(scratch.db, tags, acct[key]),
     accountId: acct[key],
   });
 }
@@ -281,6 +281,29 @@ test("a row with no owner stamp is nobody's place, even under a claim verified b
   assert.ok(!(await mapTags("reader")).includes(T.unstamped));
   assert.ok(!(await playerMapTags("reader")).includes(T.unstamped));
   assert.equal((await near("c")).place, null);
+});
+
+test("a block either way hides two clanmates from each other on the clan map, and from nobody else", async () => {
+  const on = async (key, tag) => (await mapTags(key)).includes(tag);
+  assert.ok(await on("a", T.reader));
+  assert.ok(await on("reader", T.kept));
+  await scratch.db.query(
+    `insert into account_block(account_id, blocked_account_id) values ($1, $2)`,
+    [acct.a, acct.reader],
+  );
+  try {
+    assert.ok(!(await on("a", T.reader)), "the one who blocked");
+    assert.ok(!(await on("reader", T.kept)), "the one blocked");
+    // Each still sees their own pin and place; the rest of the clan both.
+    assert.ok(await on("a", T.kept));
+    assert.ok(await on("reader", T.reader));
+    assert.ok(await socialFor("a").myPlace(await person("a")));
+    assert.ok(await on("b", T.kept));
+    assert.ok(await on("b", T.reader));
+  } finally {
+    await scratch.db.query(`delete from account_block`);
+  }
+  assert.ok(await on("a", T.reader), "unblocking brings the pin back");
 });
 
 test("the owned-places read is one statement, by key", async () => {

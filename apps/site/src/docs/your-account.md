@@ -358,6 +358,9 @@ signed in to Elixir on the **player map** and in
 you with a Follow button. There is nothing to choose; the picker and
 Your place both say so. To stop showing it anywhere, remove your place.
 
+If you and another player have a block, you don't see each other on the
+clan map, the player map or in Near you. Everyone else still sees you both.
+
 With players in more than one clan, each of those clans' maps shows it
 when its leaders have the map on. The player map and Near you show your
 place as you picked it, never closer, beside your verified player's game

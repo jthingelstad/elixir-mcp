@@ -6,6 +6,7 @@
  * too, under one rule: a place belongs to the claim that wrote it
  * (`placeOwnedBy`), for Clan's own view and clan map (`readOwnedPlaces`),
  * the player map and Near you. */
+import { blockedSql } from "@elixir-mcp/claims";
 import { ELIXIR_ORIGIN } from "@elixir-mcp/contracts";
 import {
   DIRECTORY_POLICY_FIELDS,
@@ -304,6 +305,8 @@ const placeOwnedBy = (s, c) =>
 // order (as the ledger's getMany): the place under the tag's verified own
 // claim, when that claim wrote it. A tag with no such claim, or whose row
 // another claim wrote, has none.
+// With a reader ($2), a tag whose owner is in a block with them, either
+// way, has none either.
 const OWNED_PLACES_SQL = `
 select s.body
   from unnest($1::text[]) with ordinality as t(tag, ord)
@@ -313,6 +316,7 @@ select s.body
      where c.player_tag = t.tag
        and ${ownClaim("c")}
        and ${placeOwnedBy("s", "c")}
+       and not ${blockedSql("$2::uuid", "c.account_id")}
      limit 1) s
  order by t.ord`;
 
@@ -327,10 +331,12 @@ const placeItem = (body) =>
  * wrote (`placeOwnedBy`), in the tags' order, absent ones left out. The
  * only read of `place#` rows by tag: Clan's own view and picker, its clan
  * map, the passport's "has a place" and its legacy check read through it.
+ * `readerId` is the account that will see them, when it is not certain to
+ * be the owner: a block either way hides the place (Jamie, 2026-12-24).
  */
-export async function readOwnedPlaces(db, tags) {
+export async function readOwnedPlaces(db, tags, readerId = null) {
   if (!tags?.length) return [];
-  const { rows } = await db.query(OWNED_PLACES_SQL, [tags]);
+  const { rows } = await db.query(OWNED_PLACES_SQL, [tags, readerId]);
   return rows.map((r) => placeItem(r.body));
 }
 

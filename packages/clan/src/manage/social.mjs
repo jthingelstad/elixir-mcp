@@ -28,6 +28,9 @@
  *   (`readOwnedPlaces`): a row under a tag whose verified claim another
  *   account now holds, or that ended, is no place. A tag that moves never
  *   shows its former owner's place to its new owner or on a clan map.
+ * - Two people with a block, either way, don't see each other on the clan
+ *   map; everyone else sees both (Jamie, 2026-12-24). `ownedPlaces` leaves
+ *   those rows out for the person reading.
  */
 
 import { ManageError } from "./error.mjs";
