@@ -19,9 +19,11 @@ import {
   createWebPushWorker,
   outboxObjectReader,
   encryptPayload,
+  pushTopic,
   vapidFromSecret,
   vapidSigner,
 } from "../src/web-push.mjs";
+import { PUSH_KINDS } from "@elixir-mcp/contracts";
 
 const RFC = {
   plaintext: "When I grow up, I want to be a watermelon",
@@ -233,7 +235,10 @@ test("a message names a push service and a path on Elixir, or it is refused", ()
   );
 });
 
-function harness(d, { status = 201, enabled = true, throws = null } = {}) {
+function harness(
+  d,
+  { status = 201, enabled = true, throws = null, body = "" } = {},
+) {
   const pair = vapidPair();
   const sent = [];
   const receipts = [];
@@ -248,7 +253,7 @@ function harness(d, { status = 201, enabled = true, throws = null } = {}) {
     fetchImpl: async (url, init) => {
       if (throws) throw throws;
       sent.push({ url, init });
-      return { status };
+      return { status, text: async () => body };
     },
   });
   return { worker, sent, receipts, deleted };
@@ -264,7 +269,7 @@ test("worker: sends the encrypted notice, receipts it, deletes the object", asyn
   const { url, init } = h.sent[0];
   assert.equal(url, "https://fcm.googleapis.com/fcm/send/abc");
   assert.equal(init.headers["Content-Encoding"], "aes128gcm");
-  assert.equal(init.headers.Topic, "cheers");
+  assert.equal(init.headers.Topic, pushTopic("cheers"));
   assert.match(init.headers.Authorization, /^vapid t=/);
   assert.deepEqual(JSON.parse(decrypt(init.body, d.uaPrivate, d.auth)), NOTICE);
   assert.deepEqual(h.receipts, [
@@ -278,6 +283,37 @@ test("worker: sends the encrypted notice, receipts it, deletes the object", asyn
   assert.deepEqual(h.deleted, [OBJ.key]);
   // The receipt never carries the endpoint.
   assert.doesNotMatch(JSON.stringify(h.receipts), /googleapis/);
+});
+
+test("every kind's Topic is base64url a push service can decode", () => {
+  // Apple answered 400 to `close-friends` and `followers`, whose lengths no
+  // bytes encode to, from 2026-11-17 to 2026-12-24.
+  const topics = PUSH_KINDS.map(pushTopic);
+  for (const topic of topics) {
+    assert.match(topic, /^[A-Za-z0-9_-]{1,32}$/);
+    assert.notEqual(topic.length % 4, 1);
+    assert.equal(Buffer.from(topic, "base64url").toString("base64url"), topic);
+  }
+  assert.equal(new Set(topics).size, PUSH_KINDS.length);
+});
+
+test("worker: a refusal logs the push service's reason, and nothing else it said", async (t) => {
+  const lines = [];
+  t.mock.method(console, "error", (...a) => lines.push(a.join(" ")));
+  const d = device();
+  for (const [body, want] of [
+    ['{"reason":"BadWebPushTopic"}', "BadWebPushTopic"],
+    ['{"reason":"see https://example.com/x"}', "no_reason"],
+    ["<html>", "no_reason"],
+  ]) {
+    const h = harness(d, { status: 400, body });
+    await h.worker(OBJ);
+    assert.equal(h.receipts[0].outcome, "failed");
+    assert.equal(
+      lines.at(-1),
+      `push_refused cheers ${NOTICE.notice_id} 400 ${want}`,
+    );
+  }
 });
 
 test("worker: 410 is gone, 429 retries then gives up, 400 is refused, off sends nothing", async () => {
