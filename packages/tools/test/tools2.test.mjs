@@ -1809,6 +1809,13 @@ test("a window on bp.battle_time answers what a window on b.battle_time answered
     [OBSERVER, from, to],
   );
   assert.equal(perf.body.window.battles, own.n);
+  // The total says how many of its rows are defenses, so the two tools'
+  // counts reconcile from the answer itself (2026-12-24).
+  const said = /total_count includes (\d+) boat defenses?/.exec(
+    q.body.notes.join(" "),
+  );
+  assert.equal(Number(said?.[1] ?? 0), old.n - own.n);
+  assert.ok(old.n > own.n, "the window holds a boat defense");
 });
 
 test("forms are decoded, never ordinal: collection, catalog, in-game max level", async () => {

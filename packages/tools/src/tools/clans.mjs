@@ -333,7 +333,7 @@ async function clanScores(db, clanTag) {
 }
 
 const CLAN_SCORE_NOTE =
-  "clan_score is the game's own clan score, not the sum of member trophies; clan_war_trophies is the game's observed war trophy count. Both as of scores_observed_at, the newest roster read.";
+  "clan_score is the game's own clan score, not the sum of member trophies; clan_war_trophies is the game's observed war trophy count. Both as of scores_observed_at, the roster read that last saw one of these clan figures change; later reads that found them the same do not move it.";
 
 export const clansTools = {
   clans_standings: {
