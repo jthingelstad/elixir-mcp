@@ -45,7 +45,8 @@ star them for your circle. **Unfriend** returns them to Clanmate while you
 still share a clan. When Elixir sees either player leave, the Clanmate connection
 ends. A friendship you chose carries on across clans.
 
-Blocking an Elixir member hides the connection in both directions. After
+Blocking an Elixir member hides the connection in both directions, and
+neither of you sees the other on your clan's map. After
 unblocking, the current roster decides whether you are clanmates again.
 
 ## Find

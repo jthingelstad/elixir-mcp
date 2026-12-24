@@ -525,11 +525,12 @@ export function createClanRequest({
       recruit: createRecruitService({ ledger, record, model }),
       scout: createScout({ record }),
       // Places are read under Elixir's ownership rule and stamped with
-      // the person who saves them (2026-11-14).
+      // the person who saves them (2026-11-14), and a block either way
+      // hides one from the other (2026-12-24).
       social: createSocialService({
         ledger,
         geo: diskGeo(),
-        ownedPlaces: (tags) => readOwnedPlaces(db, tags),
+        ownedPlaces: (tags) => readOwnedPlaces(db, tags, account.accountId),
         accountId: account.accountId,
       }),
       memberActivity: createMemberActivity({
