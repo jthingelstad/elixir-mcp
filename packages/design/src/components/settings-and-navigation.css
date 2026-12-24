@@ -195,6 +195,18 @@
   margin-left: var(--s-2);
   font-weight: 400;
 }
+/* Settings › Profile's own rows. A panel has no padding of its own, so each
+   row in it brings the inset its headings have. */
+.st-page .kit-passport__who {
+  padding: var(--s-3) var(--s-4) 0;
+}
+.st-page .kit-passport-row,
+.st-page .kit-panel > .kit-tiny {
+  padding-inline: var(--s-4);
+}
+.st-handle .kit-form {
+  padding: var(--s-2) var(--s-4) var(--s-3);
+}
 /* Settings › Profile's Your place (2026-11-14). */
 .st-place {
   display: grid;
