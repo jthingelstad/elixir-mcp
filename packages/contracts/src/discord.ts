@@ -33,7 +33,12 @@ export interface DiscordWebhook {
 /** A pasted webhook in its one canonical spelling, or null. */
 export function parseDiscordWebhook(input: unknown): DiscordWebhook | null {
   if (typeof input !== "string") return null;
-  const m = WEBHOOK_URL.exec(input.trim().replace(/\/+$/, ""));
+  // Trailing slashes go, walked from the end: a pattern anchored at the
+  // end is tried from every character of a long run.
+  const pasted = input.trim();
+  let end = pasted.length;
+  while (end > 0 && pasted.charAt(end - 1) === "/") end -= 1;
+  const m = WEBHOOK_URL.exec(pasted.slice(0, end));
   if (!m) return null;
   const id = m[1] ?? "";
   const token = m[2] ?? "";

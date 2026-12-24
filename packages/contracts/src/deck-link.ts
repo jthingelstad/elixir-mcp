@@ -22,6 +22,8 @@
 
 /** The game's link host. */
 const HOST = "link.clashroyale.com";
+/** The host as a pattern: its dots are dots. */
+const HOST_RE = "link\\.clashroyale\\.com";
 
 /** A language segment in the web forms: `en`, `pt`, `zh-hant`. */
 const LANG = "[a-z]{2}(?:[-_][a-z]{2,4})?";
@@ -31,8 +33,8 @@ const LANG = "[a-z]{2}(?:[-_][a-z]{2,4})?";
  *  whitespace. */
 const LINK_IN_TEXT = new RegExp(
   [
-    `https?://${HOST.replace(/\./g, "\\.")}/(?:${LANG}/?)?\\?clashroyale(?::|%3A)(?://|%2F%2F)copyDeck(?:\\?|%3F)\\S+`,
-    `https?://${HOST.replace(/\./g, "\\.")}/deck/${LANG}/?\\?\\S+`,
+    `https?://${HOST_RE}/(?:${LANG}/?)?\\?clashroyale(?::|%3A)(?://|%2F%2F)copyDeck(?:\\?|%3F)\\S+`,
+    `https?://${HOST_RE}/deck/${LANG}/?\\?\\S+`,
     `clashroyale://copyDeck\\?\\S+`,
   ].join("|"),
   "gi",
@@ -66,16 +68,13 @@ function deckQuery(link: string): string | null {
     const head = raw.slice(0, app.index);
     if (
       head &&
-      !new RegExp(
-        `^https?://${HOST.replace(/\./g, "\\.")}/(?:${LANG}/?)?\\?$`,
-        "i",
-      ).test(head)
+      !new RegExp(`^https?://${HOST_RE}/(?:${LANG}/?)?\\?$`, "i").test(head)
     )
       return null;
     return app[1] ?? "";
   }
   const web = new RegExp(
-    `^https?://${HOST.replace(/\./g, "\\.")}/deck/${LANG}/?\\?(.*)$`,
+    `^https?://${HOST_RE}/deck/${LANG}/?\\?(.*)$`,
     "i",
   ).exec(raw);
   return web ? (web[1] ?? "") : null;
@@ -108,6 +107,9 @@ export function parseDeckLink(link: string): DeckFromLink | null {
   return { cards, tower_troop: tt ? Number(tt) : null };
 }
 
+/** What a sentence puts after a link: never part of it. */
+const TRAILING = `),.!?'"]`;
+
 /**
  * The first deck link in some words: the link as written, where it
  * starts, and the deck it carries; null when there is none. A link the
@@ -119,7 +121,11 @@ export function findDeckLink(
   if (typeof text !== "string") return null;
   for (const m of text.matchAll(LINK_IN_TEXT)) {
     // A link ends before trailing punctuation a sentence put after it.
-    const link = m[0].replace(/[),.!?'"\]]+$/, "");
+    // Walked from the end, not matched: a pattern anchored at the end
+    // is tried from every character of a long run.
+    let end = m[0].length;
+    while (end > 0 && TRAILING.includes(m[0].charAt(end - 1))) end -= 1;
+    const link = m[0].slice(0, end);
     const deck = parseDeckLink(link);
     if (deck) return { link, index: m.index ?? 0, deck };
   }

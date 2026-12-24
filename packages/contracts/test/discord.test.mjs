@@ -335,3 +335,14 @@ test("a message may name up to three posts to read back, each a ledger row and a
       JSON.stringify(readback),
     );
 });
+
+test("a long run of slashes in a pasted webhook is read in linear time", () => {
+  const url = `https://discord.com/api/webhooks/${ID}/${TOKEN}`;
+  assert.equal(parseDiscordWebhook(`${url}///`)?.url, url);
+  // A run that does not end the words was tried from each of its
+  // characters: seconds of work for one request.
+  const started = Date.now();
+  assert.equal(parseDiscordWebhook(`${url}${"/".repeat(200_000)}x`), null);
+  assert.equal(parseDiscordWebhook(`${"/".repeat(200_000)}x`), null);
+  assert.ok(Date.now() - started < 2000, `${Date.now() - started} ms`);
+});

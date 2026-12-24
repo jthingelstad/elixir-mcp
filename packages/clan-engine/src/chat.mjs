@@ -28,7 +28,7 @@ export const CHAT_MAX = 200;
 /** A welcome reads best short. */
 export const WELCOME_MAX = 120;
 
-const AMP = /\s*&\s*/g;
+const AMP = / ?& ?/g;
 const PLUS_DIGITS = /\+(?=\d)/g;
 const INNER_HYPHEN = /(?<=\w)-(?=\w)/g;
 const WORD_SUBS = [
@@ -45,7 +45,10 @@ const matchCase = (original, replacement) =>
 
 /** Rewrite what the filter would blank; one plain line. */
 export function chatSafe(text) {
+  // Runs of whitespace fold first, so the "&" pattern has one space at
+  // most to look across on either side.
   let out = String(text ?? "")
+    .replace(/\s+/g, " ")
     .replace(AMP, " and ")
     .replace(PLUS_DIGITS, "")
     .replace(INNER_HYPHEN, " ");
