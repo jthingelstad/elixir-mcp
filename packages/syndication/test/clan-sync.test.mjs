@@ -534,6 +534,42 @@ test("a model the clan cannot use, or one that never answers in time, posts Elix
   );
 });
 
+test("a category or the rewrite turned off while the model writes holds for those stories, and a fresh run is asked for", async () => {
+  await clanEvent("member_joined", STAYER, T + 15 * H + 51 * MIN);
+  for (const [off, on] of [
+    [{ categories: { members: false } }, { categories: { members: null } }],
+    [{ rewrite: false }, { rewrite: true }],
+  ]) {
+    const out = await sync(T + 15 * H + 58 * MIN, {
+      editor: true,
+      rewrite: async (client) => {
+        await saveClanActivity(client, CLAN, off, {
+          seal,
+          who: WHO,
+          now: T + 15 * H + 58 * MIN,
+        });
+        return { ok: false, code: "no_key" };
+      },
+    });
+    assert.equal(out.skipped, "changed", JSON.stringify(off));
+    assert.deepEqual(
+      out.sent.map((x) => [x.lane, x.message]),
+      [["timeline-hold", { v: 1, clan_tag: CLAN }]],
+    );
+    await saveClanActivity(db, CLAN, on, {
+      seal,
+      who: WHO,
+      now: T + 15 * H + 58 * MIN,
+    });
+  }
+  // Nothing was lost: with both back on, the next run tells it.
+  const told = await sync(T + 15 * H + 59 * MIN, {
+    editor: true,
+    rewrite: async () => ({ ok: false, code: "no_key" }),
+  });
+  assert.equal(told.posted, 1);
+});
+
 test("the clan's tag and its members' wake it; a former member's for a day", async () => {
   assert.deepEqual(await clansToWake(db, CLAN), [CLAN]);
   assert.deepEqual(await clansToWake(db, STAYER), [CLAN]);

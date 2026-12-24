@@ -1420,6 +1420,9 @@ test("departures: a member_left that carries only a tag is named from Elixir's c
   h.record.read = ((orig) => (name, args) => {
     if (name === "players_names") {
       h.record.calls.push([name, args]);
+      // As the tool answers: one value that is not a tag refuses the call.
+      if (args.player_tags.some((t) => !t))
+        return { ok: false, error: { code: "invalid_tag" } };
       return {
         ok: true,
         body: {
@@ -1438,6 +1441,18 @@ test("departures: a member_left that carries only a tag is named from Elixir's c
     }
     return orig(name, args);
   })(h.record.read);
+  // An announcement names nobody, and must not spoil the read for the rest.
+  await h.ledger.putCard("#0QC8RCGY", {
+    card_id: "00000000-0000-4000-8000-000000000950",
+    clan_tag: "#0QC8RCGY",
+    player_tag: null,
+    player_name: null,
+    type: "rules_announcement",
+    status: "proposed",
+    raised_at: new Date(h.clock.t).toISOString(),
+    policy_version: 1,
+    evidence: { version: 1, changes: [], message: "Rules" },
+  });
   const cookies = await leader(h);
   const first = await api(h, cookies, "GET", "/api/clans/0QC8RCGY/manage");
   const card = first.body.inbox.find(

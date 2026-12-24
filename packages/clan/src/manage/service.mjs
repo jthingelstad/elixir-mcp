@@ -1198,9 +1198,10 @@ export function createManageService({
       // A card raised with only a tag (a member_left Elixir observed
       // before it stamped names on roster events, 2026-09-13, and no
       // last line for the member here) is unreadable in the inbox. One
-      // bulk read names them; the ledger remembers from then on.
+      // bulk read names them; the ledger remembers from then on. An
+      // announcement is about nobody: its null tag would refuse the read.
       const nameless = (await ledger.cards(clanTag)).filter(
-        (c) => !c.player_name,
+        (c) => c.player_tag && !c.player_name,
       );
       if (nameless.length > 0) {
         const names = await fetchNames(record, [
