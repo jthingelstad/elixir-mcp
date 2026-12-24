@@ -230,9 +230,10 @@ test("a code goes to the relay and the user comes back; the token is revoked", a
   assert.ok(urls.some((u) => u.endsWith("/oauth2/token/revoke")));
   const tokenCall = discord.calls[0];
   assert.match(tokenCall.init.body, /grant_type=authorization_code/);
-  assert.match(
-    tokenCall.init.body,
-    new RegExp(`redirect_uri=${encodeURIComponent(DISCORD_REDIRECT_URI)}`),
+  assert.ok(
+    tokenCall.init.body.includes(
+      `redirect_uri=${encodeURIComponent(DISCORD_REDIRECT_URI)}`,
+    ),
   );
   assert.equal(
     tokenCall.init.headers.Authorization,
