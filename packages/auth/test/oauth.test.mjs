@@ -246,6 +246,59 @@ test("refresh rotation preserves scope/resource and replaying the old token revo
   );
 });
 
+test("a refresh that fails part way leaves the old token good: rotation is all or nothing", async () => {
+  const { clientId } = await registerClient(db, {
+    clientName: "c3b",
+    redirectUris: ["https://c.example/cb"],
+  });
+  const first = await mintTokens(db, {
+    clientId,
+    accountId,
+    scope: "cr:read",
+    resource: RESOURCE,
+  });
+  // The successor's write fails inside the rotation.
+  await db.query(
+    `create function refuse_refresh() returns trigger language plpgsql as
+       $$ begin raise exception 'refresh refused for the test'; end $$`,
+  );
+  await db.query(
+    `create trigger refuse_refresh before insert on oauth_token
+       for each row when (new.kind = 'refresh') execute function refuse_refresh()`,
+  );
+  try {
+    await assert.rejects(
+      redeemRefreshToken(db, {
+        refreshToken: first.refreshToken,
+        clientId,
+        resource: RESOURCE,
+      }),
+      /refresh refused/,
+    );
+  } finally {
+    await db.query(`drop trigger refuse_refresh on oauth_token`);
+    await db.query(`drop function refuse_refresh()`);
+  }
+  const { rows } = await db.query(
+    `select count(*)::int as n from oauth_token t
+       join oauth_family f using (family_id) where f.client_id = $1`,
+    [clientId],
+  );
+  assert.equal(rows[0].n, 2, "no stray access token was left behind");
+  // The retry is an ordinary rotation, not a replay that revokes the family.
+  const retry = await redeemRefreshToken(db, {
+    refreshToken: first.refreshToken,
+    clientId,
+    resource: RESOURCE,
+  });
+  assert.equal(retry.status, "ok");
+  assert.ok(
+    await validateAccessToken(db, retry.tokens.accessToken, {
+      resource: RESOURCE,
+    }),
+  );
+});
+
 test("client mismatch is invalid, not a revocation", async () => {
   const { clientId } = await registerClient(db, {
     clientName: "c4",

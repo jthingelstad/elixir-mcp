@@ -68,6 +68,7 @@ import {
   revokeToken,
   signinMailAllowed,
   signinMailFromAllowed,
+  signinCodeFromAllowed,
   signinAddress,
   viewerIp,
   OAUTH_SCOPES,
@@ -427,6 +428,10 @@ function codeFailure(reason) {
     attempts_exhausted: [
       "Too many attempts on that code",
       "Start over from the app that sent you here; the next code starts fresh.",
+    ],
+    too_many_tries: [
+      "Too many codes tried",
+      "Wait an hour, then start over from the app that sent you here.",
     ],
     no_live_code: [
       "There is no code waiting",
@@ -1081,6 +1086,19 @@ export function makeOauthRoutes({
       const hash = emailHash(form.email);
 
       if (form.step === "code") {
+        // One ceiling per caller, shared with the website's code step,
+        // checked before the code is looked at so a refused try spends
+        // none of the code's own.
+        if (!(await signinCodeFromAllowed(db, ip))) {
+          authLog("oauth_code_rejected", {
+            email: emailRef(hash),
+            request: requestRef(v.codeChallenge),
+            reason: "too_many_tries",
+            client: v.client.clientName,
+            resource: v.resource,
+          });
+          return html(400, page("Elixir", codeFailure("too_many_tries")));
+        }
         const verified = await verifyMagicCode(db, {
           emailHash: hash,
           code: form.code,

@@ -419,30 +419,40 @@ export async function redeemRefreshToken(
   }
 
   const newRefresh = secret(REFRESH_TOKEN_PREFIX);
-  // Mark rotated BEFORE the successor exists; a raced redemption loses
-  // this conditional write and lands in the replay branch above.
-  const { rowCount } = await db.query(
-    `update oauth_token set rotated_to = $2
-     where token_hash = $1 and rotated_to is null`,
-    [row.token_hash, sha256hex(newRefresh)],
+  const accessToken = secret(ACCESS_TOKEN_PREFIX);
+  // One statement: the old token is marked rotated and its two successors
+  // are written together or not at all. A raced redemption loses the
+  // conditional write and lands in the replay branch. Before 2026-12-24
+  // these were three statements, and a failure between them left the old
+  // token spent with no successor, so the client's retry revoked the
+  // family and the person had to authorize again.
+  const { rows: rotated } = await db.query(
+    `with rotated as (
+       update oauth_token set rotated_to = $2
+       where token_hash = $1 and rotated_to is null
+       returning family_id
+     ), access as (
+       insert into oauth_token (token_hash, kind, family_id, expires_at)
+       select $3, 'access', family_id, now() + make_interval(secs => $4)
+       from rotated
+     ), refresh as (
+       insert into oauth_token (token_hash, kind, family_id, expires_at)
+       select $2, 'refresh', family_id, now() + make_interval(secs => $5)
+       from rotated
+     )
+     select family_id from rotated`,
+    [
+      row.token_hash,
+      sha256hex(newRefresh),
+      sha256hex(accessToken),
+      ACCESS_TOKEN_TTL_SECONDS,
+      REFRESH_TOKEN_TTL_SECONDS,
+    ],
   );
-  if (rowCount === 0) {
+  if (rotated.length === 0) {
     await revokeFamily(db, row.family_id);
     return { status: "reuse_revoked" };
   }
-  const accessToken = secret(ACCESS_TOKEN_PREFIX);
-  await insertToken(db, {
-    kind: "access",
-    familyId: row.family_id,
-    token: accessToken,
-    ttlSeconds: ACCESS_TOKEN_TTL_SECONDS,
-  });
-  await insertToken(db, {
-    kind: "refresh",
-    familyId: row.family_id,
-    token: newRefresh,
-    ttlSeconds: REFRESH_TOKEN_TTL_SECONDS,
-  });
   return {
     status: "ok",
     tokens: {

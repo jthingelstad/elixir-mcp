@@ -7,6 +7,7 @@ import {
   FIRST_PARTY_ORIGINS,
   mintTokens,
   signinMailAllowed,
+  signinCodeFromAllowed,
   validateAccessToken,
 } from "../../../packages/auth/src/index.mjs";
 import { familyClientsOn } from "../../migrate/src/ops-family-clients.mjs";
@@ -1416,6 +1417,46 @@ test("codes to one address are capped across callers, shared with the site's sig
     "and the site's sign-in reads the same allowance",
   );
   await db.query(`delete from rate_limit where bucket like 'auth#%'`);
+});
+
+test("one caller's code tries are capped, before the code is looked at", async () => {
+  const reg = JSON.parse(
+    (
+      await register(
+        { client_name: "Code Tester", redirect_uris: [REDIRECT] },
+        "6.6.12.1",
+      )
+    ).body,
+  );
+  await db.query(`delete from rate_limit where bucket like 'code#%'`);
+  const tryCode = () =>
+    handler(
+      event({
+        path: "/oauth/authorize",
+        ip: "7.7.8.1",
+        form: {
+          step: "code",
+          email: "nobody-waiting@example.com",
+          code: "000000",
+          client_id: reg.client_id,
+          redirect_uri: REDIRECT,
+          state: "c",
+          code_challenge: "b".repeat(43),
+          code_challenge_method: "S256",
+          scope: "cr:read",
+          resource: RESOURCE,
+        },
+      }),
+    );
+  let last;
+  for (let i = 0; i < 30; i += 1) last = await tryCode();
+  assert.match(last.body, /no code waiting/i, "the thirtieth is still read");
+  const over = await tryCode();
+  assert.equal(over.statusCode, 400);
+  assert.match(over.body, /Too many codes tried/);
+  // Another caller is not held by this one's count.
+  assert.equal(await signinCodeFromAllowed(db, "7.7.8.2"), true);
+  await db.query(`delete from rate_limit where bucket like 'code#%'`);
 });
 
 test("family_clients op: provisions only family redirects, lists the audit, retires registered clients, moves an app", async () => {
