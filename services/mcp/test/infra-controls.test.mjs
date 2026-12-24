@@ -1961,6 +1961,31 @@ test("the migrate role reads the archive and writes nothing to S3", async () => 
   assert.deepEqual(prefixes.sort(), ["calls/*", "payloads/*"]);
 });
 
+test("the web-api lists only the outbox keys it reads, and nothing in the archive", () => {
+  const role = resource("WebApiRole");
+  // Every list is on the outbox and names its prefixes.
+  const lists = [
+    ...role.matchAll(
+      /Action: s3:ListBucket\n\s+Resource: ([^\n]+)\n\s+(Condition:)?/g,
+    ),
+  ];
+  assert.ok(lists.length >= 2);
+  for (const m of lists) {
+    assert.match(m[1], /elixir-mcp-outbox-\$\{AWS::AccountId\}$/);
+    assert.equal(m[2], "Condition:");
+  }
+  // The stuck-mail count pages through the mail lane alone.
+  assert.match(
+    role,
+    /Action: s3:ListBucket\n\s+Resource: [^\n]+\n\s+Condition:\n\s+StringLike:\n\s+s3:prefix:\n\s+- email\/\*\n(?!\s+- )/,
+  );
+  // Everything else is one exact key at a time.
+  assert.match(
+    role,
+    /- timeline-discord-state\/\*\n(?:\s+#[^\n]*\n)*\s+- clan-model\/reply\/\*\n\s+- clan-discord\/reply\/\*\n\s+NumericLessThanEquals:\n\s+s3:max-keys: "1"/,
+  );
+});
+
 test("the web-api deletes only sent-mail bodies from the archive", async () => {
   // 2026-11-23: deleting an account deletes its sent mail's bodies
   // (services/web-api/src/account-removal.mjs). Nothing else in the
