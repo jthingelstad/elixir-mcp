@@ -44,6 +44,19 @@ export function signinMailFromAllowed(db, ip) {
   });
 }
 
+/** Sign-in codes one viewer may submit in an hour, right or wrong,
+ *  website and OAuth sign-in together (2026-12-24). A person submits one
+ *  or two; this only stops one caller from trying codes without end
+ *  across many addresses. Each code still has its own five tries. */
+export const SIGNIN_CODE_PER_IP_HOUR = 30;
+
+export function signinCodeFromAllowed(db, ip) {
+  return checkRateLimit(db, {
+    bucket: `code#${ip ?? "unknown"}`,
+    max: SIGNIN_CODE_PER_IP_HOUR,
+  });
+}
+
 /** The address a sign-in form posted, trimmed, or null when it is not
  *  one: the same check at every door that mails a code. */
 export function signinAddress(raw) {

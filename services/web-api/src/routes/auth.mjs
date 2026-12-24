@@ -19,6 +19,7 @@ import {
   revokeAccountSessions,
   signinMailAllowed,
   signinMailFromAllowed,
+  signinCodeFromAllowed,
   signinAddress,
   viewerIp,
   accountZone,
@@ -317,6 +318,19 @@ export function authRoutes({
 
     "POST /api/auth/code": async (db, event, body) => {
       const hash = emailHash(String(body.email ?? ""));
+      // One ceiling per caller, shared with the OAuth door, checked
+      // before the code is looked at so a refused try spends none of
+      // the code's own.
+      if (!(await signinCodeFromAllowed(db, viewerIp(event)))) {
+        authLog("signin_code_rejected", {
+          email: emailRef(hash),
+          reason: "too_many_tries",
+        });
+        return json(400, {
+          error: "invalid_or_expired",
+          reason: "too_many_tries",
+        });
+      }
       // Scoped to this flow: a pending OAuth authorization is not ours to
       // consume, and its attempts are not ours to spend.
       const result = await verifyMagicCode(db, {
