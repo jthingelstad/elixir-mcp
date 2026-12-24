@@ -582,6 +582,29 @@ test("namedShell escapes what a player named themselves", () => {
   assert.ok(html.includes("Went to time."));
 });
 
+test("namedShell keeps a name's dollar signs as text", () => {
+  const read = {
+    battle: {
+      url: "https://elixir.poapkings.com/battle/0123456789ab",
+      mode_group: "ladder",
+      duration: { basis: "regulation_ran" },
+      arena: { name: "Arena" },
+    },
+    sides: [
+      { crowns: 1, players: [{ name: "Cash$&$'$`", deck: null }] },
+      { crowns: 0, players: [{ name: "B", deck: null }] },
+    ],
+    games: null,
+  };
+  const html = namedShell(SHELL, read);
+  // String.replace reads "$&" and "$'" in a replacement string as
+  // patterns, which pasted the page's own markup into the title.
+  assert.ok(
+    html.includes("Cash$&amp;$&#39;$`") || html.includes("Cash$&amp;$'$`"),
+  );
+  assert.equal(html.split("</head>").length, 2);
+});
+
 test("cycle4: the four cheapest, null when a cost is unknown", () => {
   const costs = new Map([
     [1, 3],

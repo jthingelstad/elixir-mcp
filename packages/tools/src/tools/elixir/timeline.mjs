@@ -606,8 +606,8 @@ export const elixir_timeline = {
       if (evidence.error)
         throw new ToolFailure(
           "bad_request",
-          `Timeline evidence: ${evidence.error}; reread the authorized item and its original window.`,
-          { reason: evidence.error },
+          `Timeline evidence: ${evidence.error}.`,
+          "Reread the item in its original window, then ask for its evidence again.",
         );
     }
     if (evidence)

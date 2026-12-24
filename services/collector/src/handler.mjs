@@ -77,6 +77,8 @@ export function makeHandler({
     if (event.body) {
       try {
         body = JSON.parse(event.body);
+        if (body === null || typeof body !== "object" || Array.isArray(body))
+          throw new SyntaxError("body is not a JSON object");
       } catch {
         return json(400, { error: "invalid_json" });
       }
