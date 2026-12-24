@@ -255,7 +255,9 @@ export async function ingestClanRoster(
       )
     : { rows: [] };
   const moved = closedElsewhere.filter((m) => !rosterTags.has(m.player_tag));
-  const firstSight = open.length === 0 && closedElsewhere.length === 0;
+  // A roster that all went and all came back has nothing to tell: its
+  // members open again as a baseline, never as arrivals (Codex on #1368).
+  const firstSight = open.length === 0 && moved.length === 0;
   // Did the previous read record every member? Null before 0207: assume
   // it recorded what this one does, as the rule was then.
   const prevAll = prior.roster_recorded_all ?? recordsAll;
