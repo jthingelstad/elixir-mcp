@@ -634,9 +634,14 @@ Resources:
               - Effect: Allow
                 Action: s3:PutObject
                 Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-${AWS::AccountId}/email/*
+              # The count lists the mail lane and nothing else.
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-${AWS::AccountId}
+                Condition:
+                  StringLike:
+                    s3:prefix:
+                      - email/*
               # No payloads/: the collector door, the one writer there,
               # has its own Lambda and role since 2026-09-29.
               # Captured tool calls: the
@@ -664,9 +669,8 @@ Resources:
                 Resource: !Sub
                   - ${Arn}/mail/sent/*
                   - Arn: !GetAtt ArchiveBucket.Arn
-              - Effect: Allow
-                Action: s3:ListBucket
-                Resource: !GetAtt ArchiveBucket.Arn
+              # No list on the archive: every read there is one exact
+              # key, and a missing body is already handled as a miss.
               - Effect: Allow
                 Action: s3:PutObject
                 Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-${AWS::AccountId}/clan-model/request/*
@@ -697,6 +701,10 @@ Resources:
                   StringLike:
                     s3:prefix:
                       - timeline-discord-state/*
+                      # The clan bridges' answers are confirmed missing
+                      # the same way.
+                      - clan-model/reply/*
+                      - clan-discord/reply/*
                   NumericLessThanEquals:
                     s3:max-keys: "1"
               # Linking and signing in with Discord (#531): the code goes
