@@ -16,9 +16,9 @@ Why it exists (Jamie, 2026-09-23): Elixir is not public yet. The first
 outside user's experience must not be finding bugs. The sweep's exit is the
 build we announce.
 
-## Scope: eight active families, MCP only
+## Scope: seven active families, MCP only
 
-`badges`, `battles`, `cards`, `clans`, `elixir`, `game`, `players`, `war`
+`battles`, `cards`, `clans`, `elixir`, `game`, `players`, `war`
 
 These are the tool-name prefixes. `live_*` is out, and so are the web app
 and email: the Gym does not test them, because they derive from the MCP
@@ -104,7 +104,7 @@ day, until every family has a clean run on the build we will announce.
 1. Families with no clean run yet, in list order.
 2. Families whose last clean run predates a deploy that touched them.
 
-`elixir`, `game` and `badges` are light. `battles` and `cards`
+`elixir` and `game` are light. `battles` and `cards`
 read selected personal and clan history and can be heavy on the database (db.t4g.micro
 again since 2026-10-08; a sweep drained its EBS byte balance on 2026-09-23, so
 run heavy families one at a time).
@@ -188,7 +188,7 @@ rest):
 - anything touching a decision or declined idea in `docs/DECISIONS.md` (for example a branded
   metric, or the 7.0.0 refusals),
 
-**The sweep ends when** all ten families are clean, or clean-or-parked. The
+**The sweep ends when** every row of the grid is clean, or clean-or-parked. The
 final message to Jamie has four parts:
 - the grid,
 - what shipped, with commits,

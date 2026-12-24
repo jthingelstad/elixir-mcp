@@ -50,9 +50,8 @@ named about a dozen ops and the rest could be found only by reading
    the CLI retried a timed-out synchronous invoke of the jobs Lambda and
    the job ran twice. Never retry a heavy op on a 429.
 6. **Heavy reads run once, on purpose.** Rows marked heavy scan a battle
-   table or the corpus on a db.t4g.micro. Past 90 s an invocation fires
-   `elixir-mcp-migrate-duration`, the alarm reaches the sysadmin queue
-   and someone asks who and why, so
+   table or the corpus on a db.t4g.micro. No alarm watches a long invocation since 2026-11-01
+   (`elixir-mcp-migrate-duration` is retired), so
    name the run in your report. Thirteen `{probe}` runs in 25 minutes
    preceded the 2026-09-11 RDS memory recovery.
 7. **A backfill is not finished until it is vacuumed, and never runs with
@@ -210,7 +209,7 @@ Stamps are UTC; Jamie reads US Central.
 response, gzipped JSON, to the archive bucket (`ArchiveBucket`,
 `elixir-mcp-archive-<account id>`) at
 `calls/dt=<YYYY-MM-DD>/request_id=<id>.json.gz`, keyed by the call's UTC
-day (`packages/tools/src/capture.mjs`). They expire after 90 days (the
+day (`packages/tools/src/capture.mjs`). They expire after 28 days (the
 body a day after its delete marker, `calls-purge-expired`), and
 `mcp_call_audit.captured` says whether one was written. Take the request
 id from the response's meta, the audit row or the door's log line; read
@@ -229,10 +228,11 @@ sign-in mail is a daily count in the morning digest
 (docs/OPERATIONS.md, "Sign-in Turnstile"). Database free storage (under
 2 GiB, or a week's trend reaching it within 7 days) and the three
 dead-letter queues are otto-ops' hourly `check-cloud-metrics` Dagu job,
-which posts to #sysadmin-log and the Otto Daily page. Each alarm
+which writes to otto-ops' ops log, read for the Otto Daily page. Each alarm
 publishes to SNS `elixir-mcp-alarms`, which feeds the sysadmin
-`projects-ops-alerts` queue, drained by otto-ops' `post-morning-digest`
-at 05:55 Central into #ops-digest. No email.
+`projects-ops-alerts` queue, drained by otto-ops' `write-morning-digest`
+at 05:55 Central into local logs the daily runs read for the Otto Daily
+page. Nothing posts to chat. No email.
 Grafana on Otto (`otto-ops`: the Elixir and Elixir product dashboards)
 shows the metrics and logs, including those the removed alarms read, for
 a person looking.

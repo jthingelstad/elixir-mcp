@@ -63,11 +63,13 @@ the deploy's (`/ship`).
   `tools/<family>/`, with a `common.mjs`.
 - `packages/tools/src/tools/shared.mjs` holds the shared schemas, which
   are used by reference and never retyped, plus `notes()` and
-  `docsRef()`. `output-schemas.mjs` holds `OUTPUT_SCHEMAS[name]`.
+  `docsRef()`. `packages/tools/src/output-schemas.mjs` holds
+  `OUTPUT_SCHEMAS[name]`, one file per family under `output-schemas/`.
 - `packages/contracts/src/tool-groups.ts` holds the group, title and
-  annotations for each tool; `principals.ts` says who never sees it.
-- `packages/tools/src/tools.mjs` is the registry. `protocol.mjs` holds the
-  brief and the result cap, and `invoker.mjs` the deadline and budget.
+  annotations for each tool.
+- `packages/tools/src/tools.mjs` is the registry.
+  `services/mcp/src/protocol.mjs` holds the brief and the result cap,
+  and `packages/tools/src/invoker.mjs` the deadline and budget.
 
 `checklist.md` has the full map, with each shared export. When a fact
 has a shared SQL seam (`boat-defense-sql.mjs`, `participation-sql.mjs`,
@@ -105,7 +107,7 @@ most of it is checked only by review:
   SQL (`at time zone`), never by setting the session.
 - **One name, one meaning**: "`day` not `date`; `arena` is `{id, name}`;
   snake_case". A removed or renamed name joins the retired-names ban in
-  `tool-conventions.test.mjs` in the same commit.
+  `services/mcp/test/tool-conventions.test.mjs` in the same commit.
 - **Every aggregate ships its control** ("the note fires on a detected
   confound, not as boilerplate"), over the right population: recorded
   players only ("ghost entries, never metrics"), no boat defenses in a
@@ -136,9 +138,7 @@ before you call it done.
 
 No tool reaches `/api/v1`: since JSON API 5.0.0 it answers only
 `GET /api/v1/me` for Sign in with Elixir, and mirrors nothing. A tool
-change never moves its version. On a removal, grep the Discord preview,
-which reads MCP fields by name with no pin (facets.md section 8 names the
-files).
+change never moves its version.
 
 ## 6. Tests
 
