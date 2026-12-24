@@ -750,12 +750,68 @@ test("the race poll keeps the rivals' clanScore, repairPoints and badge, and the
      where clan_tag = $1 and season_id = $2 and section_index = $3 and participant_clan_tag = $1`,
     [clanTag, item.seasonId, item.sectionIndex],
   );
-  // The log's clanScore is AFTER the race; the column is going in, so
-  // the week's own trophy change comes off (Gym #224).
+  // The log's clanScore is the going-in figure, stored as it is.
+  assert.equal(std.clan_score, ours.clan.clanScore);
+
+  // Every entry of the captured log says so: a week's clanScore plus its
+  // trophyChange is the next week's clanScore.
+  const chain = log.items
+    .map((i) => i.standings.find((s) => s.clan.tag === clanTag))
+    .reverse();
+  for (let i = 1; i < chain.length; i++)
+    assert.equal(
+      chain[i].clan.clanScore,
+      chain[i - 1].clan.clanScore + chain[i - 1].trophyChange,
+    );
+
+  // The stand-by race after a close (the old section, clanScore with the
+  // change already in it) stored before the log was read: the log wins.
+  const score = async () =>
+    (
+      await ctx.db.query(
+        `select clan_score from war_week_clan
+         where clan_tag = $1 and season_id = $2 and section_index = $3 and participant_clan_tag = $1`,
+        [clanTag, item.seasonId, item.sectionIndex],
+      )
+    ).rows[0].clan_score;
+  await ctx.db.query(
+    `update war_week_clan set clan_score = clan_score + trophy_change
+     where clan_tag = $1 and season_id = $2 and section_index = $3 and participant_clan_tag = $1`,
+    [clanTag, item.seasonId, item.sectionIndex],
+  );
+  assert.notEqual(await score(), ours.clan.clanScore);
+  await projectRiverRaceLog(ctx.db, { clanTag, payload: doctored });
+  assert.equal(await score(), ours.clan.clanScore, "the log heals the week");
+
+  // And a later stand-by poll cannot undo it once the week has resolved.
+  await ctx.db.query(
+    `update war_week_clan set trophy_change = 100
+     where clan_tag = $1 and season_id = $2 and section_index = $3 and participant_clan_tag = $1`,
+    [clanTag, first.seasonId, first.sectionIndex],
+  );
+  const standBy = structuredClone(race);
+  for (const c of standBy.clans) c.clanScore += 100;
+  await projectRiverRace(ctx.db, {
+    payload: standBy,
+    fetchedAt: "2026-08-31T09:07:36Z",
+    nowMs,
+  });
+  const { rows: after } = await ctx.db.query(
+    `select participant_clan_tag as tag, clan_score from war_week_clan
+     where clan_tag = $1 and season_id = $2 and section_index = $3
+       and participant_clan_tag = any($4)`,
+    [clanTag, first.seasonId, first.sectionIndex, [clanTag, rival.tag]],
+  );
+  const by = new Map(after.map((r) => [r.tag, r.clan_score]));
   assert.equal(
-    std.clan_score,
-    ours.clan.clanScore - (ours.trophyChange ?? 0),
-    "the log's closing clanScore, less the week's change, fills a null",
+    by.get(clanTag),
+    race.clans.find((c) => c.tag === clanTag).clanScore,
+    "a resolved week keeps its figure",
+  );
+  assert.equal(
+    by.get(rival.tag),
+    rival.clanScore + 100,
+    "an open one still follows the poll",
   );
 });
 
