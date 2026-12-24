@@ -349,10 +349,9 @@ its limits: [COLLECTOR-ZERO-TRUST.md](COLLECTOR-ZERO-TRUST.md).
   hour after approval was never installed; revoke it if it stays that
   way.
 - **Efficiency**, the Admin fleet table: yield 24h, the share of fetches
-  that changed the record (36-47% across the fleet on 2026-12-24, when most
-  battle-log reads found nothing new; one far below the others is
+  that changed the record (35-50% is normal, read 2026-12-24; one far below the others is
   fetching the wrong things); edge filter, the share of battle-log
-  entries dropped before the wire (94-96% that day); calls per fetch, door
+  entries dropped before the wire (about 94-96%); calls per fetch, door
   calls per admitted lease-and-submit pair this hour (1.0 is perfect;
   idle check-ins raise it). Attribute door pressure with the collector
   Lambda's route logs (`/aws/lambda/web/elixir-mcp-collector-web` since

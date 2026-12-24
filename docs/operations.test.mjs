@@ -37,7 +37,7 @@ test("OPERATIONS.md keeps its sections, in order", () => {
 
 test("OPERATIONS.md carries the rules the runbooks point at", () => {
   assert.match(operations, /Never run `\{probe: true\}` routinely/);
-  assert.match(operations, /55-80% is normal/);
+  assert.match(operations, /35-50% is normal/);
   assert.match(operations, /EBSByteBalance%/);
   assert.match(operations, /\(RELEASING-COLLECTOR\.md\)/);
   assert.match(operations, /compare-and-set/);
