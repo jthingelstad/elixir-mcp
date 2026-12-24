@@ -135,6 +135,41 @@ test("the member phrase carries no score, percentile, rank or slot count", () =>
   );
 });
 
+test("a member's standing row does not tell a leaders-only exception", () => {
+  const people = [
+    member("#A", { ranked: [3, 3, 3, 3, 3, 0] }),
+    member("#B", { ranked: [2, 2, 2, 2, 2, 0] }),
+  ];
+  const v = evaluate({
+    participation: participation(people),
+    policy,
+    exceptions: [
+      {
+        exception_id: "e1",
+        player_tag: "#B",
+        kind: "not_for_elder",
+        visibility: "leaders",
+        created_at: new Date(NOW.getTime() - 86_400_000).toISOString(),
+        until: new Date(NOW.getTime() + 14 * 86_400_000).toISOString(),
+      },
+    ],
+    now: NOW,
+  });
+  // The evaluation knows; the row a member reads carries only these.
+  assert.equal(
+    v.members.find((m) => m.player_tag === "#B").judgment.promotion,
+    "not_applicable",
+  );
+  for (const row of standingForMembers(v, policy))
+    assert.deepEqual(Object.keys(row).sort(), [
+      "evidence",
+      "name",
+      "player_tag",
+      "role",
+      "status",
+    ]);
+});
+
 test("card facts state windows and fidelity; an unknown is said, never zeroed", () => {
   const p = participation([
     member("#A", { tenureKnown: false, tenureDays: 9 }),

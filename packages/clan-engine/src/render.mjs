@@ -317,7 +317,9 @@ export function cardRationale(type, v, policy, verdicts) {
 
 /**
  * The member-facing standing list: holding, rising, slipping, each with the
- * member-safe phrase. Never scores, percentiles, ranks or the slot count.
+ * member-safe phrase. Never scores, percentiles, ranks or the slot count,
+ * and never the judgment: "not applicable" on a Member can only mean an
+ * exception, and a leaders-only one reaches no member.
  */
 export function standingForMembers(verdicts, policy) {
   const rows = verdicts.members
@@ -337,10 +339,6 @@ export function standingForMembers(verdicts, policy) {
               ? "participating"
               : "quiet",
       evidence: participationPhrase(m, policy),
-      judgment:
-        m.judgment.promotion === "not_applicable"
-          ? m.judgment.demotion
-          : m.judgment.promotion,
     }));
   const order = {
     holding: 0,
