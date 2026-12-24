@@ -84,7 +84,7 @@ test("a caller over the hourly code limit is told to wait, not that the code is 
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   expect(
     await screen.findByText(
-      "Too many codes tried. Wait an hour, then try again.",
+      "Too many wrong codes today. Use the link in the email, or try again tomorrow.",
     ),
   ).toBeTruthy();
   expect(screen.queryByText("Wrong or expired code.")).toBeNull();

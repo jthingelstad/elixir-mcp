@@ -20,8 +20,8 @@ import pg from "pg";
 import {
   emailHash,
   registerClient,
-  signinMailFromAllowed,
-  SIGNIN_MAIL_PER_IP_HOUR,
+  signinMailLimit,
+  SIGNIN_LIMITS,
   TURNSTILE_ASKING,
   TURNSTILE_BLOCKED,
   TURNSTILE_CHECKING,
@@ -462,7 +462,7 @@ test("a malformed address mails nothing", async () => {
 
 test("one caller's ceiling on sign-in mail is shared with the website's", async () => {
   const ip = nextIp();
-  for (let i = 0; i < SIGNIN_MAIL_PER_IP_HOUR; i += 1) {
+  for (let i = 0; i < SIGNIN_LIMITS.network; i += 1) {
     const { mail } = await emailStep(`ceiling-${i}@example.com`, ask(), ip);
     assert.ok(mail, `mail ${i + 1}`);
   }
@@ -471,8 +471,8 @@ test("one caller's ceiling on sign-in mail is shared with the website's", async 
   assert.match(res.body, /That is the limit on sign-in emails for now/);
   assert.equal(await accountOf("ceiling-x@example.com"), null);
   assert.equal(
-    await signinMailFromAllowed(db, ip),
-    false,
+    await signinMailLimit(db, { email: "ceiling-y@example.com", ip }),
+    "network",
     "and the website's sign-in reads the same ceiling",
   );
 });
@@ -586,7 +586,7 @@ test("Turnstile on the email step: the page loads Cloudflare only by its hashed 
     }
   });
   let location = null;
-  for (let i = 0; i < SIGNIN_MAIL_PER_IP_HOUR + 1; i += 1) {
+  for (let i = 0; i < SIGNIN_LIMITS.network + 1; i += 1) {
     const refused = await emailStep("ts-victim@example.com", asked, victimIp, {
       product_news: "1",
       scope: `${asked.scope} `,
@@ -600,7 +600,7 @@ test("Turnstile on the email step: the page loads Cloudflare only by its hashed 
   }
   t.mock.restoreAll();
   // One turnstile_refused line per refusal, all at the POST.
-  assert.equal(refusedLines.length, SIGNIN_MAIL_PER_IP_HOUR + 1);
+  assert.equal(refusedLines.length, SIGNIN_LIMITS.network + 1);
   // The target: the validated request, rebuilt; never the address or
   // anything else the form carried.
   const target = new URL(location, ISSUER);
@@ -676,7 +676,14 @@ test("Turnstile on the email step: the page loads Cloudflare only by its hashed 
     "cf-turnstile-response": "a-person",
   }));
   assert.deepEqual(mail?.turnstile, { surface: "oauth", token: "a-person" });
-  assert.ok(await signinMailFromAllowed(db, victimIp), "the hour is intact");
+  assert.equal(
+    await signinMailLimit(db, {
+      email: "ts-victim@example.com",
+      ip: victimIp,
+    }),
+    null,
+    "the hour is intact",
+  );
 });
 
 // The email step's page script (2026-12-02), run against a stand-in page

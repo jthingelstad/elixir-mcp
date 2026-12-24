@@ -6,8 +6,8 @@ import {
   emailHash,
   FIRST_PARTY_ORIGINS,
   mintTokens,
-  signinMailAllowed,
-  signinCodeFromAllowed,
+  signinMailLimit,
+  startMagicLogin,
   validateAccessToken,
 } from "../../../packages/auth/src/index.mjs";
 import { familyClientsOn } from "../../migrate/src/ops-family-clients.mjs";
@@ -1392,7 +1392,7 @@ test("codes to one address are capped across callers, shared with the site's sig
   );
   await db.query(`delete from rate_limit where bucket like 'auth#%'`);
   sentEmails.length = 0;
-  for (let i = 0; i < 7; i += 1)
+  for (let i = 0; i < 22; i += 1)
     await handler(
       event({
         path: "/oauth/authorize",
@@ -1410,16 +1410,16 @@ test("codes to one address are capped across callers, shared with the site's sig
         },
       }),
     );
-  assert.equal(sentEmails.length, 5, "five an hour to one inbox");
+  assert.equal(sentEmails.length, 20, "twenty an hour to one inbox");
   assert.equal(
-    await signinMailAllowed(db, emailHash(EMAIL)),
-    false,
+    await signinMailLimit(db, { email: EMAIL, ip: "7.7.9.1" }),
+    "address",
     "and the site's sign-in reads the same allowance",
   );
   await db.query(`delete from rate_limit where bucket like 'auth#%'`);
 });
 
-test("one caller's code tries are capped, before the code is looked at", async () => {
+test("wrong codes for an address stop at twenty a day from one network, right or wrong", async () => {
   const reg = JSON.parse(
     (
       await register(
@@ -1429,15 +1429,16 @@ test("one caller's code tries are capped, before the code is looked at", async (
     ).body,
   );
   await db.query(`delete from rate_limit where bucket like 'code#%'`);
-  const tryCode = () =>
+  const email = "guessed-at@example.com";
+  const tryCode = (code, ip) =>
     handler(
       event({
         path: "/oauth/authorize",
-        ip: "7.7.8.1",
+        ip,
         form: {
           step: "code",
-          email: "nobody-waiting@example.com",
-          code: "000000",
+          email,
+          code,
           client_id: reg.client_id,
           redirect_uri: REDIRECT,
           state: "c",
@@ -1448,14 +1449,36 @@ test("one caller's code tries are capped, before the code is looked at", async (
         },
       }),
     );
-  let last;
-  for (let i = 0; i < 30; i += 1) last = await tryCode();
-  assert.match(last.body, /no code waiting/i, "the thirtieth is still read");
-  const over = await tryCode();
+  // With no code waiting there is nothing to guess at and nothing counts.
+  assert.match((await tryCode("000000", "7.7.8.1")).body, /no code waiting/i);
+  let code;
+  for (let round = 0; round < 4; round += 1) {
+    ({ code } = await startMagicLogin(db, {
+      emailHash: emailHash(email),
+      purpose: "oauth",
+      context: {},
+    }));
+    const wrong = code === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 5; i += 1) await tryCode(wrong, "7.7.8.1");
+  }
+  ({ code } = await startMagicLogin(db, {
+    emailHash: emailHash(email),
+    purpose: "oauth",
+    context: {},
+  }));
+  const over = await tryCode(code, "7.7.8.1");
   assert.equal(over.statusCode, 400);
-  assert.match(over.body, /Too many codes tried/);
-  // Another caller is not held by this one's count.
-  assert.equal(await signinCodeFromAllowed(db, "7.7.8.2"), true);
+  assert.match(over.body, /Too many wrong codes today/);
+  const { rows } = await db.query(
+    `select count from rate_limit where bucket = $1`,
+    [`code#${emailHash(email)}`],
+  );
+  assert.equal(rows[0].count, 20, "a refused try is not a wrong code");
+  // The code itself was not touched, and another network is not held.
+  assert.doesNotMatch(
+    (await tryCode(code, "7.7.8.2")).body,
+    /Too many wrong codes today/,
+  );
   await db.query(`delete from rate_limit where bucket like 'code#%'`);
 });
 

@@ -14,6 +14,12 @@ import {
   resolveSession,
   revokeSession,
   checkRateLimit,
+  SIGNIN_LIMITS,
+  countWrongCode,
+  limitAddress,
+  network,
+  signinMailLimit,
+  wrongCodesUsedUp,
   approvedAccount,
   setAccountRole,
   currentAndPrevious,
@@ -404,6 +410,78 @@ test("rate limit: counts within the hourly window", async () => {
     await checkRateLimit(db, { bucket: "ip#5.6.7.8", max: 3 }),
     true,
     "buckets are independent",
+  );
+});
+
+test("the sign-in standard's numbers are the ones Jamie approved (2026-12-24)", () => {
+  assert.deepEqual(SIGNIN_LIMITS, {
+    place: 5,
+    address: 20,
+    network: 20,
+    newAddresses: 200,
+    wrongPerPlace: 20,
+    wrongPerAddress: 100,
+  });
+});
+
+test("a network is an IPv4 address or an IPv6 /64; a +tag and Gmail dots are one inbox", () => {
+  assert.equal(network("192.0.2.7"), "192.0.2.7");
+  assert.equal(network(null), "unknown");
+  assert.equal(
+    network("2001:db8:0:12::9"),
+    network("2001:0DB8:0000:0012:ffff:1:2:3"),
+  );
+  assert.notEqual(network("2001:db8:0:12::9"), network("2001:db8:0:13::9"));
+  assert.equal(limitAddress("Ada+a@Example.com"), "ada@example.com");
+  assert.equal(limitAddress("a.da@example.com"), "a.da@example.com");
+  assert.equal(limitAddress("a.d.a+x@googlemail.com"), "ada@gmail.com");
+});
+
+test("sign-in mail: five from one network, twenty to the address, twenty from the network", async () => {
+  const email = "standard@example.com";
+  for (let net = 1; net <= 4; net += 1) {
+    const ip = `192.0.2.${net}`;
+    for (let i = 0; i < 5; i += 1)
+      assert.equal(await signinMailLimit(db, { email, ip }), null);
+    assert.equal(
+      await signinMailLimit(db, { email: "standard+x@example.com", ip }),
+      "place",
+    );
+  }
+  assert.equal(
+    await signinMailLimit(db, { email, ip: "192.0.2.5" }),
+    "address",
+  );
+  for (let i = 0; i < 20; i += 1)
+    assert.equal(
+      await signinMailLimit(db, {
+        email: `n${i}@example.com`,
+        ip: `2001:db8:0:7::${i}`,
+      }),
+      null,
+    );
+  assert.equal(
+    await signinMailLimit(db, {
+      email: "n20@example.com",
+      ip: "2001:db8:0:7::ffff",
+    }),
+    "network",
+  );
+});
+
+test("wrong codes: twenty a day from one network, a hundred in all, and a new day starts over", async () => {
+  const hash = emailHash("guessed@example.com");
+  const now = Date.now();
+  const at = (net) => ({ emailHash: hash, ip: `198.51.100.${net}`, now });
+  for (let net = 1; net <= 5; net += 1) {
+    assert.equal(await wrongCodesUsedUp(db, at(net)), false);
+    for (let i = 0; i < 20; i += 1) await countWrongCode(db, at(net));
+    assert.equal(await wrongCodesUsedUp(db, at(net)), true);
+  }
+  assert.equal(await wrongCodesUsedUp(db, at(6)), true, "a hundred in all");
+  assert.equal(
+    await wrongCodesUsedUp(db, { ...at(1), now: now + 24 * 3600 * 1000 }),
+    false,
   );
 });
 

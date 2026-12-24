@@ -17,9 +17,10 @@ import {
   sessionSeenFrom,
   listSessions,
   revokeAccountSessions,
-  signinMailAllowed,
-  signinMailFromAllowed,
-  signinCodeFromAllowed,
+  signinMailLimit,
+  newAddressMailAllowed,
+  wrongCodesUsedUp,
+  countWrongCode,
   signinAddress,
   viewerIp,
   accountZone,
@@ -37,7 +38,6 @@ export function authRoutes({
 }) {
   return {
     "POST /api/auth": async (db, event, body) => {
-      const ip = viewerIp(event) ?? "unknown";
       if (
         body.newsletter_opt_in !== undefined &&
         typeof body.newsletter_opt_in !== "boolean"
@@ -88,21 +88,20 @@ export function authRoutes({
           message: TURNSTILE_REFUSED_MESSAGE,
         });
       }
-      // Both ceilings are shared with the OAuth door's sign-in, which
-      // opens accounts too (auth rate-limit.mjs).
-      const okIp = await signinMailFromAllowed(db, ip);
-      const okEmail = await signinMailAllowed(db, emailHash(email));
+      // The one sign-in standard's limits, shared with the OAuth door
+      // (auth rate-limit.mjs).
+      const limit = await signinMailLimit(db, { email, ip: viewerIp(event) });
       // The handoff secret (0083): minted for EVERY request, stored only
       // when a row is, so the answer's shape cannot say whether one was.
       const pollId = createMagicToken();
-      if (!okIp || !okEmail) {
+      if (limit) {
         // Said plainly. The counter runs for any address, approved or
         // not, so this is not an oracle; what it used to be was a person
         // sending a sixth email and waiting for mail that never came,
         // with the page insisting one was on its way.
         authLog("signin_mail_limited", {
           email: emailRef(emailHash(email)),
-          by: okIp ? "address" : "ip",
+          by: limit,
           ...turnstile.log,
         });
         return json(200, {
@@ -115,7 +114,19 @@ export function authRoutes({
       }
       if (email.includes("@")) {
         const account = await publicLoginAccount(db, emailHash(email));
-        if (account) {
+        if (
+          account &&
+          !account.account_id &&
+          !(await newAddressMailAllowed(db))
+        ) {
+          // Past the ceiling on addresses with no account, nothing goes and
+          // the answer is the usual one: a refusal here would say which
+          // addresses have an account. The line is how we hear of it.
+          authLog("signin_new_address_ceiling", {
+            email: emailRef(emailHash(email)),
+            door: "web",
+          });
+        } else if (account) {
           // Record the address on the way past. Accounts that predate us
           // keeping it fill in the first time their holder signs in,
           // rather than staying unreachable forever. The hash still
@@ -318,10 +329,11 @@ export function authRoutes({
 
     "POST /api/auth/code": async (db, event, body) => {
       const hash = emailHash(String(body.email ?? ""));
-      // One ceiling per caller, shared with the OAuth door, checked
-      // before the code is looked at so a refused try spends none of
-      // the code's own.
-      if (!(await signinCodeFromAllowed(db, viewerIp(event)))) {
+      const guess = { emailHash: hash, ip: viewerIp(event) };
+      // The day's wrong codes for this address, shared with the OAuth
+      // door and read before the code is looked at, so a refused try
+      // spends none of the code's own and counts for nothing.
+      if (await wrongCodesUsedUp(db, guess)) {
         authLog("signin_code_rejected", {
           email: emailRef(hash),
           reason: "too_many_tries",
@@ -339,6 +351,8 @@ export function authRoutes({
         purpose: "web",
       });
       if (!result.ok) {
+        // `attempts` comes only with a code that was compared.
+        if (result.attempts) await countWrongCode(db, guess);
         authLog("signin_code_rejected", {
           email: emailRef(hash),
           reason: result.reason,

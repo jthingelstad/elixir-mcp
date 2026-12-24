@@ -283,12 +283,16 @@ const STEPS = [
   // Rate counters are text-keyed (packages/tools quota and live, the MCP
   // and REST doors, Verify, sign-in mail): most end in the account id; a
   // key with its own ceiling counts under mcp#token#<id>; sign-in mail
-  // under the address hash.
+  // and wrong codes under the address hash, alone or with a network after
+  // it. (The mail count of an address with a +tag or Gmail dots is kept
+  // under the plain inbox's hash and goes with the seven-day sweep.)
   {
     table: "rate_limit",
     from: `rate_limit where substring(bucket from '[#:]([^#:]+)$') = any($1::text[])
-         or bucket = any($2::text[])`,
-    params: (c) => [c.ids, c.counterKeys],
+         or bucket = any($2::text[])
+         or (split_part(bucket, '#', 1) in ('auth', 'code')
+             and split_part(bucket, '#', 2) = $3)`,
+    params: (c) => [c.ids, c.counterKeys, c.emailHash],
   },
 ];
 
@@ -411,10 +415,7 @@ export async function removeAccount(
     [ids],
   );
   const familyIds = families.map((r) => r.family_id);
-  const counterKeys = [
-    `auth#${person.email_hash}`,
-    ...tokenIds.map((t) => `mcp#token#${t}`),
-  ];
+  const counterKeys = tokenIds.map((t) => `mcp#token#${t}`);
 
   // What the removal would stop being a reason to record, taken before
   // the rows go, in one sorted order (the claims package's subject lock).
