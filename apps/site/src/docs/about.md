@@ -33,8 +33,8 @@ Elixir fixes that.
 
 **Getting started:** sign in, add your player tag, follow a few people and
 choose your emails. The [Quickstart](/docs/quickstart) walks you through it.
-Everything inside needs an account. A post or battle link someone
-shares opens for anyone.
+Everything inside needs an account. A post someone shares opens for
+anyone; a battle link opens once you sign in.
 
 **What powers it:** the Clash Royale API only knows what's true right now:
 your last ~30 battles, your trophies today. Elixir's

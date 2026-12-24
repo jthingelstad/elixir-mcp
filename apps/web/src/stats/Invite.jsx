@@ -1,4 +1,4 @@
-import { SHELL_SAMPLE_BATTLE, Icon, Panel } from "@elixir-mcp/ui";
+import { Icon, Panel } from "@elixir-mcp/ui";
 import { STATS_PAGES, MODES } from "./stats.js";
 
 /** What each Stats page reads back, in the docs' words
@@ -63,8 +63,7 @@ export function StatsInvite({ returnTo, onSignIn }) {
       </div>
       <p className="footnote mt-4">
         Free signup with an email, then add your player.{" "}
-        <a href="/docs/ladder">How Stats works</a> ·{" "}
-        <a href={SHELL_SAMPLE_BATTLE.path}>{SHELL_SAMPLE_BATTLE.label}</a>
+        <a href="/docs/ladder">How Stats works</a>
       </p>
     </section>
   );
