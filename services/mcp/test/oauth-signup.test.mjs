@@ -281,6 +281,39 @@ test("a used code is repeated only for seconds, and each try spends an attempt",
   assert.equal(late.headers?.["set-cookie"], undefined, "and signs nobody in");
 });
 
+test("a repeat is answered for its own sign-in when a second one finished moments later", async () => {
+  const email = "two-sign-ins@example.com";
+  const ip = nextIp();
+  const q1 = ask();
+  const { mail: first } = await emailStep(email, q1, ip);
+  assert.equal((await codeStep(email, first.code, q1, ip)).statusCode, 303);
+  const q2 = ask();
+  const { mail: second } = await emailStep(email, q2, ip);
+  assert.equal((await codeStep(email, second.code, q2, ip)).statusCode, 303);
+  const attemptsOf = async (q) =>
+    (
+      await db.query(
+        `select attempts from magic_login
+         where email_hash = $1 and context->>'code_challenge' = $2`,
+        [emailHash(email), q.code_challenge],
+      )
+    ).rows[0].attempts;
+  const firstBefore = await attemptsOf(q1);
+  const secondBefore = await attemptsOf(q2);
+
+  // The first sign-in's form goes again: it is answered as it was, and the
+  // try is charged to its own code, not to the later sign-in's.
+  const again = await codeStep(email, first.code, q1, ip);
+  assert.equal(again.statusCode, 303, again.body);
+  assert.equal(again.headers["set-cookie"], undefined, "no second session");
+  assert.equal(await attemptsOf(q1), firstBefore + 1);
+  assert.equal(await attemptsOf(q2), secondBefore);
+
+  // One sign-in's code is never repeated against the other's request.
+  const crossed = await codeStep(email, first.code, q2, ip);
+  assert.equal(crossed.statusCode, 400);
+});
+
 test("an unticked news box opens the account without product news", async () => {
   const email = "no-news@example.com";
   const ip = nextIp();

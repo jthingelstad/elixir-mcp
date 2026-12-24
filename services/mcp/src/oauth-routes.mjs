@@ -1116,6 +1116,7 @@ export function makeOauthRoutes({
             emailHash: hash,
             code: form.code,
             purpose: "oauth",
+            codeChallenge: v.codeChallenge,
           });
           if (prior) {
             ctx = prior.context;
