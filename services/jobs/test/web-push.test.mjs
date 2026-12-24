@@ -402,6 +402,61 @@ test("drain: a notice stays sending until every device's relay object is written
   }
 });
 
+test("drain: one account's failure is counted and the accounts after it are still told", async () => {
+  const s = await scratchDb("web_push_isolated");
+  const { db } = s;
+  try {
+    const owners = [];
+    for (const name of ["first", "second"]) {
+      const {
+        rows: [{ account_id }],
+      } = await db.query(
+        `insert into account (email_hash, email, status, kind, timezone)
+         values ($1, $2, 'approved', 'person', 'UTC')
+         returning account_id`,
+        [name, `${name}@example.com`],
+      );
+      owners.push(account_id);
+      await db.query(
+        `insert into push_subscription (account_id, endpoint, p256dh, auth)
+         values ($1, $2, repeat('B', 87), repeat('a', 22))`,
+        [account_id, `${ENDPOINT}-${name}`],
+      );
+      await oweClanActionsPush(db, {
+        accountId: account_id,
+        clanTag: "#J2RGCRVG",
+        clanName: "POAP KINGS",
+        count: 1,
+        link: "https://elixir.poapkings.com/clan/J2RGCRVG/actions",
+        day: "2026-11-17",
+      });
+    }
+    // Reading one account's switches fails; nothing else does.
+    let broken = owners[0];
+    const flaky = {
+      query: (sql, params) =>
+        /from account_push_pref/.test(String(sql)) && params?.[0] === broken
+          ? Promise.reject(new Error("read failed"))
+          : db.query(sql, params),
+    };
+    const out = [];
+    const outbox = async (lane, msg) => out.push(msg);
+    const now = new Date();
+    const first = await runWebPush({ db: flaky, outbox, now });
+    assert.equal(first.failed, 1);
+    assert.equal(first.sent, 1);
+    assert.equal(out.length, 1);
+    // The failed account was not marked told: the next run tells it.
+    broken = null;
+    const second = await runWebPush({ db: flaky, outbox, now });
+    assert.equal(second.failed, 0);
+    assert.equal(second.sent, 1);
+    assert.equal(out.length, 2);
+  } finally {
+    await s.drop();
+  }
+});
+
 test("drain: a kind switched off while a notice is still owed to devices stops it there", async () => {
   const s = await scratchDb("web_push_retry_off");
   const { db } = s;
