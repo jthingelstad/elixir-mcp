@@ -848,7 +848,7 @@ function clanActions(f, c) {
   );
   const total = actions.length + rest;
   const reasonOf = (l) =>
-    String(l.reason ?? "").replace(/\{\{when:([^}]+)\}\}/g, (_, at) =>
+    String(l.reason ?? "").replace(/\{\{when:([^{}]+)\}\}/g, (_, at) =>
       c.dayTime({ at }),
     );
   const titleOf = (l) => {

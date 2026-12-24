@@ -211,7 +211,7 @@ export async function searchHandles(db, raw, { limit = 8 } = {}) {
         and a.kind = 'person' and a.status = 'approved'
       order by a.handle = $3 desc, length(a.handle), a.handle
       limit $2`,
-    [q.replace(/_/g, "\\_"), limit, q],
+    [q.replace(/[\\%_]/g, "\\$&"), limit, q],
   );
   return rows.map((r) => ({
     id: r.id,
