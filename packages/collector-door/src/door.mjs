@@ -679,8 +679,7 @@ export function makeCollectorDoor({
             );
             continue;
           }
-          // The one line the SubmitIngestError metric filter counts
-          // (infra/template.yaml): a submit the door could not ingest.
+          // A submit the door could not ingest.
           console.error(
             "submit_ingest_error",
             job.endpoint,
@@ -688,6 +687,16 @@ export function makeCollectorDoor({
             err?.code ?? "",
             err?.message,
           );
+          // The collector did its part, so its streak starts over as on
+          // any submit. The held lease expires and counts one miss; left
+          // to add up, a fault of ours drained every collector in half an
+          // hour and each had to be brought back by hand.
+          await db
+            .query(
+              `update gateway set missed_streak = 0 where gateway_id = $1`,
+              [gw.gateway_id],
+            )
+            .catch(() => {});
           return { status: 500, body: { error: "ingest_failed" } };
         }
       }

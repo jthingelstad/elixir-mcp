@@ -520,6 +520,8 @@ test("ingest exception leaves the lease held for expiry-requeue", async () => {
   });
   await enqueueJob(db, { ...JOB, entity_key: "#0L990RRV" });
   const r = await boom.lease(db, authed(TOKEN_BULK), { wait_s: 0 });
+  // One miss short of the drain, when the fault is ours.
+  await db.query(`update gateway set missed_streak = 9 where name = 'bulk-op'`);
   const failed = await boom.submit(db, authed(TOKEN_BULK), {
     lease: r.body.lease,
     status: "ok",
@@ -530,6 +532,11 @@ test("ingest exception leaves the lease held for expiry-requeue", async () => {
     Number(r.body.lease),
   ]);
   assert.equal(rows[0].status, "leased", "held for expiry, not lost");
+  assert.equal(
+    (await gatewayRow("bulk-op")).missed_streak,
+    0,
+    "a submit we could not store is not the collector going quiet",
+  );
   await db.query(
     `update job set status = 'done', done_at = now() where job_id = $1`,
     [Number(r.body.lease)],
