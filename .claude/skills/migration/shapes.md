@@ -137,8 +137,8 @@ The anatomy:
   ingest and a resumed cursor then converge, and a re-run writes nothing.
 - **A budget, a cursor and a real remaining count.** Loop batches until
   `budget_ms`, then return `{batches, filled, after, done, remaining,
-  ms}`; the caller passes `after` back until `done`. 45 s stays clear of
-  the 90 s `elixir-mcp-migrate-duration` alarm (`{series_backfill}` and its
+  ms}`; the caller passes `after` back until `done`. 45 s stayed clear of
+  the 90 s `elixir-mcp-migrate-duration` alarm, retired 2026-11-01 (`{series_backfill}` and its
   driver defaulted to 45 s from 2026-09-25; they defaulted to 240 s and
   tripped it). A real `remaining` lets anyone tell done from
   stuck.

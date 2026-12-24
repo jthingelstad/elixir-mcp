@@ -27,7 +27,7 @@ The source of truth for what stands, and the files that point agents at it.
 
 | Surface | Path | Must agree with |
 |---|---|---|
-| Shared vocabulary | `packages/contracts/src/{modes,principals,roles,queue,tool-groups}.ts` | JS and SQL readers (one answer in both), docs tables |
+| Shared vocabulary | `packages/contracts/src/{modes,roles,queue,tool-groups}.ts` | JS and SQL readers (one answer in both), docs tables |
 | Tool registry | `packages/tools/src/tools.mjs`, `packages/tools/src/tools/**` | declarations, `output-schemas.mjs`, the brief |
 | Output schemas | `packages/tools/src/output-schemas.mjs` | every field the tool serves; nothing it does not |
 | The brief | `services/mcp/src/protocol.mjs` (`instructionsFor`) | the registry (tool names, windows, conventions) |
@@ -96,7 +96,6 @@ is where the war-days gap lived.
 | Clan inside Elixir | `services/web-api/src/clan.mjs`, `packages/clan`, `packages/clan-state`, `apps/web/src/clan` | shared account, current role, private-state boundary |
 | Discord delivery (inside Elixir) | `packages/syndication` (the cross-post `lines.mjs`/`sync.mjs`; a clan's channel `clan-sync.mjs`, `editor-research.mjs`, `relay.mjs`), `packages/clan-engine` (`stories.mjs`, `editor.mjs`, `activity.mjs`), `services/timeline-sync`, `packages/ui/src/DiscordDeliveries.tsx`, the quality ledger (`packages/syndication/src/quality.mjs`, 0222, the `discord-receipt/` lane, the archive's `discord-runs/` lifecycle, the jobs sweep) | the timeline's items and their stamp rule, the activity channel's DECISIONS line, "Elixir judges its Discord posts from its own record", `/docs/clan-policy`, `/docs/timeline`, `/docs/limits`, `/docs/privacy`, the outbox lanes in `infra/template.yaml` and OPERATIONS |
 | `../drop.poapkings.com` | `services/api/src/elixir-oauth.ts` (sign-in and `GET /api/v1/me`), SPEC.md, AGENTS.md | `GET /api/v1/me`, the OAuth door |
-| `../elixir-mcp-discord` | `src/events.js`, `src/prompt.js`, `src/feedback.js`, AGENTS.md | `elixir_timeline` paging and order, tool names |
 | `../cr-agent-api-docs` | the endpoint and field pages | the hub's observed semantics (general findings only); `.claude/skills/reference-audit/` checks it against the payload archive |
 | `../poapkings.com` | `src/elixir-mcp.njk`, member pages | REPORT ONLY (Jamie, 2026-09-25) |
 | `../elixir-family` | `MAP.md` (historical, frozen 2026-09-13), `plans/` | nothing current; historical planning only |

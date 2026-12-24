@@ -210,8 +210,8 @@ satisfy the SDK's provider chain" (ENGINEERING). The only flags
 
 **Scope.** "The acceptance suite is the release gate, opted into per
 deploy" (DECISIONS). A tool changed: `--acceptance=<family>`, the tool
-name's prefix (`badges`, `battles`, `cards`, `clans`,
-`elixir`, `game`, `players`, `war`); 9.0.1 ran
+name's prefix (`battles`, `cards`, `clans`,
+`elixir`, `game`, `live`, `players`, `war`); 9.0.1 ran
 `--acceptance=war,clans`. Shared code (`services/mcp/src/protocol.mjs`,
 `packages/tools`, ingest) or a release: `--acceptance`;
 family runs skip the `#docs` cases. Nothing a tool serves changed
@@ -225,8 +225,8 @@ dropped connections.
 in one sitting are one train: deploy as they land without acceptance,
 then run the gate once, on the last deploy, with the narrowest family
 list that covers every tool they changed (`--acceptance=war,clans`).
-The run is paced (it rests twice each call's time): about 45 minutes
-for the whole suite, 15 to 25 for one family, holding the production
+The run is paced (it rests twice each call's time): 1 to 2 minutes
+for the whole suite (`docs/OPERATIONS.md`), less for one family, holding the production
 lock throughout, so plan for it.
 
 **The headroom preflight.** With acceptance asked, `deploy.mjs` reads
@@ -324,7 +324,7 @@ The smoke read the doors; read what this change moved, reads only:
 - Only after the hub change it needs is live: Drop's sign-in over
   `/api/v1` (cffc06d) went out after 9.1.1 let `/oauth/userinfo` answer an
   `/api/v1` grant, Clan b4a5d61 after 9.0.1.
-- Drop, poapkings.com, cr-agent-api-docs and elixir-mcp-discord
+- Drop, poapkings.com and cr-agent-api-docs
   take only pull requests from 2026-09-26, on this repo's ruleset shape
   (`validate`, rebase, no bypass): each lands through its own Merge step.
 - Elixir Drop deploys by CI from `main` once
@@ -333,9 +333,8 @@ The smoke read the doors; read what this change moved, reads only:
   the hub does not merge a sibling that needs it. Watch the deploy on the
   merge SHA (`gh pr view <n> --json mergeCommit`), not the branch's:
   `gh run list -c <sha>`, then `gh run watch <id> --exit-status`.
-- elixir-mcp-discord's three bots build from the local checkout on
-  purpose (nearly live code: they are Jamie's tests); its own guide
-  owns their deploy.
+- elixir-mcp-discord was retired on 2026-11-23 and its repo archived;
+  nothing of it builds or deploys.
 - Clan is part of this application: its shared packages, UI, private ledger and
   jobs build, test and deploy in the canonical Elixir lane.
 - elixir-bot is retired (stopped 2026-09-26): no sibling step, never in

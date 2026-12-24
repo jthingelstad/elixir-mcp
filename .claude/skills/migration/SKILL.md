@@ -57,7 +57,7 @@ among the rest, that each table it writes rows of is on its
   A migration that has not shipped may still change, with its line; one
   that failed was never recorded and may be rewritten (0099, 0117).
 - 300 s timeout, reserved concurrency 1; a killed Lambda does not stop
-  Postgres. `elixir-mcp-migrate-duration` alarms past 90 s.
+  Postgres. No alarm watches a long run since 2026-11-01.
 
 ## Sort the change first
 
@@ -228,7 +228,7 @@ constraint is written on its column (0108). Comments move no pin.
 Scratch databases per run on brew `postgresql@17`, no Docker locally
 (AGENTS.md rule 9; CI uses a `postgres:17` service). Every database
 suite clones its own from a template built once through the whole ladder
-(`createScratch()`/`scratchDb()` in `packages/ingest/test/helpers.mjs`;
+(`createScratch()`/`scratchDb()` in `infra/test-support/scratch-db.mjs`;
 the template is named by a hash of the migrations, so a new file builds a
 new one), so all run the file. A test of the ladder itself (a partial set,
 a rerun) makes a bare database and calls `migrate()`.
