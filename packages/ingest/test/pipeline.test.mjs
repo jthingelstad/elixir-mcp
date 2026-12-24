@@ -575,7 +575,9 @@ test("replay guards: old payloads never regress freshness, yield, or identity", 
       endpoint: "player_battlelog",
       entityKey: meta["player_battlelog/with_path_of_legend.json"].entity_key,
       payload: shifted,
-      fetchedAt: "2026-07-10T12:00:00Z",
+      // After the last shifted battle (23:00): a read cannot return a
+      // battle that had not been played yet, and admission refuses one.
+      fetchedAt: "2026-07-11T00:00:00Z",
     }),
   );
   assert.equal(r2.outcome, "admitted");

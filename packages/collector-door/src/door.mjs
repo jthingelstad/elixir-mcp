@@ -585,6 +585,20 @@ export function makeCollectorDoor({
       ) {
         return { status: 400, body: { error: "bad_body" } };
       }
+      // The collector's counts are refused here, while the lease is still
+      // held: an envelope carrying a bad one fails the contract at ingest,
+      // after which the job was completed with nothing recorded.
+      for (const k of ["observed", "filtered"]) {
+        const v = body?.[k];
+        if (v !== undefined && !(Number.isInteger(v) && v >= 0))
+          return { status: 400, body: { error: "bad_counts" } };
+      }
+      if (
+        body?.observed !== undefined &&
+        body?.filtered !== undefined &&
+        body.filtered > body.observed
+      )
+        return { status: 400, body: { error: "bad_counts" } };
       const fetchedAtMs = Date.parse(body?.fetched_at ?? "");
       const fetched_at =
         Number.isFinite(fetchedAtMs) &&

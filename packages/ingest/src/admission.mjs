@@ -9,6 +9,32 @@
  */
 
 import { normalizeTag } from "@elixir-mcp/contracts";
+import { crTimeToIso } from "./battle-time.mjs";
+
+// A battle cannot be later than the read that returned it (fetched_at,
+// which the collector door holds within five minutes of its own clock, and
+// which a replay of history carries from the day it was read). The slack
+// covers clock skew between the game's servers and a collector.
+const BATTLE_TIME_SLACK_MS = 60 * 60 * 1000;
+
+/**
+ * Why a battleTime cannot be recorded, or null. The time is the battle's
+ * identity and the observer's high-water mark: a string that is not a real
+ * instant fails the timestamp cast on every retry, and one in the future
+ * moves the mark past every battle the player then plays, so neither may
+ * reach the tables.
+ */
+function battleTimeProblem(value, readAt) {
+  const iso = crTimeToIso(value);
+  const at = iso === null ? NaN : Date.parse(iso);
+  // Date.parse accepts day 30 of February; the round trip does not.
+  if (
+    Number.isNaN(at) ||
+    new Date(at).toISOString().replace(".000Z", "Z") !== iso
+  )
+    return "invalid";
+  return at > readAt + BATTLE_TIME_SLACK_MS ? "future" : null;
+}
 
 function tagOk(value) {
   if (typeof value !== "string") return false;
@@ -27,7 +53,9 @@ function admitPlayer(payload, errors) {
     errors.push("battleCount:missing");
 }
 
-function admitBattlelog(payload, errors) {
+function admitBattlelog(payload, errors, { fetchedAt } = {}) {
+  const read = Date.parse(fetchedAt ?? "");
+  const readAt = Number.isNaN(read) ? Date.now() : read;
   if (!Array.isArray(payload)) {
     errors.push(":not-an-array");
     return;
@@ -35,6 +63,10 @@ function admitBattlelog(payload, errors) {
   payload.forEach((battle, i) => {
     if (typeof battle?.battleTime !== "string")
       errors.push(`[${i}].battleTime:missing`);
+    else {
+      const problem = battleTimeProblem(battle.battleTime, readAt);
+      if (problem) errors.push(`[${i}].battleTime:${problem}`);
+    }
     if (typeof battle?.type !== "string") errors.push(`[${i}].type:missing`);
     if (!Array.isArray(battle?.team) || battle.team.length === 0)
       errors.push(`[${i}].team:missing`);
@@ -197,14 +229,14 @@ function isMatchmakingRace(endpoint, payload) {
  * @returns {{ok: true} | {ok: false, errors: string[]}
  *   | {ok: false, state: "matchmaking", errors: []}}
  */
-export function admit(endpoint, payload, entityKey = null) {
+export function admit(endpoint, payload, entityKey = null, context = {}) {
   if (isMatchmakingRace(endpoint, payload))
     return { ok: false, state: RACE_MATCHMAKING, errors: [] };
   const validator = VALIDATORS[endpoint];
   if (!validator)
     return { ok: false, errors: [`endpoint:unknown:${endpoint}`] };
   const errors = [];
-  validator(payload, errors);
+  validator(payload, errors, context);
   if (entityKey && errors.length === 0) {
     const found = IDENTITY[endpoint]?.(payload);
     if (found && !sameTag(found, entityKey)) {
