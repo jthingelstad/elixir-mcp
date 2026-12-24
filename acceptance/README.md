@@ -4,8 +4,8 @@ The deployed product against the real record, read-only, as a release
 gate. `npm run acceptance` on demand; `node infra/scripts/deploy.mjs
 --acceptance` (or `ACCEPTANCE=1`) runs it after the smoke gate and fails
 the deploy on a red case. Opt-in per deploy, and at most once per deploy
-train: a paced pass of heavy reads on the shared database (about 45
-minutes for the whole suite), so it is turned on when wanted - a
+train: a paced pass of heavy reads on the shared database (1 to 2
+minutes for the whole suite, `docs/OPERATIONS.md`), so it is turned on when wanted - a
 tool change, a query change, a release - not on every deploy. A deploy
 without it prints one line saying so.
 
@@ -13,7 +13,7 @@ without it prints one line saying so.
 
 The unit tests (333 in `services/mcp` alone) pin logic over fixture
 databases. The smoke gate pins the door at the HTTP level. The Elixir
-Gym explores weekly. None of them pin **the live data shape at the live
+Gym explores when someone runs it. None of them pin **the live data shape at the live
 scale**, and that is where such defects live: `finished_early` was
 computed as `fame === 10000` and passed its fixture test for a fortnight
 (the July fixture caps fame at the line) while no live-polled week ever
@@ -38,9 +38,9 @@ equalled it: documented, named in every note, served on no row
 
 1. **Derive, record only as a stopgap.** Expectations come from artifacts of intent - the output schema, the docs section the response points at, a second tool computing the same fact. A recorded shape exists only where none of those does, carries `provenance: "recorded"`, and the run prints how many tools rest on one: a to-do list, not coverage.
 2. **One-directional.** A baseline path must be present now; a new path is information; an absence is never in the set, so it cannot be baselined.
-3. **Prove it bites.** Every rule is shown to fail on a capture from a version that had the defect (`bites/manifest.json`), under `verify`, forever - the archive bucket expires captures after 90 days, the proof must not. `bites/fetch.mjs <date> <request-id prefix> <name> [feedback id]` pulls one. A capture holds real players, so run `node infra/scripts/anonymize-fixtures.mjs acceptance/bites/<name>.json` on it before it is committed (the no-real-tags guard refuses it otherwise), then check it still fails its case.
+3. **Prove it bites.** Every rule is shown to fail on a capture from a version that had the defect (`bites/manifest.json`), under `verify`, forever - the archive bucket expires captures after 28 days, the proof must not. `bites/fetch.mjs <date> <request-id prefix> <name> [feedback id]` pulls one. A capture holds real players, so run `node infra/scripts/anonymize-fixtures.mjs acceptance/bites/<name>.json` on it before it is committed (the no-real-tags guard refuses it otherwise), then check it still fails its case.
 4. **Updating a baseline is a reviewed change.** `--update-shapes` refuses without `--reason`; the reason is written beside the baseline; the diff lands with the behaviour change.
-5. **Sources the gate cannot own.** The Gym (an adversarial reader with no stake in the baseline) keeps its weekly hour for what the gate cannot imagine; when it files a finding, its capture becomes a bite the same day.
+5. **Sources the gate cannot own.** The Gym (an adversarial reader with no stake in the baseline) is kept for what the gate cannot imagine; when it files a finding, its capture becomes a bite the same day.
 
 ### Its own budget
 

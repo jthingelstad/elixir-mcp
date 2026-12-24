@@ -109,7 +109,7 @@ Skills and tests cite these by number; keep the numbering.
 4. **CR tags are the only IDs for game entities.** One shared normalizer,
    no surrogate keys; accounts touch game data only through a claim.
 5. **Contracts live in `packages/contracts`** (response meta, errors,
-   groups, principals, collector contract,
+   groups, collector contract,
    `integration-api.openapi.json`); tool declarations and output schemas
    sit with their handlers in `packages/tools`. MCP has no version
    number: `serverInfo.version` and `meta.contract_version` are one
@@ -238,8 +238,8 @@ resolved at run time (`acceptance/README.md`, Subjects).
   down. `/ship` has the rest.
 - **Ask Jamie up front** for product calls (who sees what, what is
   promised), a breaking tool change, an `/api/v1` major, IAM edits outside a deploy and
-  deleting production rows. Steps only Jamie can do (Supercell keys, DNS,
-  secret values) are one exact ask in a `needs-jamie` issue.
+  deleting production rows. Steps only Jamie can do (Supercell keys,
+  secret values, approving a mail DNS record) are one exact ask in a `needs-jamie` issue.
 
 ## AWS
 

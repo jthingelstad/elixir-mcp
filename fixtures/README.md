@@ -6,11 +6,14 @@ ingest tests; the only database rows they create live in per-run scratch
 databases. **This is not a data import** — production data arrives solely
 through live recording.
 
-Verbatim except players' names, which are made-up stand-ins since 2026-11-06:
-the same player has the same stand-in in every file, and a name with
-non-ASCII characters keeps some so parsers still meet them. Everything else
-is publicly queryable CR API data (player tags, decks, clan names, and the
-rosters of POAP KINGS `#J2RGCRVG` and opponents). Reviewed before commit, as
+Verbatim except who is in them. Players' names are made-up stand-ins since
+2026-11-06: the same player has the same stand-in in every file, and a name
+with non-ASCII characters keeps some so parsers still meet them. Since
+2026-11-12 player and clan tags, clan names and clan descriptions are
+invented too, of the same shape and with one mapping across every file
+(`infra/scripts/anonymize-fixtures.mjs`); only King Thing `#20JJJ2CCRU` and
+POAP KINGS `#J2RGCRVG` are real. Decks and the rest are as the API served
+them. Reviewed before commit, as
 everything in this public repo must be. `meta.json` carries
 provenance (observer entity key + fetch time per file).
 
