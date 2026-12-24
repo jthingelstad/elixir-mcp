@@ -690,6 +690,65 @@ export async function eligibleNow(db, now = new Date()) {
   return selectEligible(db, now);
 }
 
+/** A recorded player's battle log is unread when no read was accepted for
+ *  this long: three times the session clock's ceiling, so no cadence
+ *  reaches it on its own. */
+export const UNREAD_AFTER_HOURS = 6;
+
+/**
+ * Every player whose battles were being recorded at `at` (a SQL
+ * timestamptz), with the instant that began: their own comprehensive
+ * recording, or their open membership in a comprehensively recorded clan
+ * (the rule selectEligible polls by). `since` keeps a player followed or
+ * joined an hour ago from reading as unread. A stopped recording keeps no
+ * end time, so for a past instant it is left out altogether.
+ */
+export const recordedBattleLogsSql = (at) => `
+  select tag, min(since) as since from (
+    select r.subject_tag as tag, r.created_at as since
+      from recording r
+     where r.subject_type = 'player' and r.status = 'active'
+       and r.scope = 'comprehensive' and r.created_at <= ${at}
+    union all
+    select cm.player_tag, greatest(r.created_at, cm.joined_observed_at)
+      from recording r
+      join clan_membership cm on cm.clan_tag = r.subject_tag
+       and cm.joined_observed_at <= ${at}
+       and (cm.left_observed_at is null or cm.left_observed_at > ${at})
+     where r.subject_type = 'clan' and r.status = 'active'
+       and r.scope = 'comprehensive' and r.created_at <= ${at}
+  ) recorded group by tag`;
+
+/**
+ * How many recorded players have had no accepted battle log for
+ * UNREAD_AFTER_HOURS, for the status page: counts only. A tag the API
+ * answers 404 for since its last accepted read is counted apart, since no
+ * collector can read it.
+ */
+export async function battleLogCoverage(db, now = new Date()) {
+  const { rows } = await db.query(
+    `with recorded as (${recordedBattleLogsSql("$1::timestamptz")}),
+     state as (
+       select greatest(r.since, ps.last_admitted_at) as covered_at,
+              exists (
+                select 1 from collector_fetch_error e
+                 where e.endpoint = 'player_battlelog' and e.entity_key = r.tag
+                   and e.http_status = 404
+                   and e.fetched_at > coalesce(ps.last_admitted_at, 'epoch')) as not_found
+         from recorded r
+         left join poll_state ps
+           on ps.subject_tag = r.tag and ps.endpoint = 'player_battlelog')
+     select count(*)::int as recorded,
+            count(*) filter (where stale and not not_found)::int as unread,
+            count(*) filter (where stale and not_found)::int as not_found
+       from (select not_found,
+                    covered_at < $1::timestamptz - make_interval(hours => $2) as stale
+               from state) s`,
+    [now, UNREAD_AFTER_HOURS],
+  );
+  return { after_hours: UNREAD_AFTER_HOURS, ...rows[0] };
+}
+
 /** Count eligible rows by endpoint, and how many are starved (past a
  *  fairness floor rather than merely due). */
 export function queueSummary(eligible) {

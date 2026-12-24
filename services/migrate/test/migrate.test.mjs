@@ -888,3 +888,39 @@ test("private op answers and errors stay out of the dispatch log", async (t) => 
     await db.end();
   }
 });
+
+test("the unread_replay op counts recorded players unread at each step, inside their recording", async () => {
+  process.env.DATABASE_URL = SCRATCH_URL;
+  const { handler } = await import("../src/lambda.mjs");
+  const tag = "#0U9U2CQ8";
+  const db = new pg.Client({ connectionString: SCRATCH_URL });
+  await db.connect();
+  const before = await handler({ unread_replay: { days: 1 } });
+  try {
+    const { rows: gw } = await db.query(
+      `select gateway_id, owner_account_id from gateway where name = 'probe-live-gw'`,
+    );
+    await db.query(`insert into player (player_tag) values ($1)`, [tag]);
+    // Recorded for 20 hours; read at the start and again 5 hours ago, so
+    // it reads as unread from 14 hours ago to 5: nine hourly steps.
+    await db.query(
+      `insert into recording (subject_type, subject_tag, requested_by, created_at)
+       values ('player', $1, $2, now() - interval '20 hours')`,
+      [tag, gw[0].owner_account_id],
+    );
+    await db.query(
+      `insert into api_receipt (endpoint, entity_key, fetched_at, payload_hash, gateway_id, admission)
+       values ('player_battlelog', $1, now() - interval '20 hours', 'unread-1', $2, 'admitted'),
+              ('player_battlelog', $1, now() - interval '5 hours', 'unread-2', $2, 'admitted')`,
+      [tag, gw[0].gateway_id],
+    );
+  } finally {
+    await db.end();
+  }
+  const after = await handler({ unread_replay: { days: 1 } });
+  assert.equal(after.after_hours, 6);
+  assert.equal(after.recorded_max - before.recorded_max, 1);
+  const total = (r) => r.unread.reduce((n, step) => n + step.unread, 0);
+  assert.equal(total(after) - total(before), 9);
+  assert.ok(!JSON.stringify(after).includes(tag), "counts only");
+});
