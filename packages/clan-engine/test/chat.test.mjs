@@ -93,3 +93,12 @@ test("every line the engine writes for the game passes its own warnings", () => 
     assert.ok(!/Elixir Clan/.test(m.body), m.body);
   }
 });
+
+test("chatSafe reads a long run of whitespace in linear time", () => {
+  assert.equal(chatSafe("war \n & \t ranked"), "war and ranked");
+  assert.equal(chatSafe("  & war&&ranked  "), "and war and and ranked");
+  // A run with no "&" after it was tried from each of its characters.
+  const started = Date.now();
+  assert.equal(chatSafe(`war${" ".repeat(200_000)}ranked`), "war ranked");
+  assert.ok(Date.now() - started < 2000, `${Date.now() - started} ms`);
+});

@@ -97,3 +97,27 @@ test("the link handed back is the game's copy link, and reads back the same", ()
     `https://link.clashroyale.com/en/?clashroyale://copyDeck?deck=${DECK}`,
   );
 });
+
+test("a long run of punctuation after a link is read in linear time", () => {
+  const link = `https://link.clashroyale.com/deck/en?deck=${DECK}`;
+  // Every mark a sentence puts after a link still comes off.
+  assert.equal(findDeckLink(`(${link}).!?'"]`)?.link, link);
+  // A run that does not end the words was tried from each of its
+  // characters: a quarter second of work per 25,000 of them.
+  const started = Date.now();
+  assert.equal(findDeckLink(`${link}${"!".repeat(200_000)}x`), null);
+  assert.equal(
+    findDeckLink(`${link}&x=${"!".repeat(200_000)}x ${link}.`)?.link,
+    link,
+  );
+  assert.ok(Date.now() - started < 2000, `${Date.now() - started} ms`);
+});
+
+test("a look-alike host is not the game's link host", () => {
+  for (const host of ["linkxclashroyale.com", "link.clashroyalexcom"])
+    assert.equal(
+      findDeckLink(`https://${host}/deck/en?deck=${DECK}`),
+      null,
+      host,
+    );
+});
