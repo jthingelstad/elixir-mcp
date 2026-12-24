@@ -255,7 +255,8 @@ resumes from the ledger, and the jobs Lambda's `Errors` metric says a run
 has outgrown one invocation. A scheduled run that lost a mail on the way
 (`failed` above zero) fails the same way (`email_run_failed_for_some`),
 and the retry sends only the missing ones; a forced run or an ops run for
-one account never does. `JobsInvokeConfig` allows two retries inside an hour.
+one account never does, nor one where a mail left but could not be
+recorded (`unrecorded`), since the retry would send that one twice. `JobsInvokeConfig` allows two retries inside an hour.
 
 ### Composition and rendering
 

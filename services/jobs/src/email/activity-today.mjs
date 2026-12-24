@@ -227,6 +227,8 @@ export async function runActivityMail({
         }
       } catch (err) {
         result.failed = (result.failed ?? 0) + 1;
+        // It left, but the ledger does not know: a retry would send it twice.
+        if (err?.handedOver) result.unrecorded = (result.unrecorded ?? 0) + 1;
         console.error(
           "email_compose_failed",
           ACTIVITY_KIND,

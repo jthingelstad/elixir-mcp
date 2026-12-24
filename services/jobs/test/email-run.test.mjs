@@ -145,6 +145,29 @@ test("a scheduled run that loses a mail asks for the retry, which sends only the
   // A forced run skips the ledger: a retry would mail everyone twice.
   assert.equal(runNeedsRetry(lost, { ...event, force: true }), null);
   assert.equal(runNeedsRetry(lost, { ...event, account_id: acct.new }), null);
+
+  // Handed over, then the ledger's write fails: never sent a second time.
+  const left = sink();
+  const deaf = new Proxy(db, {
+    get(target, key) {
+      if (key !== "query") return Reflect.get(target, key, target);
+      return (sql, params) =>
+        /insert into email_send/i.test(typeof sql === "string" ? sql : sql.text)
+          ? Promise.reject(new Error("statement timeout"))
+          : target.query(sql, params);
+    },
+  });
+  const unrecorded = await runEmail({
+    db: deaf,
+    kind: "tracking_report",
+    now,
+    enqueue: left.enqueue,
+    secret: "s",
+  });
+  assert.equal(left.out.length, lost.failed);
+  assert.equal(unrecorded.unrecorded, lost.failed);
+  assert.equal(runNeedsRetry(unrecorded, event), null);
+
   const { enqueue, out } = sink();
   const again = await run(enqueue);
   assert.equal(again.sent, lost.failed);
