@@ -666,7 +666,7 @@ export const battles_query = {
         win.seasonNotes,
         caveats,
         defensesInTotal > 0
-          ? `total_count includes ${defensesInTotal} boat ${defensesInTotal === 1 ? "defense" : "defenses"} (boat.role defender: a rival attacked the boat and the defense deck answered). They are not the player's own battles, so battles_performance counts that many fewer, and battles_decks and battles_cards leave them out too.`
+          ? `total_count includes ${defensesInTotal} boat ${defensesInTotal === 1 ? "defense" : "defenses"} (boat.role defender: a rival attacked the boat and the defense deck answered). They are not the player's own battles, so battles_performance, battles_decks and battles_cards leave them out.`
           : null,
         "me.vs is every comparison the row already held both halves of, as me MINUS the one opponent: crowns, deck_level (the level edge in THIS battle, from the cards as played), starting_trophies (on ladder, what matchmaking paired), tower_hp (hitpoints REMAINING on both sides) and tower_level (the tower troop's level). tower_hp is a margin of victory only when tower_level is 0. Null on 2v2, duels and boat battles (a defense against an attack), and a field is null where the record lacks a side's value. Read these before the absolute numbers - a leak, a level or a tower total means little except against the other side's.",
         towerGapRows > 0
