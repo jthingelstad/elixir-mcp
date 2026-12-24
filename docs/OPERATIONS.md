@@ -129,7 +129,8 @@ ledger should drain, and both doors should serve.
   single five-minute bursts are scanner waves meeting its two
   environments; raising MaxEnvironments is a cost call, Jamie's. OAuth
   discovery serving. The site certificate: ACM renewal depends on the
-  validation CNAME at the registrar, which only Jamie can change (ACM's
+  validation CNAME in projects-sysadmin's `dns-poapkings-com` zone stack,
+  where every record is code (ACM's
   `DaysToExpiry`, no alarm). Firing now:
   `aws cloudwatch describe-alarms --alarm-name-prefix elixir-mcp- --state-value ALARM`.
   The stack keeps two alarms (the account keeps alarms only where
@@ -138,14 +139,12 @@ ledger should drain, and both doors should serve.
   since 2026-11-03. Database free storage (under 2 GiB,
   or a week's trend reaching it within 7 days) and the three dead-letter
   queues are watched hourly by otto-ops' `check-cloud-metrics`, which
-  posts to #sysadmin-log and the Otto Daily page; the same job counts
+  writes to otto-ops' ops log, read for the Otto Daily page; the same job counts
   Turnstile's dropped sign-in mail each day ("Sign-in Turnstile"
   below). Each alarm
   publishes to SNS `elixir-mcp-alarms`, which feeds the sysadmin
   `projects-ops-alerts` queue. The custom metrics the removed alarms read
   stay for Grafana's Elixir dashboards on Otto.
-- **`elixir-mcp-migrate-duration`** fires when a migrate invocation runs
-  past 90 s: someone ran a heavy op against production. Find who and why.
 - **The acceptance suite.** `npm run acceptance` is read-only (the
   `acceptance` test account, `acceptance/.env` on the operator
   machine) and re-checks between deploys the invariants the deploy gate
@@ -180,7 +179,7 @@ ledger should drain, and both doors should serve.
   for the micro) are unchanged until the micro has measured runs. Each run now prints an
   `acceptance cost:` line (before, lowest during, drop, minutes, instance
   class) and the deploy record keeps it as `acceptance_headroom`
-  (`docs/notes/2026-11-13-acceptance-cost-recorded.md`).
+  (`docs/notes/2026-11-13-test-and-deploy-hygiene.md`).
   Those costs were measured while the gate still ran the Gym's
   regression pass, 666 of its 800 cases. It left the gate the same day
   (Jamie: it "should only be used for extensive testing in gym
@@ -707,7 +706,8 @@ additional cloudwatch alarms... we can do the same with Dagu when it is
 really needed". otto-ops' `check-cloud-metrics` counts the metric over
 the 24 hours to 05:00 Central (`log_metrics` in its
 `config/cloud-metrics.yaml`), and the 05:55 morning digest lists a count
-above zero under "Errors and refusals" in #ops-digest. The alarm's
+above zero under "Errors and refusals" (`write-morning-digest`, a local
+log the daily runs read for the Otto Daily page; nothing posts to chat). The alarm's
 message was read from the same digest, so a drop is seen at the same
 hour as before; the count is mails dropped, where the alarm counted
 runs of five-minute periods. The cases
@@ -774,7 +774,7 @@ layer transitions while Elixir has only beta users, 2026-11-12).
   `player_daily_battle_rollup` 73 MB, `player_badge` 55 MB, `player`
   54 MB; read `{tables}` for the rest and for the day's sizes. On
   2026-10-07 the small rewrote a 3.8 GB card table (dropped since, 0256) in
-  22 s with burst I/O, so each of these should take seconds. With `elixir-mcp-db-ebs-byte-balance` spent
+  22 s with burst I/O, so each of these should take seconds. With the database's EBS byte balance spent
   the volume falls to about 4.7 MB/s, and a rewrite reads and writes the
   table and builds its indexes: `api_receipt` would then come near the
   240 s bound. Check the balance first and run the largest only with it

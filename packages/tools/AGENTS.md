@@ -3,7 +3,7 @@
 Every read Elixir answers, as MCP tools (`services/mcp`) and as the web
 app's reads (`services/web-api`), plus the
 invoker, quota, identity, live fetch and call capture around them. The
-contract (response meta, errors, groups, principals, the OpenAPI
+contract (response meta, errors, groups, the OpenAPI
 document) is `packages/contracts`; the tool fingerprint
 (`serverInfo.version`, `meta.contract_version`) is `toolsVersion` in
 `src/tools.mjs`. To add or change a tool, follow

@@ -45,7 +45,10 @@ VPC, S3 (payload archive, outbox, web), CloudFront in front of one origin.
   Jamie has blocked: deploys are cumulative.
 - **Secrets** are referenced by name; values are Jamie's, set in the
   console (`docs/SECRETS.md`). Never read one.
-- **DNS** is at Namecheap; Jamie applies records by hand.
+- **DNS** is a Route 53 zone stack in projects-sysadmin
+  (`config/dns-poapkings-com-stack.yaml`): every record is code there,
+  never the console. Namecheap is only the registrar. Mail records
+  change only with Jamie's approval.
 
 ## Deploying
 

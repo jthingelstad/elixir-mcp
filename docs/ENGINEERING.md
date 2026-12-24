@@ -403,8 +403,7 @@ a label is composed. It runs over a vocabulary that is DATA: which cards are
 win conditions (and at which tier), bait units, bridge partners, and cards
 that name a deck without being its win condition. The vocabulary lives in
 `cr-agent-api-docs` (`data/card-roles.json`, `data/deck-aliases.json`), one
-public URL per entry, validated by that repo's build and kept by the
-domain's Clash Royale Analyst. It is imported into `card_role` /
+public URL per entry, validated by that repo's build. It is imported into `card_role` /
 `deck_alias` / `card_role_version` at every deploy
 (`infra/scripts/import-card-roles.mjs`, from the sibling checkout: the
 Lambdas have no internet), and its commit time rides every archetype as
@@ -432,8 +431,8 @@ policy. Adding a kind without classifying it fails to typecheck.
   `unsubscribe.url` (https); the relay adds `List-Unsubscribe` and
   `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058) from it,
   and the validator refuses a bulk message without it and a transactional
-  one with it. The six active product kinds are bulk; the two retired
-  editorial kinds remain only so sent history and old unsubscribe links
+  one with it. The eight active product kinds are bulk; the three retired
+  kinds remain only so sent history and old unsubscribe links
   resolve (`docs/EMAIL.md`).
 
 SES's own open and click tracking are never enabled: no link is rewritten
@@ -471,7 +470,7 @@ back the same way: its receipts for the Discord quality ledger
 (`discord-receipt/`) wake the timeline sync, which reads them into the
 database. Metrics ride the EMF log line; a custom metric exists
 only to back an alarm, a dashboard or a Dagu check. Since 2026-11-03 the
-stack keeps two alarms (three since 2026-11-28), database storage and the dead-letter queues are
+stack keeps two alarms, database storage and the dead-letter queues are
 otto-ops' hourly `check-cloud-metrics`, and the metrics the removed alarms
 read stay for Grafana (DECISIONS.md).
 
@@ -543,7 +542,7 @@ imported by name.
 | Package | Owns |
 | --- | --- |
 | `http` | native Hono HTTP server, request deadlines and exclusive PostgreSQL pool leases |
-| `contracts` | response meta, errors, groups, principals, modes, archetypes, the collector contract, the OpenAPI document |
+| `contracts` | response meta, errors, groups, modes, archetypes, the collector contract, the OpenAPI document |
 | `timeline` | shared story reads, grouping, evidence and presentation for tools, Home, notifications and syndication. Start at `entries.mjs` for live windows and `story-store.mjs` for stored ones. It cannot depend on tools. |
 | `tools` | the tool registry and everything around a call (invoker, quota, identity, live fetch, capture); MCP and web-api are its doors |
 | `record` | the record's data functions and clocks, the SQL a tool and a job both read, attested facts |
@@ -556,6 +555,10 @@ imported by name.
 | `syndication` | the timeline cross-posted to Discord and a clan's activity channel: the setting, the wake, the sync, its lines, the relay's worker and the quality ledger (`quality.mjs`) |
 | `clan-engine`, `clan`, `clan-state` | Clan, a set of features inside Elixir (`packages/clan/AGENTS.md`) |
 | `docs` | the public docs as a corpus the MCP door serves |
+| `feedback` | the one feedback record every door files into and every answer goes through |
+| `posts` | member posts: one audience, read and normalization for the app and digest |
+| `sharing` | opaque single-item share capabilities and the public projection |
+| `stamps` | Passports and Stamps: the catalog, eligibility and the store the web API calls |
 | `design`, `ui` | the web kit (`apps/web/AGENTS.md`); the app's data layer is `apps/web/src/client/` |
 
 | Service (Lambda) | Serves |

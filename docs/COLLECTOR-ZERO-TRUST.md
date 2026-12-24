@@ -106,8 +106,10 @@ lease or submit while enforcement is on, but can still read config to
 update. Rollback below that version requires lowering the hub minimum
 first; see DECISIONS, "The collector minimum is 3.0.6".
 
-**Recovery is designed, not built.** Receipts carry their gateway forever
-and the archive is replayable (the `{replay}` op), but there is **no
+**Recovery is designed, not built.** Receipts carry their gateway for the
+28 days they are kept (DECISIONS, "Elixir keeps a year; operational logs
+28 days") and the archive keeps the payloads, but no replay op is
+registered and there is **no
 gateway-scoped purge-and-rebuild procedure and none has been run**.
 Payload dedup and canonical projections make excising one observer more
 involved than deleting its receipts, because a battle seen by an honest
@@ -122,7 +124,7 @@ own Lambda (`services/collector`, routed by `CollectorRoute` in
 `infra/template.yaml`, in the VPC with database access) over the
 `@elixir-mcp/collector-door` package
 (`packages/collector-door/src/door.mjs`). It has its own concurrency
-ceiling, role and alarms, so a fleet burst cannot take the console's
+ceiling and role, so a fleet burst cannot take the console's
 capacity. Every route requires the CloudFront origin secret and a
 per-collector Bearer token.
 
