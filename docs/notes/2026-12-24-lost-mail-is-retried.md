@@ -12,6 +12,8 @@ season or day was never sent.
   lacks. A forced run never asks for it: it skips the ledger, so a retry
   would mail everyone twice. An ops run for one account still answers
   with its result.
+- A mail that left but could not be written to the ledger (`unrecorded`)
+  stops the retry, which would send it a second time.
 - The activity mail stopped at the first person whose mail threw, which
   held everyone after them. It now carries on, counts the failure and
   fails at the end for the same retry.

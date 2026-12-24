@@ -529,8 +529,9 @@ export const operations = {
         `activity_mail_incomplete: sent ${result.sent}, ${result.remaining} remaining`,
       );
     // One person's mail failed and the others went: the retry tries it
-    // again, and told_at skips whoever was just mailed.
-    if (result.failed)
+    // again, and told_at skips whoever was just mailed. Not when one left
+    // unrecorded: told_at would not skip it.
+    if (result.failed && !result.unrecorded)
       throw new Error(
         `activity_mail_failed_for_some: sent ${result.sent}, ${result.failed} failed`,
       );

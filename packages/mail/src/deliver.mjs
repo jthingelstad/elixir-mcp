@@ -77,11 +77,18 @@ export async function deliver({
     send_id: sendId,
     unsubscribe: { url: links.unsubscribe },
   });
-  await recordSend(db, issueId, account.accountId, {
-    sendId,
-    subject,
-    archived,
-    at: now,
-  });
+  try {
+    await recordSend(db, issueId, account.accountId, {
+      sendId,
+      subject,
+      archived,
+      at: now,
+    });
+  } catch (err) {
+    // The mail is on its way though the ledger does not know: a caller
+    // that would run again must not, or the person gets it twice.
+    err.handedOver = true;
+    throw err;
+  }
   return { sent: true, subject, send_id: sendId };
 }
