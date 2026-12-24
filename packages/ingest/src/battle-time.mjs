@@ -1,8 +1,8 @@
 /**
  * CR compact battleTime ("20260903T081553.000Z") -> canonical form.
  *
- * The canonical string is `YYYY-MM-DDTHH:MM:SSZ` (millis dropped; CR always
- * sends .000). The battle dedup key is derived from THIS canonical string —
+ * The canonical string is `YYYY-MM-DDTHH:MM:SSZ` (millis dropped: CR sent
+ * .000 until about 2026-12-01 and sends real ones since). The battle dedup key is derived from THIS canonical string —
  * the same value that is stored — so key and column can never disagree
  * (elixir-bot's v25 incident: a format change silently minted 1,348
  * duplicate battles). Changing this function is a battle-identity migration.

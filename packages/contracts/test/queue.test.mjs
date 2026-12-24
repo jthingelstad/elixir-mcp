@@ -60,11 +60,13 @@ test("a result may carry the collector's observed/filtered counts; the filter sp
   }
   // The lease's filter is the API's own spelling of battleTime, so a
   // collector compares strings and never parses a date.
-  assert.equal(crBattleTime("2026-09-11T12:34:56Z"), "20260911T123456.000Z");
+  assert.equal(crBattleTime("2026-09-11T12:34:56Z"), "20260911T123456.999Z");
   assert.equal(
     crBattleTime("2026-09-11T12:34:56.000Z"),
-    "20260911T123456.000Z",
+    "20260911T123456.999Z",
   );
+  // The API's real milliseconds: the battle the mark names is held.
+  assert.ok("20260911T123456.427Z" <= crBattleTime("2026-09-11T12:34:56Z"));
   assert.ok("20260911T123457.000Z" > crBattleTime("2026-09-11T12:34:56Z"));
 });
 

@@ -221,7 +221,7 @@ than leaving a machine quiet under `active`.
 A lease may carry a **filter**. On a battlelog job it is
 `filter.battles_after`, the newest battle the service already holds for
 that player, spelled the way the API spells `battleTime`
-(`20260911T123456.000Z`). A collector that honours it drops every entry at
+(`20260911T123456.999Z`, the end of its second). A collector that honours it drops every entry at
 or before that value before submitting, the body stays the API's own
 array, just shorter, and reports `observed` (entries before the filter)
 and `filtered` (entries dropped) beside `fetched_at`. Duplicates never cross

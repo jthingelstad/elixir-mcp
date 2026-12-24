@@ -340,7 +340,7 @@ test("a bulk battlelog lease carries the observer's mark as a filter; live lease
   const marked = await door.lease(db, authed(TOKEN_BULK), { wait_s: 0 });
   assert.equal(marked.status, 200);
   assert.deepEqual(marked.body.filter, {
-    battles_after: "20260911T123456.000Z",
+    battles_after: "20260911T123456.999Z",
   });
 
   // Counts that cannot be true are refused while the lease is held, so
