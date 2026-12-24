@@ -27,3 +27,12 @@ sign-in (refused and counted), the right code once attempts are spent
 (refused) and a repeat after the window (refused).
 
 No migration and no tool change.
+
+## Follow-up: a repeat belongs to its own request
+
+Codex's review of the change found that the repeat lookup took the newest
+used code for the address. When the same address finished two sign-ins
+within the window, a second submit of the first one was compared against
+the second one's code, refused, and charged to it. The lookup now also
+matches the request's `code_challenge`, so a repeat is answered for, and
+counted against, the sign-in it belongs to.

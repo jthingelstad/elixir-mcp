@@ -264,11 +264,20 @@ export const REPEAT_SUBMIT_SECONDS = 15;
  * It spends one of the code's attempts BEFORE comparing, exactly as
  * verifyMagicCode does, so guesses after a sign-in are counted against the
  * same limit as guesses before it. Returns the used row when the value
- * matches and an attempt was left, otherwise null.
+ * matches and an attempt was left, otherwise null. `codeChallenge` names the
+ * authorization request the repeat belongs to, so a second sign-in by the
+ * same address moments later neither answers for the first nor is charged
+ * for its repeat.
  */
 export async function verifyRepeatSubmit(
   db,
-  { emailHash, code, purpose = null, withinSeconds = REPEAT_SUBMIT_SECONDS },
+  {
+    emailHash,
+    code,
+    purpose = null,
+    codeChallenge = null,
+    withinSeconds = REPEAT_SUBMIT_SECONDS,
+  },
 ) {
   const value = validMagicCode(code);
   if (!value) return null;
@@ -280,10 +289,11 @@ export async function verifyRepeatSubmit(
        where email_hash = $1 and used_at is not null
          and used_at > now() - make_interval(secs => $3)
          and ($4::text is null or purpose = $4)
+         and ($5::text is null or context->>'code_challenge' = $5)
        order by used_at desc limit 1
      ) and attempts < $2
      returning code_hash, purpose, context`,
-    [emailHash, MAX_CODE_ATTEMPTS, withinSeconds, purpose],
+    [emailHash, MAX_CODE_ATTEMPTS, withinSeconds, purpose, codeChallenge],
   );
   const used = rows[0];
   if (!used || !timingSafeEqualHex(sha256hex(value), used.code_hash))
