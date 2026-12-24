@@ -7,7 +7,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
-import { runEmail } from "../src/email/index.mjs";
+import { runEmail, runNeedsRetry } from "../src/email/index.mjs";
 import { readerDoors } from "../src/email/reader.mjs";
 import { lastGameWeek } from "../src/email/week.mjs";
 import {
@@ -129,6 +129,29 @@ test("a run asks the ledger first: an account already sent is not recomposed, an
   assert.equal(typeof r.ms, "number");
   assert.equal(r.remaining, 0);
   assert.equal(r.incomplete, false);
+});
+
+test("a scheduled run that loses a mail asks for the retry, which sends only the missing one", async () => {
+  const now = new Date("2026-09-14T11:00:00Z");
+  const run = (enqueue) =>
+    runEmail({ db, kind: "tracking_report", now, enqueue, secret: "s" });
+  const lost = await run(async () => {
+    throw new Error("outbox");
+  });
+  assert.ok(lost.failed > 0, JSON.stringify(lost));
+  assert.equal(lost.incomplete, false);
+  const event = { email: "tracking_report" };
+  assert.match(runNeedsRetry(lost, event), /^email_run_failed_for_some/);
+  // A forced run skips the ledger: a retry would mail everyone twice.
+  assert.equal(runNeedsRetry(lost, { ...event, force: true }), null);
+  assert.equal(runNeedsRetry(lost, { ...event, account_id: acct.new }), null);
+  const { enqueue, out } = sink();
+  const again = await run(enqueue);
+  assert.equal(again.sent, lost.failed);
+  assert.equal(out.length, lost.failed);
+  assert.equal(runNeedsRetry(again, event), null);
+  // As it was, for the tests below.
+  await db.query(`delete from email_send where account_id = $1`, [acct.new]);
 });
 
 test("a run with under 90 s left stops before composing, and says how many remain", async () => {

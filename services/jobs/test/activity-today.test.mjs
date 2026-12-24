@@ -123,6 +123,17 @@ test("activity mail: one a day, counts never who, only what the bell has not sho
     assert.equal(short.remaining, 1);
     assert.equal(sent.length, 0);
 
+    // One person's failure is counted, not thrown: it never holds the
+    // mail of those after them.
+    const lost = await runActivityMail({
+      ...opts,
+      enqueue: async () => {
+        throw new Error("outbox");
+      },
+    });
+    assert.equal(lost.failed, 1, JSON.stringify(lost));
+    assert.equal(lost.sent, 0);
+
     const r = await runActivityMail(opts);
     assert.equal(r.sent, 1, JSON.stringify(r));
     assert.equal(sent.length, 1);

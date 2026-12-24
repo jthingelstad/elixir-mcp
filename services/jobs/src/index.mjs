@@ -39,7 +39,7 @@ import { runYearRecap, runYearRecapFreeze } from "./year-recap.mjs";
 import { runYearRecapMail } from "./email/year-recap-mail.mjs";
 import { runActivityMail } from "./email/activity-today.mjs";
 import { runCollectorUpgrades } from "./email/collector-upgrades.mjs";
-import { runEmail } from "./email/index.mjs";
+import { runEmail, runNeedsRetry } from "./email/index.mjs";
 import { captureEfficiency } from "./efficiency.mjs";
 import { warBattlesUnresolved, warUnresolvedEmf } from "./war-calendar.mjs";
 import { shapeCensus } from "./shape-census.mjs";
@@ -528,6 +528,12 @@ export const operations = {
       throw new Error(
         `activity_mail_incomplete: sent ${result.sent}, ${result.remaining} remaining`,
       );
+    // One person's mail failed and the others went: the retry tries it
+    // again, and told_at skips whoever was just mailed.
+    if (result.failed)
+      throw new Error(
+        `activity_mail_failed_for_some: sent ${result.sent}, ${result.failed} failed`,
+      );
     return result;
   },
   async email(event) {
@@ -544,14 +550,11 @@ export const operations = {
       remainingMs: runRemainingMs,
     });
     console.log(JSON.stringify({ email: result }));
-    // A run that stopped short of its recipients fails the invocation,
-    // so the async retry (JobsInvokeConfig) carries on from where
-    // the ledger says it stopped, and the jobs errors alarm says a mail
-    // run has outgrown one invocation.
-    if (result.incomplete)
-      throw new Error(
-        `email_run_incomplete: ${event.email} sent ${result.sent}, ${result.remaining} remaining after ${result.ms} ms`,
-      );
+    // A run that stopped short of its recipients, or lost a mail, fails
+    // the invocation, so the async retry (JobsInvokeConfig) carries on
+    // with what the ledger says is missing.
+    const retry = runNeedsRetry(result, event);
+    if (retry) throw new Error(retry);
     return result;
   },
   async retention_trim() {
