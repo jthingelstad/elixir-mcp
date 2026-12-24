@@ -540,9 +540,10 @@ function rpcSummary(event) {
     const raw = event.body;
     const message = JSON.parse(raw);
     if (!message || typeof message.method !== "string") return {};
-    const out = { rpc: message.method };
+    // Caller-chosen strings, bounded before they reach the log line.
+    const out = { rpc: message.method.slice(0, 80) };
     if (message.method === "tools/call" && message.params?.name)
-      out.tool = String(message.params.name);
+      out.tool = String(message.params.name).slice(0, 80);
     const unsupported = unsupportedProtocolVersion(
       message,
       event.headers?.["mcp-protocol-version"] ??

@@ -86,9 +86,13 @@ export function namedShell(shell, read, named = null) {
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:image" content="${esc(image)}" />`,
   ].join("\n    ");
-  return shell
-    .replace(SHELL_TAGS, "")
-    .replace("</head>", `    ${tags}\n  </head>`);
+  return (
+    shell
+      .replace(SHELL_TAGS, "")
+      // A function, so a "$&" or "$'" in a player's name is text, not a
+      // replacement pattern.
+      .replace("</head>", () => `    ${tags}\n  </head>`)
+  );
 }
 
 /** The built app shell, from the site bucket: read once a minute at most,

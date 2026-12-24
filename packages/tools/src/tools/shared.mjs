@@ -176,10 +176,19 @@ export function withWindowSugar(args = {}) {
   if (args.days === undefined && args.weeks === undefined) return args;
   const days =
     args.days !== undefined ? Number(args.days) : Number(args.weeks) * 7;
-  return {
-    ...args,
-    from: new Date(Date.now() - days * 86_400_000).toISOString(),
-  };
+  const from = new Date(Date.now() - days * 86_400_000);
+  if (Number.isNaN(from.getTime())) throw windowTooLong();
+  return { ...args, from: from.toISOString() };
+}
+
+/** A days or weeks count too large to be a date (days: 1e12) is the
+ *  caller's mistake, never an internal error. */
+function windowTooLong() {
+  return new ToolFailure(
+    "bad_request",
+    "That window reaches back further than a date can.",
+    "Pass a smaller days or weeks, or use from/to.",
+  );
 }
 
 /** The six mode groups, described once (docs: battles#mode-groups). */
@@ -262,6 +271,7 @@ function resolveWindow(ctx, args = {}, { defaultDays = null } = {}) {
     const days =
       args.days !== undefined ? Number(args.days) : Number(args.weeks) * 7;
     from = new Date(now.getTime() - days * 86_400_000);
+    if (Number.isNaN(from.getTime())) throw windowTooLong();
     to = null;
     source = "argument";
   } else if (defaultDays) {

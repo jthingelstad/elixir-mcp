@@ -821,6 +821,8 @@ export function makeOauthRoutes({
       } catch {
         return json(400, { error: "invalid_client_metadata" });
       }
+      if (body === null || typeof body !== "object" || Array.isArray(body))
+        return json(400, { error: "invalid_client_metadata" });
       const redirectUris = validateRedirectUris(body.redirect_uris);
       if (!redirectUris) return json(400, { error: "invalid_redirect_uri" });
       // The family's own clients are provisioned by Elixir, never

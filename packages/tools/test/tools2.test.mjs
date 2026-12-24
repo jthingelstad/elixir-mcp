@@ -234,6 +234,17 @@ test("days/weeks are sugar on EVERY windowed tool, as the instructions promise",
     ) < 60_000,
   );
 
+  // A count no date can hold is the caller's mistake, on both paths
+  // (resolveWindow, and the tools that read from/to by hand).
+  for (const [tool, args] of [
+    ["battles_performance", { days: 1_000_000_000_000 }],
+    ["elixir_timeline", { weeks: 1_000_000_000_000 }],
+  ]) {
+    const far = await call(tool, args);
+    assert.equal(far.isError, true, tool);
+    assert.equal(far.body.error.code, "bad_request", JSON.stringify(far.body));
+  }
+
   // from/to given win over the sugar; both together are not a conflict.
   const both = await call("battles_performance", {
     days: 30,

@@ -627,6 +627,10 @@ export function makeHandler({
     if (event.body && !formOnly) {
       try {
         body = JSON.parse(event.body);
+        // Routes read fields off the body: null, a number or an array is
+        // not a request any of them takes.
+        if (body === null || typeof body !== "object" || Array.isArray(body))
+          throw new SyntaxError("body is not a JSON object");
       } catch {
         // A path no /api/v1 operation answers is the route's 404 to the
         // docs whatever its body, so it is not refused here as JSON
