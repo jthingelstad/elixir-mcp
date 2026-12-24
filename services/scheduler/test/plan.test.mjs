@@ -10,6 +10,7 @@ import {
   READ_CAP_MINUTES,
   SESSION_CEILING_MINUTES,
   SESSION_FOLLOWUP_MINUTES,
+  battleLogCoverage,
   eligibleNow,
   queueSummary,
   dueAfterMs,
@@ -1423,4 +1424,55 @@ test("an unfinished recorded colosseum owes one post-season log check while curr
     0,
     "stopped recordings remain excluded",
   );
+});
+
+test("battleLogCoverage counts recorded players unread for six hours, and no one else", async () => {
+  const at = new Date();
+  const ago = (hours) => new Date(at.getTime() - hours * 3600_000);
+  const before = await battleLogCoverage(db, at);
+  const recordedFor = async (tag, hours, scope = "comprehensive") => {
+    await addPlayer(tag);
+    await db.query(
+      `update recording set created_at = $2, scope = $3 where subject_tag = $1`,
+      [tag, ago(hours), scope],
+    );
+  };
+  const read = (tag, hours) =>
+    setState(tag, "player_battlelog", { admitted: ago(hours) });
+  // Read seven hours ago, and never read in a day: both unread.
+  await recordedFor("#0U9U2CQ8", 100);
+  await read("#0U9U2CQ8", 7);
+  await recordedFor("#0U9U2CQ9", 24);
+  // Read five hours ago; followed an hour ago and not read yet; followed
+  // an hour ago over an old recording's last read: all fine.
+  await recordedFor("#0U9U2CQP", 100);
+  await read("#0U9U2CQP", 5);
+  await recordedFor("#0U9U2CQY", 1);
+  await recordedFor("#0U9U2CQL", 1);
+  await read("#0U9U2CQL", 200);
+  // Profile only, and a stopped recording: not recorded for battles.
+  await recordedFor("#0U9U2CQG", 100, "activity");
+  await recordedFor("#0U9U2CQR", 100);
+  await db.query(
+    `update recording set status = 'stopped' where subject_tag = '#0U9U2CQR'`,
+  );
+  // The API says there is no such player: counted apart.
+  const gw = await db.query(
+    `insert into gateway (owner_account_id, name, status)
+     values ($1, 'coverage-gap', 'active') returning gateway_id`,
+    [accountId],
+  );
+  await recordedFor("#0U9U2CQJ", 100);
+  await read("#0U9U2CQJ", 20);
+  await db.query(
+    `insert into collector_fetch_error
+       (gateway_id, endpoint, entity_key, fetched_at, http_status, error_kind)
+     values ($2, 'player_battlelog', '#0U9U2CQJ', $1, 404, 'http')`,
+    [ago(2), gw.rows[0].gateway_id],
+  );
+  const after = await battleLogCoverage(db, at);
+  assert.equal(after.after_hours, 6);
+  assert.equal(after.recorded - before.recorded, 6);
+  assert.equal(after.unread - before.unread, 2);
+  assert.equal(after.not_found - before.not_found, 1);
 });

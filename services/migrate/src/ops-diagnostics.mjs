@@ -1,4 +1,8 @@
 import pg from "pg";
+import {
+  UNREAD_AFTER_HOURS,
+  recordedBattleLogsSql,
+} from "@elixir-mcp/ledger/plan";
 import { vacuumAnalyze } from "./vacuum.mjs";
 
 /** Read-only ops stats ({stats: true}) — the admin/ops query path from
@@ -431,6 +435,60 @@ export async function captureAudit(databaseUrl, spec) {
       [days],
     );
     return { days, ...totals[0], gaps_by_subject: subjects };
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * The status page's unread battle logs, replayed ({unread_replay: {days?,
+ * step_minutes?}}): at each step, how many players recorded then had no
+ * accepted battle log for UNREAD_AFTER_HOURS, by the rule the page counts
+ * with. Read-only, counts only, inside the receipts' 28 days. The API's
+ * 404s are kept seven days, so an older one reads as unread.
+ */
+export async function unreadReplay(databaseUrl, spec) {
+  const days = Math.min(Math.max(Number(spec?.days ?? 14) || 14, 1), 27);
+  const step = Math.min(
+    Math.max(Number(spec?.step_minutes ?? 60) || 60, 15),
+    1440,
+  );
+  const db = new pg.Client({ connectionString: databaseUrl });
+  await db.connect();
+  try {
+    const { rows } = await db.query(
+      `select t.at, count(*)::int as recorded,
+              count(*) filter (where s.stale and not s.not_found)::int as unread,
+              count(*) filter (where s.stale and s.not_found)::int as not_found
+         from generate_series(date_trunc('hour', now()) - make_interval(days => $1),
+                              now(), make_interval(mins => $2)) t(at)
+         cross join lateral (${recordedBattleLogsSql("t.at")}) r
+         left join lateral (
+           select a.fetched_at from api_receipt a
+            where a.entity_key = r.tag and a.endpoint = 'player_battlelog'
+              and a.admission = 'admitted' and a.fetched_at <= t.at
+            order by a.fetched_at desc limit 1) last on true
+         cross join lateral (
+           select greatest(r.since, last.fetched_at) < t.at - make_interval(hours => $3) as stale,
+                  exists (
+                    select 1 from collector_fetch_error e
+                     where e.endpoint = 'player_battlelog' and e.entity_key = r.tag
+                       and e.http_status = 404 and e.fetched_at <= t.at
+                       and e.fetched_at > coalesce(last.fetched_at, 'epoch')) as not_found) s
+        group by t.at order by t.at`,
+      [days, step, UNREAD_AFTER_HOURS],
+    );
+    const unread = rows.filter((r) => r.unread > 0);
+    return {
+      days,
+      step_minutes: step,
+      after_hours: UNREAD_AFTER_HOURS,
+      steps: rows.length,
+      recorded_max: Math.max(0, ...rows.map((r) => r.recorded)),
+      steps_unread: unread.length,
+      steps_not_found: rows.filter((r) => r.not_found > 0).length,
+      unread: unread.slice(-200),
+    };
   } finally {
     await db.end();
   }

@@ -1,6 +1,7 @@
 import { gatewayCardIcon } from "@elixir-mcp/record/gateway-cards";
 import { ledgerStats } from "@elixir-mcp/ledger";
 import {
+  battleLogCoverage,
   eligibleNow,
   queueSummary,
   bulkAllowance,
@@ -281,6 +282,15 @@ export async function readPublicStatus(db, { deadLetters }) {
       queuedBulk: jobs?.queued_bulk ?? 0,
     }),
   };
+  // Recorded players whose battle log nobody has read in six hours:
+  // counts, never who. It does not enter the verdict; otto-ops'
+  // check-elixir-capture-gaps fails on it. Null when unknown.
+  const battleLogs = await battleLogCoverage(db, new Date(nowMs)).catch(
+    (err) => {
+      console.error("status_battle_logs_failed", err?.message);
+      return null;
+    },
+  );
   // Health verdict derived from data, never vibes: pipeline is OK
   // when something was admitted recently, no message has run out of
   // retries (an outbox object past its lane's last retry), and no
@@ -304,6 +314,7 @@ export async function readPublicStatus(db, { deadLetters }) {
         polls: audit[0]?.polls ?? 0,
         gaps: audit[0]?.gaps ?? 0,
       },
+      battle_logs: battleLogs,
     },
     budget,
     queue,

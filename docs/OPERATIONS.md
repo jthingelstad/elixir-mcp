@@ -62,7 +62,9 @@ ledger should drain, and both doors should serve.
   (`useful_hour / measured_hour`: how much of the hour's spend changed
   the record), the job ledger (`queue`: due, queued, leased, done this
   hour; `jobs.dead`), `health.dlq_messages`, the capture audit's 24 h
-  gaps and polls, and each collector by card name.
+  gaps and polls, `health.battle_logs` (recorded players with no accepted
+  battle log for six hours, and apart from them the tags the API answers
+  404 for; counts only), and each collector by card name.
 - **Yield.** `npm run op -- '{"stats": true}'`: the record's table counts,
   the last hour's `battlelog_filter_last_hour` and the last 24 h of fetch
   errors. `nothing_new` counts polls that found nothing unrecorded and

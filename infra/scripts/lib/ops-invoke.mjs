@@ -82,6 +82,7 @@ const MIGRATE_READS = {
   tag_footprint: anyArgs,
   comment_delivery: anyArgs,
   capture_audit: anyArgs,
+  unread_replay: anyArgs,
   poll_replay: anyArgs,
   audit_census: anyArgs,
   args_census: anyArgs,

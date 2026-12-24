@@ -40,6 +40,7 @@ import {
   warDrift,
   tagFootprintCensus,
   captureAudit,
+  unreadReplay,
   probe,
   explainParticipation,
   explainStandings,
@@ -252,6 +253,7 @@ const OPERATIONS = {
   tag_footprint: withOptions(tagFootprintCensus),
   war_drift: (url) => warDrift(url),
   capture_audit: captureAudit,
+  unread_replay: unreadReplay,
   backends: withOptions(listBackends),
   // No `true` shorthand: the op ends backends, so it names them
   // (DECISIONS, incident authority: "named, never `true`"). `true`
