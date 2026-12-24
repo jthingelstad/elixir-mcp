@@ -148,19 +148,22 @@ const PROJECTORS = {
       );
     }
     // The session clock (2026-09-19): how many reads in a row found
-    // nothing. Zero after a read that delivered battles; the planner's
+    // nothing. Zero after a read that delivered battles new to THIS
+    // player's log, even when a teammate's log recorded them first: they
+    // are still this player playing. The planner's
     // wait is 30 min x 2^streak up to the ceiling. Replayed history is
     // not a read of the present, so it never touches the clock.
     if (fresh) {
+      const delivered = result.battlesSeen - result.battlesSkipped;
       await db.query(
         `update poll_state
             set empty_streak = case when $2::int > 0 then 0
                                     else coalesce(empty_streak, 0) + 1 end
           where subject_tag = $1 and endpoint = 'player_battlelog'`,
-        [entityKey, result.battlesInserted],
+        [entityKey, delivered],
       );
       // A session asks for the profile once (debounced to eight hours).
-      if (result.battlesInserted > 0)
+      if (delivered > 0)
         result.profileRefreshAfterSession = await requestProfileAfterSession(
           db,
           entityKey,
@@ -215,13 +218,14 @@ const PROJECTORS = {
     }
     // Yield signal (0017): battles-per-hour EWMA. Since the session clock
     // (2026-09-19) no cadence reads it; the planner still ranks eligible
-    // work by it under a starved budget. Hours are measured from the
+    // work by it under a starved budget. Rounded, or the numeric gains a
+    // digit a poll (it had passed a thousand by 2026-12). Hours are measured from the
     // last admission; replayed history is excluded (backfill guard).
     if (fresh) {
       await db.query(
         `update poll_state set yield_bph =
            case when yield_bph is null then obs.bph
-                else 0.7 * yield_bph + 0.3 * obs.bph end
+                else round(0.7 * yield_bph + 0.3 * obs.bph, 6) end
          from (select
              $2::numeric / greatest(
                extract(epoch from ($3::timestamptz - coalesce(
@@ -290,7 +294,7 @@ const PROJECTORS = {
            yield_bph = case
              when $3::numeric is null then poll_state.yield_bph
              when poll_state.yield_bph is null then $3::numeric
-             else 0.7 * poll_state.yield_bph + 0.3 * $3::numeric end`,
+             else round(0.7 * poll_state.yield_bph + 0.3 * $3::numeric, 6) end`,
         [entityKey, liveliness, hours === null ? null : events / hours],
       );
     }

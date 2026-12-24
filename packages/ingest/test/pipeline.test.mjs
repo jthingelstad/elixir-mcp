@@ -1058,6 +1058,24 @@ test("the session clock: empty reads count up, a delivering read resets and prim
   await send(payload, at(90));
   assert.equal(await streak(), 1);
   assert.equal((await asked()).toISOString(), at(60));
+  // Battles already in the record from another player's log are still new
+  // to this one's: the clock reads the player, not the record.
+  await ctx.db.query(
+    `delete from battlelog_high_water where observer_tag = $1`,
+    [observer],
+  );
+  await ctx.db.query(
+    `update poll_state set empty_streak = 2 where subject_tag = $1 and endpoint = 'player_battlelog'`,
+    [observer],
+  );
+  const shared = await send(payload, at(100));
+  assert.equal(shared.projection.battlesInserted, 0);
+  assert.equal(await streak(), 0);
+  const { rows: rate } = await ctx.db.query(
+    `select scale(yield_bph) as digits from poll_state where subject_tag = $1 and endpoint = 'player_battlelog'`,
+    [observer],
+  );
+  assert.ok(rate[0].digits <= 6, "the rate does not gain a digit a poll");
 });
 
 test("retired boards are consumed before decompression, archive or any database work", async () => {

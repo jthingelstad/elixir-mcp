@@ -20,8 +20,8 @@ export interface CrJob {
 /** What a lease may ask the collector to drop before submitting
  *  (2026-09-11). Only on bulk-lane battlelog jobs whose observer has a
  *  high-water mark: `battles_after` is the newest battleTime the hub has
- *  already recorded, in the API's own battleTime format
- *  (`20260911T120000.000Z`) so the collector compares strings and never
+ *  already recorded, in the API's own battleTime format, at the end of
+ *  its second (`20260911T120000.999Z`), so the collector compares strings and never
  *  parses a date. A live-lane job never carries it: the agent waiting on
  *  a live read gets the whole log. A collector that ignores the filter
  *  is still correct, only wasteful. */
@@ -43,12 +43,15 @@ export interface LeaseResponse {
   next_check_in_s: number;
 }
 
-/** ISO instant -> the API's battleTime spelling, for LeaseFilter. */
+/** ISO instant -> the API's battleTime spelling, for LeaseFilter: the END
+ *  of that second. We hold battle times to the second; since about
+ *  2026-12-01 the API sends real milliseconds, so a mark ending `.000Z`
+ *  sorted before the very battle it names and every poll sent it again. */
 export function crBattleTime(iso: string): string {
   return iso
     .replace(/[-:]/g, "")
     .replace(/\.\d+Z$/, "Z")
-    .replace(/Z$/, ".000Z");
+    .replace(/Z$/, ".999Z");
 }
 
 export interface CrResultMessage {

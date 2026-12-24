@@ -335,7 +335,8 @@ conventions"; `choosing-a-tool.md`); this list is what a new tool must do.
   everything older than the present.
 - **The mark rides the lease, so duplicates never cross the wire.** A
   bulk-lane battlelog lease carries `filter.battles_after` (the mark, in
-  the API's own `battleTime` spelling: collectors compare strings, never
+  the API's own `battleTime` spelling, at the end of its second because
+  the API sends milliseconds and we store seconds: collectors compare strings, never
   parse dates); the collector submits the API's array minus everything at
   or before it, plus `observed`/`filtered` counts. The hub's own mark
   filter still runs underneath. Never on the live lane: `live_fetch` hands

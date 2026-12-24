@@ -322,7 +322,7 @@ export async function projectRiverRace(
       `update poll_state ps
        set yield_bph = greatest(
              coalesce(ps.yield_bph, 0),
-             0.7 * coalesce(ps.yield_bph, 0) + 0.3 * d.bph
+             round(0.7 * coalesce(ps.yield_bph, 0) + 0.3 * d.bph, 6)
            )
        from unnest($1::text[], $2::numeric[]) as d(tag, bph)
        where ps.subject_tag = d.tag and ps.endpoint = 'player_battlelog'`,
