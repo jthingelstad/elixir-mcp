@@ -353,6 +353,7 @@ export async function runWebPush({
     held: 0,
     resumed: 0,
     waiting: 0,
+    failed: 0,
     details: [],
   };
   try {
@@ -376,55 +377,70 @@ export async function runWebPush({
     const built = new Map();
     for (const r of rows) {
       if (remainingMs && remainingMs() < 30_000) break;
-      const history = await told(db, r.account_id, now);
-      if (
-        history.today >= DAILY_CAP ||
-        now.getTime() - history.lastSent.getTime() < MIN_GAP_MS
-      ) {
-        result.held++;
-        continue;
-      }
-      const { rows: prefs } = await db.query(
-        `select kind, enabled from account_push_pref where account_id = $1`,
-        [r.account_id],
-      );
-      const on = (k) => prefs.find((p) => p.kind === k)?.enabled ?? true;
-      const since = (kind) =>
-        new Date(
-          Math.max(
-            now.getTime() - DAY_MS,
-            r.bell_seen ? new Date(r.bell_seen).getTime() : 0,
-            r.first_device ? new Date(r.first_device).getTime() : 0,
-            history.by.get(kind)?.through
-              ? new Date(history.by.get(kind).through).getTime()
-              : 0,
-          ),
+      // One account's failure is its own: it is counted, and the accounts
+      // after it are still told this run. Nothing was marked sent for it,
+      // so the next run picks it up.
+      try {
+        const history = await told(db, r.account_id, now);
+        if (
+          history.today >= DAILY_CAP ||
+          now.getTime() - history.lastSent.getTime() < MIN_GAP_MS
+        ) {
+          result.held++;
+          continue;
+        }
+        const { rows: prefs } = await db.query(
+          `select kind, enabled from account_push_pref where account_id = $1`,
+          [r.account_id],
         );
-      let notice = r.close_only ? null : await pick(db, r, { now, on, since });
-      // Last in the order: only when nothing else is told this run, the
-      // kind is on and under its own cap, and no cheers are settling (they
-      // go first once settled).
-      const cheersSettling =
-        r.last_cheer_at &&
-        on("cheers") &&
-        now.getTime() - new Date(r.last_cheer_at).getTime() < SETTLE_MS;
-      if (
-        !notice &&
-        close.has(r.account_id) &&
-        on(CLOSE_KIND) &&
-        !cheersSettling &&
-        (history.by.get(CLOSE_KIND)?.today ?? 0) < CLOSE_DAILY_CAP
-      )
-        notice = await pickClose(db, close.get(r.account_id), {
-          now,
-          cache: built,
-        });
-      if (!notice) continue;
-      const out = await send(db, outbox, r.account_id, notice);
-      result.sent++;
-      if (!out.delivered) result.waiting++;
-      // The kind and how many devices; never an account's words or who.
-      result.details.push({ kind: out.kind, devices: out.devices });
+        const on = (k) => prefs.find((p) => p.kind === k)?.enabled ?? true;
+        const since = (kind) =>
+          new Date(
+            Math.max(
+              now.getTime() - DAY_MS,
+              r.bell_seen ? new Date(r.bell_seen).getTime() : 0,
+              r.first_device ? new Date(r.first_device).getTime() : 0,
+              history.by.get(kind)?.through
+                ? new Date(history.by.get(kind).through).getTime()
+                : 0,
+            ),
+          );
+        let notice = r.close_only
+          ? null
+          : await pick(db, r, { now, on, since });
+        // Last in the order: only when nothing else is told this run, the
+        // kind is on and under its own cap, and no cheers are settling (they
+        // go first once settled).
+        const cheersSettling =
+          r.last_cheer_at &&
+          on("cheers") &&
+          now.getTime() - new Date(r.last_cheer_at).getTime() < SETTLE_MS;
+        if (
+          !notice &&
+          close.has(r.account_id) &&
+          on(CLOSE_KIND) &&
+          !cheersSettling &&
+          (history.by.get(CLOSE_KIND)?.today ?? 0) < CLOSE_DAILY_CAP
+        )
+          notice = await pickClose(db, close.get(r.account_id), {
+            now,
+            cache: built,
+          });
+        if (!notice) continue;
+        const out = await send(db, outbox, r.account_id, notice);
+        result.sent++;
+        if (!out.delivered) result.waiting++;
+        // The kind and how many devices; never an account's words or who.
+        result.details.push({ kind: out.kind, devices: out.devices });
+      } catch (err) {
+        result.failed++;
+        console.error(
+          JSON.stringify({
+            event: "web_push_account_failed",
+            error: String(err?.message ?? err).slice(0, 200),
+          }),
+        );
+      }
     }
     return result;
   } finally {
