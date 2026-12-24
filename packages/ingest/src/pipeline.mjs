@@ -608,7 +608,7 @@ function decodeAndAdmit(msg) {
           ok: false,
           errors: [tooLarge ? "body:too_large" : "body:unparseable"],
         }
-      : admit(endpoint, payload, entityKey);
+      : admit(endpoint, payload, entityKey, { fetchedAt: msg.fetched_at });
   return {
     payload,
     rawText,

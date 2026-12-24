@@ -63,6 +63,48 @@ test("battlelog entry missing battleTime is rejected", async () => {
   assert.ok(result.errors.includes("[0].battleTime:missing"));
 });
 
+test("a battle time that is not a real instant, or is in the future, is rejected", async () => {
+  const log = await fixture("player_battlelog/with_path_of_legend.json");
+  const stamp = (date) =>
+    date
+      .toISOString()
+      .replace(/[-:]/g, "")
+      .replace(/\.\d{3}Z$/, ".000Z");
+  const withTime = (battleTime) =>
+    admit("player_battlelog", [{ ...log[0], battleTime }]);
+  // A future time would move the observer's high-water mark past every
+  // battle they then play; an impossible one fails the timestamp cast.
+  for (const [battleTime, error] of [
+    [stamp(new Date(Date.now() + 2 * 3600_000)), "[0].battleTime:future"],
+    ["20261301T120000.000Z", "[0].battleTime:invalid"],
+    ["20260230T120000.000Z", "[0].battleTime:invalid"],
+    ["2026-09-05T12:00:00Z", "[0].battleTime:invalid"],
+  ]) {
+    const result = withTime(battleTime);
+    assert.equal(result.ok, false, battleTime);
+    assert.deepEqual(result.errors, [error]);
+  }
+  // Skew inside the slack, and any past time, are admitted.
+  assert.equal(withTime(stamp(new Date(Date.now() + 5 * 60_000))).ok, true);
+  assert.equal(withTime(log[0].battleTime).ok, true);
+  // The read is the reference, so history replayed later, and a read
+  // stamped ahead of this clock, are judged by when they were made.
+  const ahead = new Date(Date.now() + 5 * 86_400_000);
+  const replayed = (battleTime, fetchedAt) =>
+    admit("player_battlelog", [{ ...log[0], battleTime }], null, { fetchedAt });
+  assert.equal(
+    replayed(stamp(ahead), new Date(ahead.getTime() + 60_000).toISOString()).ok,
+    true,
+  );
+  assert.equal(
+    replayed(
+      stamp(ahead),
+      new Date(ahead.getTime() - 2 * 3600_000).toISOString(),
+    ).ok,
+    false,
+  );
+});
+
 test("riverrace periodIndex/sectionIndex cross-check enforced", async () => {
   const rr = await fixture("currentriverrace/war_day.json");
   const corrupted = { ...rr, sectionIndex: rr.sectionIndex + 1 };

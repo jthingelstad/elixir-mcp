@@ -343,6 +343,32 @@ test("a bulk battlelog lease carries the observer's mark as a filter; live lease
     battles_after: "20260911T123456.000Z",
   });
 
+  // Counts that cannot be true are refused while the lease is held, so
+  // the job is neither ingested nor completed.
+  for (const counts of [
+    { observed: 3, filtered: 5 },
+    { observed: -1 },
+    { observed: 25, filtered: 1.5 },
+    { filtered: "2" },
+  ]) {
+    const seen = ingested.length;
+    const refused = await door.submit(db, authed(TOKEN_BULK), {
+      lease: marked.body.lease,
+      status: "ok",
+      body_gzip_b64: Buffer.from("[]").toString("base64"),
+      fetched_at: new Date().toISOString(),
+      ...counts,
+    });
+    assert.equal(refused.status, 400);
+    assert.equal(refused.body.error, "bad_counts");
+    assert.equal(ingested.length, seen);
+  }
+  const { rows: held } = await db.query(
+    `select status from job where job_id = $1`,
+    [marked.body.lease],
+  );
+  assert.equal(held[0].status, "leased");
+
   // The collector's counts are stamped into the envelope, validated.
   const before = ingested.length;
   const done = await door.submit(db, authed(TOKEN_BULK), {
