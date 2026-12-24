@@ -1,5 +1,6 @@
 import { normalizeTag } from "@elixir-mcp/contracts";
 import { battleLinks, resolveBattleRef } from "@elixir-mcp/record/battle-links";
+import { notBoatDefense } from "@elixir-mcp/record/boat-defense-sql";
 import { formatLocal } from "../../time.mjs";
 import {
   ARCHETYPE_NOTE,
@@ -583,14 +584,20 @@ export const battles_query = {
     );
 
     let totalCount;
+    // The total counts every row this tool returns, a boat defense
+    // included; the statistics tools leave those out. Said with the
+    // number, or 44 here against 42 there reads as a fault (2026-12-24).
+    let defensesInTotal = 0;
     if (args.include_total === true) {
       const { rows: cnt } = await ctx.db.query(
-        `select count(*)::int as n
+        `select count(*)::int as n,
+                count(*) filter (where not (${notBoatDefense("bp", { lookupByKey: true })}))::int as defenses
            from battle_participant bp join battle b on b.battle_id = bp.battle_id
            where ${setWhere.join(" and ")}`,
         setParams,
       );
       totalCount = cnt[0].n;
+      if (tag) defensesInTotal = cnt[0].defenses;
     }
 
     // The subject's last-observed name beside its tag: the page's rows
@@ -658,6 +665,9 @@ export const battles_query = {
         compact ? null : ARCHETYPE_NOTE,
         win.seasonNotes,
         caveats,
+        defensesInTotal > 0
+          ? `total_count includes ${defensesInTotal} boat ${defensesInTotal === 1 ? "defense" : "defenses"} (boat.role defender: a rival attacked the boat and the defense deck answered). They are not the player's own battles, so battles_performance, battles_decks and battles_cards leave them out and count that many fewer.`
+          : null,
         "me.vs is every comparison the row already held both halves of, as me MINUS the one opponent: crowns, deck_level (the level edge in THIS battle, from the cards as played), starting_trophies (on ladder, what matchmaking paired), tower_hp (hitpoints REMAINING on both sides) and tower_level (the tower troop's level). tower_hp is a margin of victory only when tower_level is 0. Null on 2v2, duels and boat battles (a defense against an attack), and a field is null where the record lacks a side's value. Read these before the absolute numbers - a leak, a level or a tower total means little except against the other side's.",
         towerGapRows > 0
           ? `${towerGapRows} ${towerGapRows === 1 ? "row's towers" : "rows' towers"} started unequal (tower levels differ; vs.tower_level is not 0): a tower one level higher starts with more hitpoints (1,564 more across the three towers at 16 against 15), so vs.tower_hp there carries the starting gap as well as the damage - it is not a margin of victory.`
