@@ -111,6 +111,64 @@ test("an older foreign roster cannot move a member confirmed more recently elsew
   }
 });
 
+test("a move seen first by the new clan is still a departure from the old one", async () => {
+  const ctx = await scratchDb("roster_move_departure");
+  try {
+    await trackClans(ctx.db, [A, B]);
+    await project(ctx.db, A, [OWN, PEER], 9);
+    await project(ctx.db, B, [PRIMARY], 9);
+    await project(ctx.db, B, [PRIMARY, PEER], 10);
+    const left = async () =>
+      (
+        await ctx.db.query(
+          `select player_tag, joined_observed_at, window_start, window_end,
+                  roster_size_before, roster_size_after
+             from clan_event where clan_tag=$1 and event_type='member_left'`,
+          [A],
+        )
+      ).rows;
+    assert.equal((await left()).length, 0, "the old clan has not been read");
+
+    const read = await project(ctx.db, A, [OWN], 11);
+    assert.equal(read.departed, 1);
+    const events = await left();
+    assert.equal(events.length, 1);
+    assert.equal(events[0].player_tag, PEER);
+    assert.equal(events[0].joined_observed_at.toISOString(), at(9));
+    assert.equal(events[0].window_start.toISOString(), at(9));
+    assert.equal(events[0].window_end.toISOString(), at(11));
+    assert.equal(events[0].roster_size_before, 2);
+    assert.equal(events[0].roster_size_after, 1);
+    assert.equal(
+      (
+        await ctx.db.query(
+          "select count(*)::int as n from clan_lifecycle where clan_tag=$1 and player_tag=$2 and kind='departure'",
+          [A, PEER],
+        )
+      ).rows[0].n,
+      1,
+    );
+
+    await project(ctx.db, A, [OWN], 12);
+    assert.equal((await left()).length, 1, "told once");
+  } finally {
+    await ctx.drop();
+  }
+});
+
+test("a member back before the old clan was read again never departed it", async () => {
+  const ctx = await scratchDb("roster_move_back");
+  try {
+    await trackClans(ctx.db, [A, B]);
+    await project(ctx.db, A, [OWN, PEER], 9);
+    await project(ctx.db, B, [PEER], 10);
+    const read = await project(ctx.db, A, [OWN, PEER], 11);
+    assert.equal(read.departed, 0);
+  } finally {
+    await ctx.drop();
+  }
+});
+
 test("a closed foreign membership also prevents an older receipt from fabricating a return", async () => {
   const ctx = await scratchDb("roster_closed_foreign");
   try {

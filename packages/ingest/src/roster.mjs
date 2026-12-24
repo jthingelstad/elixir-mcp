@@ -240,7 +240,22 @@ export async function ingestClanRoster(
   const open = openRows.filter((m) => !newerTags.has(m.player_tag));
   const openByTag = new Map(open.map((r) => [r.player_tag, r]));
   const rosterTags = new Set(members.map((m) => m.tag));
-  const firstSight = open.length === 0;
+  // A member who moved to a clan read before this one: that clan's read
+  // closed the stay here after this clan's last read, so no open row is
+  // left to diff. This clan's own reads close a stay at their own stamp,
+  // never after it, so a later close is always another clan's.
+  const { rows: closedElsewhere } = prior.roster_observed_at
+    ? await db.query(
+        `select distinct on (player_tag) player_tag, joined_observed_at, role
+           from clan_membership
+          where clan_tag = $1 and left_observed_at > $2
+            and left_observed_at <= $3
+          order by player_tag, joined_observed_at desc`,
+        [clanTag, prior.roster_observed_at, at],
+      )
+    : { rows: [] };
+  const moved = closedElsewhere.filter((m) => !rosterTags.has(m.player_tag));
+  const firstSight = open.length === 0 && closedElsewhere.length === 0;
   // Did the previous read record every member? Null before 0207: assume
   // it recorded what this one does, as the rule was then.
   const prevAll = prior.roster_recorded_all ?? recordsAll;
@@ -259,7 +274,7 @@ export async function ingestClanRoster(
   /** The previous read could have seen this member: a change is news. */
   const observed = (tag) => !firstSight && (seen === null || seen.has(tag));
   const evidence = (extra) => ({
-    roster_size_before: open.length,
+    roster_size_before: open.length + closedElsewhere.length,
     roster_size_after: members.length,
     ...extra,
   });
@@ -349,7 +364,7 @@ export async function ingestClanRoster(
     }
   }
 
-  for (const r of open) {
+  for (const r of [...open, ...moved]) {
     if (!rosterTags.has(r.player_tag)) {
       await db.query(
         `update clan_membership set left_observed_at = $3
