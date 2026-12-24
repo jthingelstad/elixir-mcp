@@ -598,7 +598,7 @@ test("signup repeats respect the existing per-address and per-viewer mail bounda
   // overlap can be forced: packages/auth's rate limit race test.
   const email = "limited-public@example.com";
   const results = [];
-  for (let i = 0; i < 7; i++) results.push(await ask(email));
+  for (let i = 0; i < 7; i++) results.push(await ask(email, "203.0.113.199"));
   assert.deepEqual(
     results.map((r) => r.response.statusCode),
     Array(7).fill(200),
@@ -610,15 +610,36 @@ test("signup repeats respect the existing per-address and per-viewer mail bounda
   assert.equal(mails.filter((m) => m.email === email).length, 5);
   const ip = "203.0.113.200";
   const viewer = [];
-  for (let i = 0; i < 12; i++) viewer.push(await ask(`ip${i}@example.com`, ip));
+  for (let i = 0; i < 22; i++) viewer.push(await ask(`ip${i}@example.com`, ip));
   assert.deepEqual(
     viewer.map((r) => r.response.statusCode),
-    Array(12).fill(200),
+    Array(22).fill(200),
   );
   assert.deepEqual(
     viewer.map((r) => parse(r.response).limited === true),
-    [...Array(10).fill(false), true, true],
+    [...Array(20).fill(false), true, true],
   );
+});
+
+test("the ceiling on addresses with no account holds only them, and the answer never says so", async () => {
+  const known = "known-at-ceiling@example.com";
+  await db.query(
+    "insert into account (email_hash, status) values ($1, 'approved')",
+    [emailHash(known)],
+  );
+  await db.query(
+    `insert into rate_limit (bucket, window_start, count)
+     values ('auth#new', date_trunc('hour', now()), 200)
+     on conflict (bucket, window_start) do update set count = 200`,
+  );
+  const fresh = "new-at-ceiling@example.com";
+  const held = await ask(fresh, "203.0.113.210");
+  assert.equal(held.response.statusCode, 200);
+  assert.notEqual(parse(held.response).limited, true);
+  assert.equal(mails.filter((m) => m.email === fresh).length, 0);
+  await ask(known, "203.0.113.210");
+  assert.equal(mails.filter((m) => m.email === known).length, 1);
+  await db.query("delete from rate_limit where bucket = 'auth#new'");
 });
 
 test("a public member retains recording slot limits across concurrent adds and cannot provision a collector", async () => {

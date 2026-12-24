@@ -386,6 +386,9 @@ before(async () => {
     `mcp#${ids.person}`,
     `mcp#token#${tok.token_id}`,
     `auth#${emailHash(ADDRESS)}`,
+    `auth#${emailHash(ADDRESS)}#2001:db8:0:1::/64`,
+    `code#${emailHash(ADDRESS)}`,
+    `code#${emailHash(ADDRESS)}#192.0.2.7`,
     `mcpday#${ids.other}`,
     "verify-tag##0VQRR8U0",
   ])
@@ -470,7 +473,7 @@ test("a dry run is the default: it reports what would go and writes nothing", as
     account_email_pref: 0,
     account_event: 2, // signed_in, and agent_connected (their AI client's grant)
     account_visit_day: 2,
-    rate_limit: 6,
+    rate_limit: 9,
   });
   assert.deepEqual(dry.kept, {
     recordings_requested: 3,

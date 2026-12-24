@@ -480,7 +480,7 @@ export function SignIn({
                     data: res.data,
                   })
                 : res.data?.reason === "too_many_tries"
-                  ? "Too many codes tried. Wait an hour, then try again."
+                  ? "Too many wrong codes today. Use the link in the email, or try again tomorrow."
                   : "Wrong or expired code.",
             );
           }}

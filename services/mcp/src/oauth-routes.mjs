@@ -66,9 +66,10 @@ import {
   redirectsToFamily,
   authenticateClient,
   revokeToken,
-  signinMailAllowed,
-  signinMailFromAllowed,
-  signinCodeFromAllowed,
+  signinMailLimit,
+  newAddressMailAllowed,
+  wrongCodesUsedUp,
+  countWrongCode,
   signinAddress,
   viewerIp,
   OAUTH_SCOPES,
@@ -430,8 +431,8 @@ function codeFailure(reason) {
       "Start over from the app that sent you here; the next code starts fresh.",
     ],
     too_many_tries: [
-      "Too many codes tried",
-      "Wait an hour, then start over from the app that sent you here.",
+      "Too many wrong codes today",
+      "Try again tomorrow, starting from the app that sent you here.",
     ],
     no_live_code: [
       "There is no code waiting",
@@ -941,7 +942,6 @@ export function makeOauthRoutes({
             `<h1>Can&rsquo;t authorize</h1><p>${esc(v.error)}</p>`,
           ),
         );
-      const ip = viewerIp(event) ?? "unknown";
 
       if (form.step === "session") {
         // SameSite=Lax keeps the cookie off a cross-site POST, and the
@@ -1008,17 +1008,18 @@ export function makeOauthRoutes({
             body: "",
           };
         }
-        // The website's signup guards, shared with it: one ceiling per
-        // caller and one per address, whichever door asked, because both
-        // doors now open accounts.
-        const okIp = await signinMailFromAllowed(db, ip);
-        const okEmail = await signinMailAllowed(db, hash);
-        if (!okIp || !okEmail) {
+        // The one sign-in standard's limits, shared with the website's
+        // door (auth rate-limit.mjs).
+        const limit = await signinMailLimit(db, {
+          email,
+          ip: viewerIp(event),
+        });
+        if (limit) {
           // Said plainly, as the website says it: the counters run for any
           // address, so this is not an oracle.
           authLog("signin_mail_limited", {
             email: emailRef(hash),
-            by: okIp ? "address" : "ip",
+            by: limit,
             door: "oauth",
             ...turnstile.log,
           });
@@ -1035,7 +1036,18 @@ export function makeOauthRoutes({
         // blocked one gets nothing. Nothing is created here: the account
         // opens only when the code is proved (the code step).
         const account = await publicLoginAccount(db, hash);
-        if (account) {
+        if (
+          account &&
+          !account.account_id &&
+          !(await newAddressMailAllowed(db))
+        ) {
+          // Past the ceiling on addresses with no account nothing goes,
+          // and the page stays the usual one (below: never an oracle).
+          authLog("signin_new_address_ceiling", {
+            email: emailRef(hash),
+            door: "oauth",
+          });
+        } else if (account) {
           authLog("oauth_code_issued", {
             email: emailRef(hash),
             ...turnstile.log,
@@ -1086,10 +1098,11 @@ export function makeOauthRoutes({
       const hash = emailHash(form.email);
 
       if (form.step === "code") {
-        // One ceiling per caller, shared with the website's code step,
-        // checked before the code is looked at so a refused try spends
-        // none of the code's own.
-        if (!(await signinCodeFromAllowed(db, ip))) {
+        const guess = { emailHash: hash, ip: viewerIp(event) };
+        // The day's wrong codes for this address, shared with the
+        // website's code step and read before the code is looked at, so a
+        // refused try spends none of the code's own and counts for nothing.
+        if (await wrongCodesUsedUp(db, guess)) {
           authLog("oauth_code_rejected", {
             email: emailRef(hash),
             request: requestRef(v.codeChallenge),
@@ -1141,6 +1154,8 @@ export function makeOauthRoutes({
             replayed = true;
           }
         }
+        // Compared and wrong, and not a double submit of a right one.
+        if (verified.attempts && !replayed) await countWrongCode(db, guess);
         // WHICH of these failed decides what the person should do next, and
         // saying "one of seven things" left them retrying a code that could
         // never work. Each branch below is a different next step.
