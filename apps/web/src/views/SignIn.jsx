@@ -479,7 +479,9 @@ export function SignIn({
                     transport: res.error,
                     data: res.data,
                   })
-                : "Wrong or expired code.",
+                : res.data?.reason === "too_many_tries"
+                  ? "Too many codes tried. Wait an hour, then try again."
+                  : "Wrong or expired code.",
             );
           }}
         >

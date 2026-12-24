@@ -77,6 +77,19 @@ test("a genuinely wrong code still says so, on the code step", async () => {
   expect(screen.getByLabelText("6-digit code")).toBeTruthy();
 });
 
+test("a caller over the hourly code limit is told to wait, not that the code is wrong", async () => {
+  const input = await toCodeStep();
+  reply(400, { error: "invalid_or_expired", reason: "too_many_tries" });
+  fireEvent.change(input, { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(
+    await screen.findByText(
+      "Too many codes tried. Wait an hour, then try again.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText("Wrong or expired code.")).toBeNull();
+});
+
 test("an expired magic link says nothing is wrong with the account", async () => {
   // takeLoginToken memoises: it must capture the credential before
   // main.jsx scrubs it and hand the same answer to the view afterwards.
