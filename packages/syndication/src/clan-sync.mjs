@@ -272,6 +272,21 @@ export async function syncClan(db, clanTag, given) {
         await recordChangedRun(db, clanTag, deps, plan, { ...r, run });
         return { skipped: "changed", rewrite_code: r.ok ? null : r.code };
       }
+      // What the leaders chose to post is read again too: a category, or
+      // the rewrite, turned off during the model's wait holds for these
+      // stories. The pointer stays, so a fresh run tells what is still on.
+      if (
+        row.rewrite !== plan.row.rewrite ||
+        JSON.stringify(row.categories) !== JSON.stringify(plan.row.categories)
+      ) {
+        await recordChangedRun(db, clanTag, deps, plan, { ...r, run });
+        await deps.outbox(
+          "timeline-hold",
+          { v: 1, clan_tag: clanTag },
+          { id: `${minute}.changed`, once: true },
+        );
+        return { skipped: "changed", rewrite_code: r.ok ? null : r.code };
+      }
       return writeRun(db, clanTag, deps, { ...plan, row }, { ...r, run });
     });
   } finally {
