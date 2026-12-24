@@ -364,6 +364,10 @@ async function upsertRaceStandings(
          clan_score = case
            when excluded.period_points_observed_at >= coalesce(
              war_week_clan.period_points_observed_at, '-infinity'::timestamptz)
+             -- A resolved week keeps the log's figure: the stand-by race
+             -- served after a Colosseum closes still names the old week,
+             -- with clanScore already carrying its trophy change.
+             and war_week_clan.trophy_change is null
            then coalesce(excluded.clan_score, war_week_clan.clan_score) else war_week_clan.clan_score end,
          period_points_observed_at = greatest(
            war_week_clan.period_points_observed_at,
@@ -380,6 +384,7 @@ async function upsertRaceStandings(
                 war_week_clan.period_points_observed_at, '-infinity'::timestamptz)
               and (war_week_clan.period_points is distinct from excluded.period_points
                    or (excluded.clan_score is not null
+                       and war_week_clan.trophy_change is null
                        and war_week_clan.clan_score is distinct from excluded.clan_score)))
           or war_week_clan.repair_points is distinct from
              greatest(war_week_clan.repair_points, excluded.repair_points)
@@ -708,9 +713,12 @@ export async function projectRiverRaceLog(db, { clanTag, payload }) {
 
     for (const standing of item.standings ?? []) {
       const participantTag = normalizeTag(standing.clan.tag);
-      // The log's clanScore (less the week's trophy change, so going in)
-      // and repairPoints fill a null and never overwrite the live poll's
-      // (the log stamp is not an observation of the race).
+      // The log's clanScore is the figure going INTO the week, like the
+      // live race's: clanScore + trophyChange is the next entry's clanScore
+      // in every entry of the log. It wins over what a poll stored, because
+      // the stand-by race after a Colosseum closes names the closed week
+      // with the change already added (S137 and S138 read 100 high).
+      // repairPoints only grow, so they MAX-merge.
       const { rowCount: standingMoved } = await db.query(
         `insert into war_week_clan
            (clan_tag, season_id, section_index, participant_clan_tag, participant_name,
@@ -722,7 +730,7 @@ export async function projectRiverRaceLog(db, { clanTag, payload }) {
            finish_time = coalesce(war_week_clan.finish_time, excluded.finish_time),
            rank = coalesce(excluded.rank, war_week_clan.rank),
            trophy_change = coalesce(excluded.trophy_change, war_week_clan.trophy_change),
-           clan_score = coalesce(war_week_clan.clan_score, excluded.clan_score),
+           clan_score = coalesce(excluded.clan_score, war_week_clan.clan_score),
            repair_points = greatest(war_week_clan.repair_points, excluded.repair_points)
          where war_week_clan.fame < excluded.fame
             or (war_week_clan.participant_name is null and excluded.participant_name is not null)
@@ -730,7 +738,8 @@ export async function projectRiverRaceLog(db, { clanTag, payload }) {
             or (excluded.rank is not null and war_week_clan.rank is distinct from excluded.rank)
             or (excluded.trophy_change is not null
                 and war_week_clan.trophy_change is distinct from excluded.trophy_change)
-            or (war_week_clan.clan_score is null and excluded.clan_score is not null)
+            or (excluded.clan_score is not null
+                and war_week_clan.clan_score is distinct from excluded.clan_score)
             or war_week_clan.repair_points is distinct from
                greatest(war_week_clan.repair_points, excluded.repair_points)`,
         [
@@ -745,15 +754,8 @@ export async function projectRiverRaceLog(db, { clanTag, payload }) {
             : null,
           standing.rank ?? null,
           standing.trophyChange ?? null,
-          // The log's clanScore is the clan's war trophies AFTER the race;
-          // the column is the figure going INTO it (what the live poll
-          // stores), so the week's own change comes off (Gym #224: two
-          // Colosseum weeks the live poll missed read 100 high).
           Number.isInteger(standing.clan.clanScore)
-            ? standing.clan.clanScore -
-              (Number.isInteger(standing.trophyChange)
-                ? standing.trophyChange
-                : 0)
+            ? standing.clan.clanScore
             : null,
           Number.isInteger(standing.clan.repairPoints)
             ? standing.clan.repairPoints
