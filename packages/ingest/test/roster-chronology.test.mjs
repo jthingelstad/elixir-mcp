@@ -164,6 +164,10 @@ test("a member back before the old clan was read again never departed it", async
     await project(ctx.db, B, [PEER], 10);
     const read = await project(ctx.db, A, [OWN, PEER], 11);
     assert.equal(read.departed, 0);
+    // The whole roster gone and back is no news either.
+    await project(ctx.db, B, [OWN, PEER], 12);
+    const back = await project(ctx.db, A, [OWN, PEER], 13);
+    assert.deepEqual([back.joined, back.departed, back.baselined], [0, 0, 2]);
   } finally {
     await ctx.drop();
   }
