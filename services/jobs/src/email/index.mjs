@@ -168,6 +168,21 @@ function failed(run, who, err) {
   );
 }
 
+/** Why the async retry should run this again, or null. A run that stopped
+ *  short, and one that lost a mail on the way (one failed write, one
+ *  failed statement): the ledger sends only what is missing, and a digest
+ *  not sent in its period is never sent. A forced run never: it skips the
+ *  ledger, so a retry would mail everyone twice. Nor an ops run for one
+ *  account, whose answer is the result itself. */
+export function runNeedsRetry(result, event = {}) {
+  if (result.incomplete)
+    return `email_run_incomplete: ${event.email} sent ${result.sent}, ${result.remaining} remaining after ${result.ms} ms`;
+  const scheduled = !event.force && !event.account_id && !event.account_email;
+  if (scheduled && result.failed > 0)
+    return `email_run_failed_for_some: ${event.email} sent ${result.sent}, ${result.failed} failed`;
+  return null;
+}
+
 /** The weekly recap's day: Monday, right after the game's weekly reset
  *  (Jamie, 2026-11-13); its rule fires only then (infra/template.yaml,
  *  EmailTrackingReportRule), and a scheduled run on another UTC day

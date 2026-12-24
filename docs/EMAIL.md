@@ -252,7 +252,10 @@ The run logs `{sent, already_sent, remaining, ms}` on its `{email: ...}`
 line. With 90 s left (`STOP_MARGIN_MS`) it stops taking recipients and
 the handler fails the invocation (`email_run_incomplete`), so the retry
 resumes from the ledger, and the jobs Lambda's `Errors` metric says a run
-has outgrown one invocation. `JobsInvokeConfig` allows two retries inside an hour.
+has outgrown one invocation. A scheduled run that lost a mail on the way
+(`failed` above zero) fails the same way (`email_run_failed_for_some`),
+and the retry sends only the missing ones; a forced run or an ops run for
+one account never does. `JobsInvokeConfig` allows two retries inside an hour.
 
 ### Composition and rendering
 

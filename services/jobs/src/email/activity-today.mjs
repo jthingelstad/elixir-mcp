@@ -162,66 +162,77 @@ export async function runActivityMail({
         result.remaining = (result.remaining ?? 0) + 1;
         continue;
       }
-      const pushed =
-        pushToldAt === true
-          ? await readPushToldAt(db, r.account_id)
-          : pushToldAt
-            ? await pushToldAt(r.account_id)
-            : null;
-      const after = (extra) =>
-        new Date(
-          Math.max(
-            dayAgo.getTime(),
-            r.told_at ? new Date(r.told_at).getTime() : 0,
-            extra ? new Date(extra).getTime() : 0,
-          ),
-        );
-      const activity = await readAwayActivity(db, r.account_id, {
-        since: after(pushed?.cheers),
-        followersSince: after(pushed?.followers),
-      });
-      if (activity.cheers.length === 0 && activity.followers.length === 0) {
-        result.skipped++;
-        result.details.push({ skipped: "nothing_new" });
-        continue;
-      }
-      const facts = activityFacts(activity);
-      const issueKey = `${ACTIVITY_KIND}/${clock.date}/${r.account_id}`;
-      const issueId = await upsertIssue(db, {
-        ownerId: r.account_id,
-        kind: ACTIVITY_KIND,
-        periodKey: clock.date,
-        subjectKey: String(r.account_id),
-        facts,
-      });
-      const sent = await deliver({
-        db,
-        enqueue,
-        secret,
-        archive,
-        kind: ACTIVITY_KIND,
-        issueId,
-        issueKey,
-        period: clock.date,
-        account: {
-          accountId: r.account_id,
-          email: r.email,
-          timezone: r.timezone,
-        },
-        facts,
-        now,
-      });
-      if (sent.sent) {
-        result.sent++;
-        // Counts and the send id; never an address or a name.
-        result.details.push({
-          send_id: sent.send_id,
-          cheers: facts.cheers.length,
-          followers: facts.followers.length,
+      // One person's failure never holds the mail of those after them.
+      try {
+        const pushed =
+          pushToldAt === true
+            ? await readPushToldAt(db, r.account_id)
+            : pushToldAt
+              ? await pushToldAt(r.account_id)
+              : null;
+        const after = (extra) =>
+          new Date(
+            Math.max(
+              dayAgo.getTime(),
+              r.told_at ? new Date(r.told_at).getTime() : 0,
+              extra ? new Date(extra).getTime() : 0,
+            ),
+          );
+        const activity = await readAwayActivity(db, r.account_id, {
+          since: after(pushed?.cheers),
+          followersSince: after(pushed?.followers),
         });
-      } else {
-        result.skipped++;
-        result.details.push({ skipped: sent.reason });
+        if (activity.cheers.length === 0 && activity.followers.length === 0) {
+          result.skipped++;
+          result.details.push({ skipped: "nothing_new" });
+          continue;
+        }
+        const facts = activityFacts(activity);
+        const issueKey = `${ACTIVITY_KIND}/${clock.date}/${r.account_id}`;
+        const issueId = await upsertIssue(db, {
+          ownerId: r.account_id,
+          kind: ACTIVITY_KIND,
+          periodKey: clock.date,
+          subjectKey: String(r.account_id),
+          facts,
+        });
+        const sent = await deliver({
+          db,
+          enqueue,
+          secret,
+          archive,
+          kind: ACTIVITY_KIND,
+          issueId,
+          issueKey,
+          period: clock.date,
+          account: {
+            accountId: r.account_id,
+            email: r.email,
+            timezone: r.timezone,
+          },
+          facts,
+          now,
+        });
+        if (sent.sent) {
+          result.sent++;
+          // Counts and the send id; never an address or a name.
+          result.details.push({
+            send_id: sent.send_id,
+            cheers: facts.cheers.length,
+            followers: facts.followers.length,
+          });
+        } else {
+          result.skipped++;
+          result.details.push({ skipped: sent.reason });
+        }
+      } catch (err) {
+        result.failed = (result.failed ?? 0) + 1;
+        console.error(
+          "email_compose_failed",
+          ACTIVITY_KIND,
+          r.account_id,
+          err?.message,
+        );
       }
     }
     return result;

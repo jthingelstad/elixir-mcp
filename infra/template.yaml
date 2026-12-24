@@ -3689,8 +3689,9 @@ Resources:
       AlarmActions: [!Ref AlarmTopic]
 
   # A product email that failed to compose for one account
-  # (email_compose_failed in the jobs log): the run itself succeeds, so
-  # the Lambda Errors metric never sees it. 2026-09-19: every product send
+  # (email_compose_failed in the jobs log): the count of mails, where
+  # the Lambda Errors metric counts runs (a scheduled run that lost one
+  # fails, so that its retry sends what is missing). 2026-09-19: every product send
   # since the 09-18 evening deploy had thrown in the renderer for a day.
   EmailComposeFailedFilter:
     Type: AWS::Logs::MetricFilter
