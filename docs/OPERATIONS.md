@@ -595,8 +595,12 @@ every command, probe and diff listed so anyone can re-verify it.
 
 Both sign-in doors take a Cloudflare Turnstile token and the email relay
 verifies it (docs/EMAIL.md, "Turnstile on sign-in mail"). It runs in
-`observe`: enforce was on for 25 minutes on 2026-10-20 and went back
-until a `missing` result can be explained. The mode is the `TurnstileMode` stack parameter: `observe` (the default) records and
+`enforce` since 2026-12-24 (Jamie: "Approved: deploy elixir-mcp with
+TurnstileMode=enforce on both sign-in doors"). It was on for 25 minutes
+on 2026-10-20 and went back to `observe` until a `missing` result could
+be explained; the 2026-12-02 form, which holds its button until a token,
+answered that, and every sign-in mail from then to the flip was `pass`
+(docs/notes/2026-12-24-turnstile-enforce.md). The mode is the `TurnstileMode` stack parameter: `observe` (the default) records and
 refuses nothing; `enforce` refuses a missing token at the door and a
 failed one at the relay; `off` skips it. Until `turnstile_secret_key`
 is in the app secret (docs/SECRETS.md) every check is `unconfigured`.
@@ -669,9 +673,9 @@ the page's word, logged and never trusted:
     | parse message '"turnstile_reason":"*"' as reason
     | stats count(*) by door, reason
 
-Enforce is ready when real people's mail is `pass` (a `missing` share
+Enforce was ready when real people's mail was `pass` (a `missing` share
 near zero outside an attack, `fail` only on fingerprints that were being
-bombed) for a week or two. Before flipping it, weigh what enforce costs:
+bombed) for a week or two. What enforce costs, and what to watch for now:
 a person whose browser cannot load Cloudflare's script, or a Cloudflare
 script outage, cannot send: since 2026-12-02 the page holds its button
 and says why before any press (docs/EMAIL.md, "Pages"), and a post that
@@ -680,9 +684,10 @@ page) is refused with "We couldn’t confirm you’re not a bot. Reload the
 page and try again." (the OAuth email step redirects to its GET first,
 so a reload keeps the request). The pages learn the mode from the same
 `TurnstileMode`, so a flip reaches them with the deploy. A `fail` is dropped at the relay without a word to the page,
-which still says to check your email. Flip it with
-`--param=TurnstileMode=enforce` on a deploy, and back with
-`--param=TurnstileMode=observe`; `turnstile_refused` lines at the doors
+which still says to check your email. Back is
+`--param=TurnstileMode=observe` on a deploy, the step to take when
+real people are being locked out, and forward again is
+`--param=TurnstileMode=enforce`; `turnstile_refused` lines at the doors
 count the refusals.
 
 **The dropped-mail count** (2026-11-28; an alarm until 2026-11-30).
