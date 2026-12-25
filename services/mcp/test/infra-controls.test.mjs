@@ -1919,10 +1919,10 @@ test("every behaviour that reaches a Web Function normalizes the query before si
 });
 
 test("native doors cap the private database pools and pin IAM HomeRegion revisions", async () => {
-  for (const [door, pool] of [
-    ["WebApi", 4],
-    ["Collector", 2],
-    ["Mcp", 4],
+  for (const [door, pool, environments] of [
+    ["WebApi", 4, 2],
+    ["Collector", 2, 2],
+    ["Mcp", 4, 4],
   ]) {
     const revision = resource(`${door}WebRevision`);
     const endpoint = resource(`${door}WebEndpoint`);
@@ -1937,7 +1937,7 @@ test("native doors cap the private database pools and pin IAM HomeRegion revisio
       endpoint,
       new RegExp(`RevisionId: !GetAtt ${door}WebRevision.RevisionId`),
     );
-    assert.match(endpoint, /MaxEnvironments: 2/);
+    assert.match(endpoint, new RegExp(`MaxEnvironments: ${environments} \\}`));
     assert.match(endpoint, /RateLimit: 100/);
   }
   assert.match(template, /SigningBehavior: always-amz-auth/);

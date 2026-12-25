@@ -129,7 +129,9 @@ ledger should drain, and both doors should serve.
   on the "Web throttles" panel of Grafana's Elixir dashboard
   (`otto-ops`), which says which door and which limit. The web-api's
   single five-minute bursts are scanner waves meeting its two
-  environments; raising MaxEnvironments is a cost call, Jamie's. OAuth
+  environments. The MCP door has four since 2026-12-24, because Claude
+  sends several calls at once; raising MaxEnvironments is a cost call,
+  Jamie's. OAuth
   discovery serving. The site certificate: ACM renewal depends on the
   validation CNAME in projects-sysadmin's `dns-poapkings-com` zone stack,
   where every record is code (ACM's
