@@ -1858,7 +1858,9 @@ Resources:
       RevisionWeights:
         - RevisionId: !GetAtt McpWebRevision.RevisionId
           Weight: 100
-      ScalingConfig: { MaxEnvironments: 2 }
+      # Four since 2026-12-24 (Jamie): Claude sends a burst of calls at once,
+      # and at two Lambda refused what did not fit, with no retry.
+      ScalingConfig: { MaxEnvironments: 4 }
       ThrottleConfig: { RateLimit: 100 }
 
   McpLocalLogGroup:
