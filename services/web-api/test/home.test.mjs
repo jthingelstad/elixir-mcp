@@ -1667,8 +1667,14 @@ test("Home's year card (0327): absent before the mail day, the account's year in
      values ($1,$2,'friend',false)`,
     [parent, YEAR_FOLLOWED],
   );
-  // Before the mail day: the first answer alone, as today.
-  const early = await call(handler, own, "GET", "/api/me/home");
+  // Before the mail day: the first answer alone. The day is named, since
+  // the real one passes it every December.
+  const before = makeHandler({
+    databaseUrl: scratch.url,
+    secret: "test",
+    yearCardNow: () => new Date("2026-12-20T12:00:00Z"),
+  });
+  const early = await call(before, own, "GET", "/api/me/home");
   assert.equal(data(early).year_recap, undefined);
   const open = makeHandler({
     databaseUrl: scratch.url,
