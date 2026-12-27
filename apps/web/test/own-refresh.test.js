@@ -53,7 +53,7 @@ describe("makeOwnRefresh", () => {
         }),
       statuses: [
         ok({ players: [{ tag: TAG, pending: true }] }),
-        ok({ players: [{ tag: TAG, pending: false }], feed_current: true }),
+        ok({ players: [{ tag: TAG, pending: false }] }),
       ],
     });
     r.subscribe(() => seen.push(r.snapshot().checking));
@@ -62,23 +62,6 @@ describe("makeOwnRefresh", () => {
     expect(status).toHaveBeenCalledTimes(2);
     expect(invalidated).toEqual(LANDED_KEYS);
     expect(seen).toEqual([true, false]);
-  });
-
-  test("landed before Home's week has it: one short wait for the week", async () => {
-    const { r, waits, invalidated } = harness({
-      ask: async () =>
-        ok({
-          queued: true,
-          players: [{ tag: TAG, state: "queued", retry_after_s: 15 }],
-        }),
-      statuses: [
-        ok({ players: [{ tag: TAG, pending: false }], feed_current: false }),
-        ok({ players: [{ tag: TAG, pending: false }], feed_current: true }),
-      ],
-    });
-    await r.ask();
-    expect(waits).toEqual([15_000, 5_000]);
-    expect(invalidated).toEqual(LANDED_KEYS);
   });
 
   test("a few attempts at most, then it stops without refreshing", async () => {
@@ -131,30 +114,13 @@ describe("makeOwnRefresh", () => {
     const { r, status, waits, invalidated } = harness({
       ask: async () =>
         ok({ queued: false, players: [{ tag: TAG, state: "fresh" }] }),
-      statuses: [
-        ok({ players: [{ tag: TAG, pending: false }], feed_current: true }),
-      ],
+      statuses: [ok({ players: [{ tag: TAG, pending: false }] })],
     });
     await r.ask();
     expect(status).toHaveBeenCalledTimes(1);
     expect(waits).toEqual([]);
     expect(invalidated).toEqual(LANDED_KEYS);
     expect(r.snapshot().outcome).toBe("updated");
-  });
-
-  test("read in the last two minutes, after Home's week was built: one wait for the week", async () => {
-    const { r, status, waits, invalidated } = harness({
-      ask: async () =>
-        ok({ queued: false, players: [{ tag: TAG, state: "fresh" }] }),
-      statuses: [
-        ok({ players: [{ tag: TAG, pending: false }], feed_current: false }),
-        ok({ players: [{ tag: TAG, pending: false }], feed_current: true }),
-      ],
-    });
-    await r.ask();
-    expect(status).toHaveBeenCalledTimes(2);
-    expect(waits).toEqual([5_000]);
-    expect(invalidated).toEqual(LANDED_KEYS);
   });
 
   test("asks close together are one ask", async () => {
@@ -428,25 +394,6 @@ describe("a player page's button", () => {
     expect(seen.at(-1)).toBe("updated");
   });
 
-  test("slow: once landed, waits once on feed_current false before refreshing", async () => {
-    const pending = ok({ players: [{ tag: TAG, pending: true }] });
-    const { r, waits, invalidated, status } = button({
-      ask: queuedTap,
-      statuses: [
-        ...Array.from({ length: MAX_POLLS }, () => pending),
-        ok({ players: [found], feed_current: false }),
-        ok({ players: [found], feed_current: true }),
-      ],
-    });
-    await r.ask({ asked: true });
-    expect(r.snapshot().outcome).toBe("slow");
-    expect(invalidated).toEqual([]);
-    await vi.waitFor(() => expect(r.snapshot().outcome).toBe("updated"));
-    expect(waits.slice(MAX_POLLS)).toEqual([SLOW_WAIT_MS, 5_000]);
-    expect(status).toHaveBeenCalledTimes(MAX_POLLS + 2);
-    expect(invalidated).toEqual(PLAYER_LANDED_KEYS);
-  });
-
   test("slow: never reads while hidden, and gives up after about three minutes", async () => {
     const pending = ok({ players: [{ tag: TAG, pending: true }] });
     const statuses = Array.from({ length: 40 }, () => pending);
@@ -567,7 +514,6 @@ describe("a player page's button", () => {
       statuses: [
         ok({
           players: [{ ...found, new_battles: 0, profile_changes: [] }],
-          feed_current: true,
         }),
       ],
     });

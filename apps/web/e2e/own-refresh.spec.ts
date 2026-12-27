@@ -59,7 +59,6 @@ test("a queued read lands and Home shows it without a reload", async ({
               pending: !landed,
             },
           ],
-          feed_current: true,
         },
       ],
     }),
@@ -199,7 +198,6 @@ async function playerWithCheck(
                   : [],
               },
             ],
-            feed_current: true,
           },
         ];
       },

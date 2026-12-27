@@ -171,7 +171,7 @@ test.each(
       }),
       status: async () => ({
         ok: true,
-        data: { players: [{ pending: false }], feed_current: true },
+        data: { players: [{ pending: false }] },
       }),
       landedKeys,
       invalidate: (queryKey) => queryClient.invalidateQueries({ queryKey }),

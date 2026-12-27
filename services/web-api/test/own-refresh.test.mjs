@@ -350,12 +350,10 @@ test("the follow-up read says when a read landed", async () => {
   assert.equal(landed.body.players[0].pending, false);
   assert.ok(landed.body.players[0].read_at);
   assert.equal(landed.body.players[1].pending, true);
-  // Nothing written for the read player: the feed's read builds it.
-  assert.equal(landed.body.feed_current, true);
+  assert.deepEqual(Object.keys(landed.body), ["players"]);
 });
 
-test("the feed is current and a write behind the read is woken", async () => {
-  // The stories' read builds a player with news, so it is current.
+test("a write behind the read is woken", async () => {
   await readLog(PRIMARY, 0);
   const woke = [];
   const r = refreshRoutes({
@@ -373,7 +371,7 @@ test("the feed is current and a write behind the read is woken", async () => {
     console.info = info;
   }
   const body = JSON.parse(res.body);
-  assert.equal(body.feed_current, true);
+  assert.equal(body.players.length, 2);
   // PRIMARY was read and has no stories written: woken. ALT was never read.
   assert.deepEqual(woke, [PRIMARY]);
   const line = lines

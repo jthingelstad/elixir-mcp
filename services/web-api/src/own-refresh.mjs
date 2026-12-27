@@ -225,10 +225,10 @@ export async function refreshOwn(db, live, account, { now = new Date() } = {}) {
 /**
  * Whether the asked reads have landed, for the page that asked: per own
  * player when its log was last read and whether a read is still on its
- * way, and whether the feed shows them (storiesCurrent). Reads only, apart
- * from the wakes of players whose stories are behind their reads. With
- * `tag` and `since` (your own player page's tapped check),
- * that player's entry also says what the check found (checkResult).
+ * way. Reads only, apart from the wakes of players whose stories are
+ * behind their reads (wakeBehind). With `tag` and `since` (your own player
+ * page's tapped check), that player's entry also says what the check found
+ * (checkResult).
  */
 export async function refreshStatus(
   db,
@@ -252,34 +252,28 @@ export async function refreshStatus(
       ...(since && tag === asked ? await checkResult(db, tag, since) : {}),
     });
   }
-  return {
-    players,
-    // A failed check is still current: the feed's read builds what its
-    // rows lack.
-    feed_current: await readOrFallback({
-      name: "own_refresh",
-      door: "own_refresh",
-      db,
-      read: () =>
-        storiesCurrent(db, players, {
-          wakeStory: story?.wakeStory ?? null,
-          now,
-        }),
-      fallback: () => true,
-    }),
-  };
+  // A failed wake never fails this read: the feed's own read builds what
+  // its rows lack, and the sweep writes them.
+  await readOrFallback({
+    name: "own_refresh",
+    door: "own_refresh",
+    db,
+    read: () =>
+      wakeBehind(db, players, { wakeStory: story?.wakeStory ?? null, now }),
+    fallback: () => {},
+  });
+  return { players };
 }
 
 /**
- * Whether the feed read from the stored stories shows the landed reads:
- * always, since the feed's read builds any player
- * whose rows lack news the record has (readHomeStories), and your own
- * players come first in its probes. A player whose stories were written
- * before its log read is woken (story-wake.mjs storyWake), so its rows,
- * the New pill and the bell catch up within about two minutes. Logs one
- * `own_refresh_story_read` line of counts and ms.
+ * Wakes each player whose stories were written before its log read
+ * (story-wake.mjs storyWake), so its rows, the New pill and the bell catch
+ * up within about two minutes. The feed does not wait for it: its read
+ * builds any player whose rows lack news the record has
+ * (readHomeStories), and your own players come first in its probes. Logs
+ * one `own_refresh_story_read` line of counts and ms.
  */
-async function storiesCurrent(db, players, { wakeStory = null, now }) {
+async function wakeBehind(db, players, { wakeStory = null, now }) {
   const started = Date.now();
   const read = players.filter((p) => p.read_at);
   const { rows } = read.length
@@ -309,7 +303,6 @@ async function storiesCurrent(db, players, { wakeStory = null, now }) {
     wakes,
     total_ms: Date.now() - started,
   });
-  return true;
 }
 
 /* ------------------------------------------------------------------------
@@ -846,6 +839,5 @@ export async function playerStatus(db, tag, { since = null } = {}) {
         ...(since ? await checkResult(db, tag, since) : {}),
       },
     ],
-    feed_current: true,
   };
 }
