@@ -111,7 +111,6 @@ export function makeOwnRefresh({
   /** "landed", "waiting" (still on its way, or the tab hid) or "failed",
    *  with the page player's entry from the last read. */
   async function poll(waitS, since) {
-    let feedTries = 0;
     let entry = null;
     for (let i = 0; i < MAX_POLLS; i++) {
       await wait(Math.min(MAX_WAIT_S, Math.max(MIN_WAIT_S, waitS)) * 1000);
@@ -121,14 +120,8 @@ export function makeOwnRefresh({
       const players = r.data?.players ?? [];
       entry = entryOf(players) ?? entry;
       if (players.some(waiting)) continue;
-      // Landed. A `feed_current: false` asks for one short wait before
-      // the refresh; the server answers true since Home's stored week
-      // went (2026-11-28), since the feed's read builds what its rows lack.
-      if (r.data?.feed_current === false && feedTries++ < 1) {
-        waitS = MIN_WAIT_S;
-        i -= 1;
-        continue;
-      }
+      // Landed: the feed's read builds what its stored rows lack, so
+      // there is nothing more to wait for.
       return { kind: "landed", entry };
     }
     return { kind: "waiting", entry };
@@ -137,11 +130,8 @@ export function makeOwnRefresh({
   /** A button's slow path: a read every SLOW_WAIT_MS, skipped while the
    *  tab is hidden, at most SLOW_POLLS; a newer ask ends it. */
   async function slow(g, since, asked, entry) {
-    let feedTries = 0;
-    let waitMs = SLOW_WAIT_MS;
     for (let i = 0; i < SLOW_POLLS; i++) {
-      await wait(waitMs);
-      waitMs = SLOW_WAIT_MS;
+      await wait(SLOW_WAIT_MS);
       if (g !== generation) return;
       if (hidden()) continue;
       const r = await status(since).catch(() => null);
@@ -150,13 +140,6 @@ export function makeOwnRefresh({
       const players = r.data?.players ?? [];
       entry = entryOf(players) ?? entry;
       if (players.some(waiting)) continue;
-      // Landed. As in poll: one short wait only on `feed_current: false`,
-      // which the server no longer answers (2026-11-28).
-      if (r.data?.feed_current === false && feedTries++ < 1) {
-        waitMs = MIN_WAIT_S * 1000;
-        i -= 1;
-        continue;
-      }
       await landed(asked);
       if (g !== generation) return;
       set({ ...state, outcome: "updated", at: now(), result: entry });
@@ -203,13 +186,8 @@ export function makeOwnRefresh({
       } else if (players.some((p) => p.state === "fresh")) {
         // Read in the last two minutes, maybe after this page last read:
         // the follow-up read wakes the stories of a player read since they
-        // were written, so ask it once (and once more after a short wait
-        // on `feed_current: false`) before reading again.
+        // were written, so ask it once before reading again.
         const s = await status(since).catch(() => null);
-        if (s?.ok && s.data?.feed_current === false && !hidden()) {
-          await wait(MIN_WAIT_S * 1000);
-          await status(since).catch(() => null);
-        }
         result = s?.ok ? entryOf(s.data?.players ?? []) : null;
         await landed(asked);
         outcome = "updated";

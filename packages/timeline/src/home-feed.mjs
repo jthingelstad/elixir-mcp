@@ -50,6 +50,9 @@ const BUILD_WAIT_MS = 12_000;
  * by `name` and the account; a second caller waits for it (at most
  * BUILD_WAIT_MS). Callers have already checked the row. A caller that
  * waited checks again under the lock before starting a replacement build.
+ * One still waiting at the end throws `cache_build_busy`. Home's clan card
+ * is the only caller, and its panel answers that as a panel that could not
+ * be read (web-api routes/home.mjs `panel`), never as a failed request.
  */
 export async function buildOnce(
   db,

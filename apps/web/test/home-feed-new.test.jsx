@@ -61,7 +61,7 @@ beforeEach(() => {
           : key === "POST /api/me/refresh"
             ? { queued: false, players: [{ state: "fresh" }] }
             : key === "GET /api/me/refresh"
-              ? { players: [], feed_current: true }
+              ? { players: [] }
               : {};
     return { ok: true, text: async () => JSON.stringify(body) };
   });
