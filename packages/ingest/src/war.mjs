@@ -412,20 +412,32 @@ async function upsertRaceStandings(
 /** The rivals' badges onto their clan rows: the row exists for a
  *  recorded rival and is created for one the record has only met in a
  *  bracket (the roster projector does the same for an incidental clan).
- *  Change-only. */
-async function projectRivalBadges(db, clans) {
-  const rows = clans
-    .filter((c) => c?.tag)
-    .map((c) => ({
-      tag: normalizeTag(c.tag),
-      name: c.name ?? null,
-      badge: Number.isInteger(c.badgeId) ? c.badgeId : null,
-    }))
-    .sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
+ *  Change-only, and a row it would not change is not locked. One call a
+ *  transaction, in tag order: a call for each week of a race log could
+ *  hold one rival's row while waiting for another's. A clan named twice
+ *  keeps its first badge, so callers pass the newest week first. */
+export async function projectRivalBadges(db, clans) {
+  const byTag = new Map();
+  for (const c of clans) {
+    if (!c?.tag) continue;
+    const tag = normalizeTag(c.tag);
+    const seen = byTag.get(tag);
+    byTag.set(tag, {
+      tag,
+      name: seen?.name ?? c.name ?? null,
+      badge: seen?.badge ?? (Number.isInteger(c.badgeId) ? c.badgeId : null),
+    });
+  }
+  const rows = [...byTag.values()].sort((a, b) => (a.tag < b.tag ? -1 : 1));
   if (rows.length === 0) return 0;
   const { rowCount } = await db.query(
     `insert into clan (clan_tag, name, badge_id)
      select t.tag, t.name, t.badge from unnest($1::text[], $2::text[], $3::int[]) as t(tag, name, badge)
+     where not exists (
+       select 1 from clan c
+       where c.clan_tag = t.tag
+         and (t.badge is null or c.badge_id is not distinct from t.badge))
+     order by t.tag
      on conflict (clan_tag) do update set badge_id = excluded.badge_id
      where excluded.badge_id is not null and clan.badge_id is distinct from excluded.badge_id`,
     [rows.map((r) => r.tag), rows.map((r) => r.name), rows.map((r) => r.badge)],
@@ -824,11 +836,17 @@ export async function projectRiverRaceLog(db, { clanTag, payload }) {
         }
       }
     }
-    facts += await projectRivalBadges(
-      db,
-      (item.standings ?? []).map((st) => st?.clan).filter(Boolean),
-    );
   }
+  facts += await projectRivalBadges(
+    db,
+    [...items]
+      .sort(
+        (a, b) =>
+          Date.parse(crTimeToIso(b.createdDate)) -
+          Date.parse(crTimeToIso(a.createdDate)),
+      )
+      .flatMap((item) => (item.standings ?? []).map((st) => st?.clan)),
+  );
   return {
     projected: "riverracelog",
     weeks,

@@ -583,6 +583,13 @@ test("authorize rejects unregistered redirect_uri and bad challenge", async () =
 });
 
 test("DCR validates redirect uris and rate-limits per IP", async () => {
+  const madeToday = async () =>
+    (
+      await db.query(
+        "select coalesce(sum(count), 0)::int as n from rate_limit where bucket = 'dcr#global'",
+      )
+    ).rows[0].n;
+  const before = await madeToday();
   const bad = await handler(
     event({
       path: "/oauth/register",
@@ -605,6 +612,8 @@ test("DCR validates redirect uris and rate-limits per IP", async () => {
     if (r.statusCode === 429) limited += 1;
   }
   assert.equal(limited, 5, "20 an hour per caller");
+  // The day's cap counts clients made, never a refused request.
+  assert.equal((await madeToday()) - before, 20);
   // Keyed on the viewer, not the edge node every caller shares.
   const other = await handler(
     event({

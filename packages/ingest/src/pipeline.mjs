@@ -306,18 +306,28 @@ const PROJECTORS = {
     if (payload.clan?.tag) {
       try {
         clanTag = normalizeTag(payload.clan.tag);
-        // The badge belongs to the CLAN. Keep the newest non-null we
-        // have seen rather than letting a payload without one erase it.
-        await db.query(
-          `insert into clan (clan_tag, name, badge_id) values ($1, $2, $3)
-           on conflict (clan_tag) do update
-             set badge_id = coalesce(excluded.badge_id, clan.badge_id)`,
-          [clanTag, payload.clan.name ?? null, payload.clan.badgeId ?? null],
-        );
       } catch {
         clanTag = null;
       }
     }
+    // The badge belongs to the CLAN. Keep the newest non-null we have seen
+    // rather than letting a payload without one erase it, and leave alone a
+    // row it would not change: clanmates' profiles queued on it. Outside the
+    // try above: a statement that fails has ended the transaction, and the
+    // door retries a deadlock only when it sees one.
+    if (clanTag)
+      await db.query(
+        `insert into clan (clan_tag, name, badge_id)
+         select $1::text, $2::text, $3::int
+         where not exists (
+           select 1 from clan
+           where clan_tag = $1::text
+             and ($3::int is null or badge_id is not distinct from $3::int))
+         on conflict (clan_tag) do update set badge_id = excluded.badge_id
+         where excluded.badge_id is not null
+           and clan.badge_id is distinct from excluded.badge_id`,
+        [clanTag, payload.clan.name ?? null, payload.clan.badgeId ?? null],
+      );
     // Observation-time semantics so replayed old payloads can never
     // regress identity: stamps apply only when this observation is the
     // newest; first/last_seen bracket honestly.

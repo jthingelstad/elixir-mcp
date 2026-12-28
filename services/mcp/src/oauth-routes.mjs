@@ -810,18 +810,7 @@ export function makeOauthRoutes({
         bucket: `dcr#${ip}`,
         max: DCR_PER_CALLER_HOUR,
       });
-      let globalOk = false;
-      try {
-        const { rows } = await db.query(
-          `insert into rate_limit (bucket, window_start, count) values ('dcr#global', current_date, 1)
-           on conflict (bucket, window_start) do update set count = rate_limit.count + 1 returning count`,
-        );
-        globalOk = rows[0].count <= DCR_GLOBAL_DAILY_CAP; // fail closed
-      } catch {
-        globalOk = false;
-      }
-      if (!perIp || !globalOk)
-        return json(429, { error: "temporarily_unavailable" });
+      if (!perIp) return json(429, { error: "temporarily_unavailable" });
       let body;
       try {
         body = JSON.parse(rawBody(event));
@@ -847,6 +836,19 @@ export function makeOauthRoutes({
           error_description:
             "A client name may not begin with Elixir's or POAP KINGS' name.",
         });
+      // The day's cap counts the clients it makes, so a refused request
+      // takes nothing from everyone else's day.
+      let globalOk = false;
+      try {
+        const { rows } = await db.query(
+          `insert into rate_limit (bucket, window_start, count) values ('dcr#global', current_date, 1)
+           on conflict (bucket, window_start) do update set count = rate_limit.count + 1 returning count`,
+        );
+        globalOk = rows[0].count <= DCR_GLOBAL_DAILY_CAP; // fail closed
+      } catch {
+        globalOk = false;
+      }
+      if (!globalOk) return json(429, { error: "temporarily_unavailable" });
       const client = await registerClient(db, { clientName, redirectUris });
       return json(201, {
         client_id: client.clientId,

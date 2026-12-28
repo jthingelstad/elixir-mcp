@@ -13,6 +13,10 @@
  * really changes is locked. A row another submit has not yet committed
  * still waits, as before: the insert has to know whether it exists.
  * What is written is what was written before.
+ *
+ * The rows that are written go in key order (2026-12-27): two submits that
+ * both had news of the same two players, each in its own payload's order,
+ * could each hold the row the other wanted.
  */
 
 /** Name the arenas observed (Map of arena id to name), keeping the
@@ -25,6 +29,7 @@ export async function upsertArenaNames(db, arenas, observedAt) {
      where not exists (
        select 1 from arena a
        where a.arena_id = t.id and a.name is not distinct from t.name)
+     order by t.id
      on conflict (arena_id) do update
        set name = excluded.name, observed_at = excluded.observed_at
      where arena.name is distinct from excluded.name`,
@@ -45,6 +50,7 @@ export async function upsertPlayersSeen(db, tags, names) {
        where p.player_tag = t.tag
          and not coalesce((p.name is null and t.name is not null)
                           or p.last_seen_at < now() - interval '1 day', false))
+     order by t.tag
      on conflict (player_tag) do update set
        last_seen_at = now(),
        name = coalesce(player.name, excluded.name)
