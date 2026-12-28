@@ -1,5 +1,5 @@
 /**
- * The arena and battle-log player upserts leave alone the rows they would
+ * The arena, badge art and battle-log player upserts leave alone the rows they would
  * not change, so a submit no longer queues behind another that named the
  * same arena or player (2026-10-21, platform review §2: 83 lock waits
  * over a second in a week). What they write is what they wrote before.
@@ -12,6 +12,7 @@ import {
   upsertArenaNames,
   upsertPlayersSeen,
 } from "../src/catalog-upserts.mjs";
+import { recordBadgeArt } from "../src/snapshots.mjs";
 
 let scratch;
 let other;
@@ -30,6 +31,20 @@ const OLD_PLAYER = `insert into player (player_tag, name)
     name = coalesce(player.name, excluded.name)
   where (player.name is null and excluded.name is not null)
      or player.last_seen_at < now() - interval '1 day'`;
+const OLD_BADGE_ART = `insert into badge_art (name, level, icon_url, first_seen_at, observed_at)
+  select b.name, b.level, b.icon_url, $2::timestamptz, $2::timestamptz
+    from jsonb_to_recordset($1::jsonb) as b(name text, level int, icon_url text)
+  on conflict (name, level) do update set
+    icon_url = excluded.icon_url, observed_at = excluded.observed_at
+  where badge_art.icon_url is distinct from excluded.icon_url
+    and badge_art.observed_at < excluded.observed_at`;
+const icon = (id) =>
+  `https://api-assets.clashroyale.com/playerbadges/512/${id}.png`;
+const badge = (name, level, id) => ({
+  name,
+  level,
+  iconUrls: { large: icon(id) },
+});
 
 before(async () => {
   scratch = await scratchDb("catalog_upserts");
@@ -158,4 +173,73 @@ test("a first name, a stale sighting and a new tag are still written, as before"
   // A new tag is a row.
   assert.equal(a["#0Q9998"].name, null);
   await upsertPlayersSeen(scratch.db, [], []);
+});
+
+test("badge art another submit named is not locked; two orders of the same badges cannot deadlock", async () => {
+  await recordBadgeArt(
+    scratch.db,
+    [badge("Grandmaster", 1, "gm"), badge("Classic", 2, "cl")],
+    AT,
+  );
+  const old = [
+    JSON.stringify([{ name: "Classic", level: 2, icon_url: icon("cl") }]),
+    AT,
+  ];
+  // The old statement locked the row it left alone.
+  assert.equal(
+    await whileHeld(
+      (db) => db.query(OLD_BADGE_ART, old),
+      (db) => db.query(OLD_BADGE_ART, old),
+    ),
+    "55P03",
+  );
+  assert.equal(
+    await whileHeld(
+      (db) =>
+        recordBadgeArt(
+          db,
+          [badge("Grandmaster", 1, "gm"), badge("Classic", 2, "cl")],
+          "2026-10-21T00:00:00Z",
+        ),
+      (db) =>
+        recordBadgeArt(
+          db,
+          [badge("Classic", 2, "cl"), badge("Grandmaster", 1, "gm")],
+          "2026-10-21T00:00:00Z",
+        ),
+    ),
+    "done",
+  );
+});
+
+test("new badge art is written in key order, and a replaced icon only by a newer read", async () => {
+  await recordBadgeArt(
+    scratch.db,
+    [badge("Zap", 3, "z3"), badge("Zap", 1, "z1"), badge("Arrows", 1, "a1")],
+    AT,
+  );
+  const written = async () =>
+    (
+      await scratch.db.query(
+        "select name, level, icon_url from badge_art where name in ('Zap', 'Arrows') order by ctid",
+      )
+    ).rows.map((r) => [r.name, r.level, r.icon_url]);
+  assert.deepEqual(await written(), [
+    ["Arrows", 1, icon("a1")],
+    ["Zap", 1, icon("z1")],
+    ["Zap", 3, icon("z3")],
+  ]);
+  // An older read never replaces the icon; a newer one does.
+  await recordBadgeArt(
+    scratch.db,
+    [badge("Arrows", 1, "older")],
+    "2026-10-19T00:00:00Z",
+  );
+  assert.equal((await written())[0][2], icon("a1"));
+  await recordBadgeArt(
+    scratch.db,
+    [badge("Arrows", 1, "newer")],
+    "2026-10-22T00:00:00Z",
+  );
+  assert.ok((await written()).some((r) => r[2] === icon("newer")));
 });
