@@ -105,9 +105,13 @@ const BADGE_ICON =
  * badge's icon at the level this profile shows it, one row per (name,
  * level), level 0 for a badge with no tiers. The icon is one image per
  * badge and tier, so a level's row never changes once written unless
- * Supercell replaces the image; an unchanged row is not rewritten.
+ * Supercell replaces the image; an unchanged row is not rewritten, nor
+ * locked: ON CONFLICT DO UPDATE locks a row even when its WHERE changes
+ * nothing, and every profile names many of the same rows, each in its
+ * own order, so two submits deadlocked on them (2026-12-27). What is
+ * left is locked in key order.
  */
-async function recordBadgeArt(db, badges, fetchedAt) {
+export async function recordBadgeArt(db, badges, fetchedAt) {
   const art = badges
     .map((b) => ({
       name: b.name,
@@ -122,6 +126,12 @@ async function recordBadgeArt(db, badges, fetchedAt) {
     `insert into badge_art (name, level, icon_url, first_seen_at, observed_at)
      select b.name, b.level, b.icon_url, $2::timestamptz, $2::timestamptz
        from jsonb_to_recordset($1::jsonb) as b(name text, level int, icon_url text)
+      where not exists (
+        select 1 from badge_art a
+        where a.name = b.name and a.level = b.level
+          and (a.icon_url is not distinct from b.icon_url
+               or a.observed_at >= $2::timestamptz))
+      order by b.name, b.level
      on conflict (name, level) do update set
        icon_url = excluded.icon_url, observed_at = excluded.observed_at
      where badge_art.icon_url is distinct from excluded.icon_url
