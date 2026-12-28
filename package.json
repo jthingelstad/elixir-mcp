@@ -30,7 +30,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@elixir-mcp/clan-engine": "0.1.0",
     "@playwright/test": "^1.66.1",
-    "@tanstack/router-core": "1.172.0",
+    "@tanstack/router-core": "1.173.1",
     "@types/node": "^24.19.5",
     "esbuild": "^0.28.2",
     "knip": "^6.56.2",
