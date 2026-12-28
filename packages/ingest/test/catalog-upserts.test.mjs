@@ -13,6 +13,7 @@ import {
   upsertPlayersSeen,
 } from "../src/catalog-upserts.mjs";
 import { recordBadgeArt } from "../src/snapshots.mjs";
+import { projectRivalBadges } from "../src/war.mjs";
 
 let scratch;
 let other;
@@ -242,4 +243,68 @@ test("new badge art is written in key order, and a replaced icon only by a newer
     "2026-10-22T00:00:00Z",
   );
   assert.ok((await written()).some((r) => r[2] === icon("newer")));
+});
+
+test("players and arenas are written in key order, whatever the payload's", async () => {
+  await upsertPlayersSeen(
+    scratch.db,
+    ["#0082JGY", "#000YR99", "#002C298"],
+    [null, null, null],
+  );
+  const players = await scratch.db.query(
+    `select player_tag from player
+      where player_tag in ('#0082JGY', '#000YR99', '#002C298') order by ctid`,
+  );
+  assert.deepEqual(
+    players.rows.map((r) => r.player_tag),
+    ["#000YR99", "#002C298", "#0082JGY"],
+  );
+  await upsertArenaNames(
+    scratch.db,
+    new Map([
+      [54000099, "Later"],
+      [54000098, "Earlier"],
+    ]),
+    AT,
+  );
+  const arenas = await scratch.db.query(
+    "select arena_id from arena where arena_id >= 54000098 order by ctid",
+  );
+  assert.deepEqual(
+    arenas.rows.map((r) => r.arena_id),
+    [54000098, 54000099],
+  );
+});
+
+test("a rival's badge: unchanged is not locked, twice in one log keeps the newest", async () => {
+  const rivals = [
+    { tag: "#009GY0Q", name: "Example Rival", badgeId: 16000002 },
+    { tag: "#009L8QQ", name: "Example Other", badgeId: 16000009 },
+    { tag: "#009GY0Q", name: "Example Rival", badgeId: 16000001 },
+    null,
+  ];
+  assert.equal(await projectRivalBadges(scratch.db, rivals), 2);
+  const { rows } = await scratch.db.query(
+    "select clan_tag, badge_id from clan where clan_tag in ('#009GY0Q', '#009L8QQ') order by ctid",
+  );
+  assert.deepEqual(
+    rows.map((r) => [r.clan_tag, r.badge_id]),
+    [
+      ["#009GY0Q", 16000002],
+      ["#009L8QQ", 16000009],
+    ],
+  );
+  assert.equal(
+    await whileHeld(
+      (db) => projectRivalBadges(db, rivals),
+      (db) => projectRivalBadges(db, [...rivals].reverse().slice(1, 3)),
+    ),
+    "done",
+  );
+  // A payload without a badge never erases one.
+  await projectRivalBadges(scratch.db, [{ tag: "#009L8QQ", badgeId: null }]);
+  const kept = await scratch.db.query(
+    "select badge_id from clan where clan_tag = '#009L8QQ'",
+  );
+  assert.equal(kept.rows[0].badge_id, 16000009);
 });
