@@ -18,8 +18,8 @@
     "marked": "^18.4.4"
   },
   "devDependencies": {
-    "@11ty/eleventy": "^3.1.8",
+    "@11ty/eleventy": "^3.2.0",
     "jsdom": "^31.3.0",
-    "lucide-static": "1.94.0"
+    "lucide-static": "1.96.0"
   }
 }
