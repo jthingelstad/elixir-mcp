@@ -18,6 +18,8 @@ import {
 
 const STATE =
   /^timeline-discord-state\/(?:[a-f0-9-]{36}\/[^/]+(?:\/[^/]+)?|pace\/[a-f0-9]{16})\.json$/;
+/** A post in the relay's own lane, deleted once it is delivered. */
+const POST = /^timeline-discord\/.+\.json$/;
 const signal = () => ({ abortSignal: AbortSignal.timeout(5000) });
 const precondition = (err) =>
   err?.name === "PreconditionFailed" ||
@@ -40,10 +42,10 @@ export function timelineDiscordStore(
       return { text: await out.Body.transformToString(), etag: out.ETag };
     } catch (e) {
       if (["NoSuchKey", "NotFound"].includes(e.name)) return null;
-      // A role allowed to list only these records' own keys is answered
+      // A role allowed to list only these lanes' own keys is answered
       // AccessDenied for a missing one. Confirm its absence by listing the
       // exact key (as Clan's bridges do); anything else keeps the error.
-      if (e.name === "AccessDenied" && STATE.test(key)) {
+      if (e.name === "AccessDenied" && (STATE.test(key) || POST.test(key))) {
         const listed = await s3.send(
           new ListObjectsV2Command({ Bucket: bucket, Prefix: key, MaxKeys: 1 }),
           signal(),
@@ -96,19 +98,11 @@ export function timelineDiscordStore(
         signal(),
       );
     },
-    /** An outbox object's text, or null once it is gone. */
+    /** An outbox object's text, or null once it is gone: S3 can announce
+     *  one post twice, and the first notice's run deletes it. */
     async readObject({ bucket: b, key }) {
       if (b !== bucket) throw new Error("timeline_discord_unknown_bucket");
-      try {
-        const out = await s3.send(
-          new GetObjectCommand({ Bucket: bucket, Key: key }),
-          signal(),
-        );
-        return await out.Body.transformToString();
-      } catch (e) {
-        if (["NoSuchKey", "NotFound"].includes(e.name)) return null;
-        throw e;
-      }
+      return (await getText(key))?.text ?? null;
     },
     async deleteObject({ key }) {
       await s3.send(

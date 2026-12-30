@@ -69,10 +69,11 @@ function resource(logicalId) {
 
 test("the model relay can distinguish unwritten replies without reading other outbox bodies", async () => {
   const role = resource("EmailRelayRole");
-  // The mail lane (2026-12-15) proves a missing key the same way.
+  // The mail lane (2026-12-15) and the Discord posts' (2026-12-29) prove a
+  // missing key the same way.
   assert.match(
     role,
-    /Action: s3:ListBucket\n\s+Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-\$\{AWS::AccountId\}\n\s+Condition:\n\s+StringLike:\n\s+s3:prefix:\n\s+- email\/\*\n\s+- clan-model\/reply\/\*\n\s+- clan-model\/claim\/\*\n\s+- clan-discord\/reply\/\*\n\s+- clan-discord\/claim\/\*\n\s+- timeline-discord-state\/\*\n\s+NumericLessThanEquals:\n\s+s3:max-keys: "1"/,
+    /Action: s3:ListBucket\n\s+Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-\$\{AWS::AccountId\}\n\s+Condition:\n\s+StringLike:\n\s+s3:prefix:\n\s+- email\/\*\n\s+- clan-model\/reply\/\*\n\s+- clan-model\/claim\/\*\n\s+- clan-discord\/reply\/\*\n\s+- clan-discord\/claim\/\*\n\s+- timeline-discord\/\*\n\s+- timeline-discord-state\/\*\n\s+NumericLessThanEquals:\n\s+s3:max-keys: "1"/,
   );
   // The other list: Turnstile's kept verdicts, one exact key at a time.
   assert.match(
