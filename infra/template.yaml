@@ -1243,7 +1243,8 @@ Resources:
               # Missing-key GETs can return 403. The adapter confirms absence
               # with an exact-key, one-result list inside these prefixes. The
               # mail lane's too (2026-12-15): a mail already sent is deleted,
-              # and a second notification for it must read as gone.
+              # and a second notification for it must read as gone. So must a
+              # Discord post's (2026-12-29).
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub arn:aws:s3:::elixir-mcp-outbox-${AWS::AccountId}
@@ -1255,6 +1256,7 @@ Resources:
                       - clan-model/claim/*
                       - clan-discord/reply/*
                       - clan-discord/claim/*
+                      - timeline-discord/*
                       - timeline-discord-state/*
                   NumericLessThanEquals:
                     s3:max-keys: "1"

@@ -283,7 +283,9 @@ failure, and never delete what you have not read.
   `elixir-mcp-timeline-discord-dlq` (no alarm since 2026-11-03): its
   objects are the posts, and a
   send whose outcome is unknown is never made again, so read the relay's
-  log before any redrive. `discord-receipt/` runs the other way: the
+  log before any redrive. A dead letter whose object is already gone was
+  delivered by an earlier notice: since 2026-12-29 the relay reads it as
+  done, so a redrive only clears it. `discord-receipt/` runs the other way: the
   relay's answers for the quality ledger (0222), read into `discord_post`
   by `elixir-mcp-timeline-sync` and deleted (`discord_receipt` in its
   log, `discord_receipt_bad` for one it could not read). They share the
