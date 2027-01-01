@@ -39,7 +39,7 @@ export function Pending({ player, players, hrefFor, navigate }) {
       <PageHead
         className="stats-head"
         title="Stats"
-        sub="Your season, read back"
+        sub="Your season in numbers"
       />
       <div className="stats-scope">
         <div className="stats-scope__picks">

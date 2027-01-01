@@ -94,8 +94,8 @@ export function HelpDrawer({ onClose }) {
             <label htmlFor="help-note">Something wrong, or missing?</label>
           </h3>
           <p className="kit-tiny">
-            The page you are on rides along. Every item is answered, and the
-            answer comes to your email and your timeline.
+            Your note includes the page you&rsquo;re on. Every note gets an
+            answer, by email and on your timeline.
           </p>
           {filed ? (
             <p role="status">

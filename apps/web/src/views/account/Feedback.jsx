@@ -389,8 +389,8 @@ function Compose({
                 <span>
                   Reporting one call,{" "}
                   <span className="mono">{requestId.slice(0, 8)}</span>. Its
-                  request, its answer and where the time went ride along with
-                  this. You do not have to describe them.
+                  request, its answer and where the time went are included. You
+                  do not have to describe them.
                 </span>
               </div>
             )}
@@ -399,8 +399,8 @@ function Compose({
                 <span>
                   Reporting one email, Mail{" "}
                   <span className="mono">{sendId.slice(0, 8)}</span>. The mail
-                  as it was sent rides along with this. Say what was wrong or
-                  missing in it.
+                  as it was sent is included. Say what was wrong or missing in
+                  it.
                 </span>
               </div>
             )}

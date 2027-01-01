@@ -87,7 +87,7 @@ The top bar holds **Timeline**, **Find** and **Clan**, with search, Help,
 next to your account on every screen, a phone's too. A phone has
 **Timeline**, **Find**, **Clan** and **Profile** as tabs at its foot; on a
 wide screen the account menu is Profile. **Profile**
-is your own account page, with **Your stats** (your season, read back). **Settings**, in the
+is your own account page, with **Your stats** (your season in numbers). **Settings**, in the
 account menu, holds what we
 record for you and who can call on your behalf. On a wide screen a rail stays in view as a page scrolls;
 on a phone it folds into one row above the page.
@@ -96,7 +96,7 @@ on a phone it folds into one row above the page.
 |---|---|
 | Timeline | one feed of the last seven days, newest first, beside your week and your clan: what happened to the players and clans you follow, your clan and you, the same items your connections read with `elixir_timeline` ([Your Timeline](/docs/timeline#your-timeline)). A new account opens on its six [Getting set up](/docs/timeline#getting-set-up) steps until they are done. Opening your Timeline marks what is new since your last visit; it never changes what your connections have read ([its own place](#your-timeline-keeps-its-own-place)) |
 | Find | your clan's members, search and **Follow a friend** by tag, the players you met in your battles, the clan directory and your own Follow me link ([Find](/docs/follow-a-friend#find)) |
-| Profile | your primary player's own page once you have [verified](/docs/verify) it, with a **Stats** tab ([your season, read back](/docs/ladder)); your other players, listed to you alone; Settings, Play Drop and signing out. With no verified player, Profile says how to verify one |
+| Profile | your primary player's own page once you have [verified](/docs/verify) it, with a **Stats** tab ([your season in numbers](/docs/ladder)); your other players, listed to you alone; Settings, Play Drop and signing out. With no verified player, Profile says how to verify one |
 | Notifications | the bell. What is about you, not your friends: cheers on your items (counts, never who), new followers, your clan's Actions waiting on you as a leader, an old key still trying to connect, answers to your feedback, and what changed on your account ([Notifications](/docs/your-account#notifications)). Its number counts what needs you and what came since you last opened it |
 | Search | the magnifier on the top bar: your players and clans as you type, a tag finds anyone on record, each player row naming the tag, clan and trophies and opening the [player page](/docs/player-page), **Follow this tag** asks before it follows, and a war week in your clan opens Clan's War tab |
 | Help | the question mark on the top bar: what the page you are on is for, a link to read more, and **Send feedback**, which carries the page along. **Feedback**, in Settings, keeps what you filed and what the maintainer answered |

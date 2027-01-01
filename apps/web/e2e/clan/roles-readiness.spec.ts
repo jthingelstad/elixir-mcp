@@ -366,9 +366,7 @@ for (const size of ["wide", "@narrow"])
         await page.goto(`${base}/members/02qqpcyqq`);
         await expect(page).toHaveURL(/\/home\/player\/02QQPCYQQ\?tab=clan$/);
         await expect(
-          page.getByText(
-            /^A gap is unknown\. No battle here does not prove no play/,
-          ),
+          page.getByText(/^No battles here doesn’t mean they didn’t play/),
         ).toBeHidden();
         await page.goto(`${base}/standings`);
         await expect(
@@ -397,7 +395,7 @@ for (const size of ["wide", "@narrow"])
           page.getByText("Before roster recording", { exact: true }),
         ).toBeVisible();
         await expect(
-          page.getByText(/Zero battles here does not prove no play/),
+          page.getByText(/No battles in a week doesn’t mean you didn’t play/),
         ).toBeVisible();
       });
       test("map", async ({ page }) => {

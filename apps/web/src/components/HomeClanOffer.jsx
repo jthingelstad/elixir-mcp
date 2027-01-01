@@ -58,7 +58,7 @@ export function HomeClanOffer({ className = "" }) {
             invalidate();
           }}
         >
-          is not followed yet, follow it now!
+          isn&rsquo;t followed yet. Follow it now
         </button>
         <span className="mt-[5px] block text-small text-ink-dim">
           {full

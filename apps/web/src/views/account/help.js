@@ -67,7 +67,7 @@ export const SETTINGS_HELP = {
     title: "One email",
     docs: "activity:email",
     lines: [
-      "This mail as it was sent. If something in it was wrong or missing, report it from here and it rides along.",
+      "This mail as it was sent. If something in it was wrong or missing, report it from here and it is included.",
     ],
   },
   connections: {

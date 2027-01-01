@@ -229,9 +229,7 @@ for (const status of ["unknown", "proved"]) {
       await expect(panel).toContainText("Elixir read the change");
       await expect(panel.getByRole("link")).toHaveCount(0);
     } else {
-      await expect(panel).toContainText(
-        "This recorded game proves the crossing",
-      );
+      await expect(panel).toContainText("This is the game where it happened");
       await expect(panel.getByRole("link")).toContainText("Win, Trophy Road");
     }
     await page

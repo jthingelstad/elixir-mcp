@@ -353,7 +353,7 @@ export function MemberActivity({
             dash.
           </p>
           <p className="mt-2 mb-0 text-body-sm">
-            A gap is unknown. No battle here does not prove no play
+            No battles here doesn&rsquo;t mean they didn&rsquo;t play
             {count
               ? `: Elixir last matched ${n(count.captured)} of the ${n(count.expected)} battles the game's counter added.`
               : "."}

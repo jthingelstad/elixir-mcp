@@ -52,7 +52,7 @@ you choose here.
 Every email is built from your record by the same readers the tools
 answer with, with no language model anywhere in it. Every number is the
 number a tool would give you, with the coverage note the tools carry,
-because a report that hides a gap in the record is a report that lies.
+so you can see when something is missing.
 Clan actions waiting carries Clan's own words, the lines its Feed shows,
 and an answer to your feedback is the maintainer's answer as it was
 written.

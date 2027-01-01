@@ -155,11 +155,7 @@ function PassportView({ data, owner, yours, stampId }) {
         title={
           owner ? "Your passport" : <TagText>{`${name}’s passport`}</TagText>
         }
-        sub={
-          owner
-            ? "Small marks for your Elixir story."
-            : "Stamps earned in Elixir."
-        }
+        sub={owner ? "Stamps you earn in Elixir." : "Stamps earned in Elixir."}
       />
       {yours ? (
         <p className="kit-passport__foot">
@@ -181,7 +177,7 @@ function PassportView({ data, owner, yours, stampId }) {
       {earned.size === 0 ? (
         <p className="kit-passport__foot">
           {owner
-            ? "Your first marks are ahead. Pick a Stamp to see how to earn it."
+            ? "You haven't earned any Stamps yet. Pick one to see how to earn it."
             : "No Stamps earned yet."}
         </p>
       ) : null}

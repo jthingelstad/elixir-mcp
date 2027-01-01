@@ -69,8 +69,7 @@ function ModeCards({ player, mode, chip, modeReady, season }) {
         {season.current
           ? "Elixir has recorded none in this mode since the season began,"
           : `Elixir recorded none in this mode in ${season.name},`}{" "}
-        so there are no cards to read back. Another chip may hold {whose.your}{" "}
-        season.
+        so there are no cards to show. Try another mode.
       </Empty>
     );
   // The mode is named on every panel, so no list reads as all games.

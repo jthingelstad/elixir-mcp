@@ -162,7 +162,7 @@ export function ClanHead({ me, path, navigate, select, selecting }) {
           <span>
             {clan.unlock
               ? `In the game ${clan.unlock.name ?? clan.unlock.player_tag} is ${clan.unlock.role_label === "Elder" ? "an" : "a"} ${clan.unlock.role_label}. Verify that player in Elixir to use those tools here; until then you are here as a member.`
-              : "Your player is not verified in Elixir, so you are here as a member who reads: verify it to mark yourself away, comment or join the clan map."}
+              : "Your player is not verified in Elixir, so for now you can only look around. Verify it to mark yourself away, comment or join the clan map."}
           </span>
           <Link className="btn btn--sm" to={VERIFY}>
             Verify {clan.unlock?.name ?? you ?? "your player"}

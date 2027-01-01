@@ -109,7 +109,7 @@ export function participationPhrase(v, policy) {
  * modes the battle log omits; never a list of modes before then.
  */
 export const REMOVAL_UNSEEN =
-  "Modes the battle log does not carry are not seen, so the leader weighs it.";
+  "Some game modes don't show up in the battle log, so Elixir can't see them. The leader weighs it.";
 
 /** A recorded battle group's name, the family's words (`MODE_LABEL` in
  *  @elixir-mcp/ui; an apps/web Clan test pins the two equal). */

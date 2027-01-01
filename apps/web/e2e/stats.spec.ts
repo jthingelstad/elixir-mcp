@@ -47,7 +47,7 @@ test.describe("Stats signed out", () => {
     await mockApi(page, { "GET /api/me": [200, SIGNED_OUT] });
     await page.goto("/home/you/stats/decks?mode=ranked");
     await expect(
-      page.getByRole("heading", { name: "Your season, read back" }),
+      page.getByRole("heading", { name: "Your season in numbers" }),
     ).toBeVisible();
     await expect(page.locator(".rail")).toHaveCount(0);
     // A new account comes back to the Stats page it was asked from.
@@ -203,7 +203,9 @@ test.describe("Stats signed in", () => {
     // What the record is, folded at the foot.
     await page.getByText("About this record", { exact: true }).click();
     await expect(
-      page.getByText("without pooling modes or rating players"),
+      page.getByText(
+        "Each mode is counted separately, and Stats doesn’t rate players",
+      ),
     ).toBeVisible();
 
     // Help names Stats' own page.
@@ -754,7 +756,7 @@ test.describe("Stats days and battles", () => {
       .click();
     await expect(page).toHaveURL(/\/home\/you\/stats\?mode=war$/);
     await expect(panel.locator(".panel__foot")).toContainText(
-      "Other modes show as a count, never pooled into this one.",
+      "Battles in other modes show as a count and aren't added to this one.",
     );
     expect(reads()).toBe(before);
   });

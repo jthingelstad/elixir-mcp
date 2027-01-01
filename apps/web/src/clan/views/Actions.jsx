@@ -279,7 +279,7 @@ export function ActionDetail({ clan, who, number, navigate }) {
             <CopyLink path={actionPath(clan, number)} />
             {a ? (
               <ReportThis
-                about={`This action: ${a.label}${a.player_tag ? `, ${a.player_name ?? a.player_tag}` : ""}. Its evidence and the rule behind it ride along.`}
+                about={`This action: ${a.label}${a.player_tag ? `, ${a.player_name ?? a.player_tag}` : ""}. Its evidence and the rule behind it are included.`}
                 refs={[
                   { kind: "clan_action", ref: String(a.card_id) },
                   { kind: "clan", ref: clan.clan_tag },

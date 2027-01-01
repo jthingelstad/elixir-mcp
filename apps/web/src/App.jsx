@@ -547,9 +547,8 @@ export function SignInWall({ navigate }) {
       <div className="panel__body text-center">
         <h1 className="page__title mb-2">Sign in first</h1>
         <p className="text-small text-ink-faint">
-          Elixir&rsquo;s record opens to members: every player, clan and
-          timeline needs an account. Verify your email to sign in, or to create
-          an account if you are new.
+          You need an account to see players, clans and timelines. Verify your
+          email to sign in, or to create an account if you are new.
         </p>
         <button className="btn btn--primary mt-2" onClick={signIn}>
           Sign in
@@ -598,7 +597,7 @@ function MissingPage() {
         <AppShell me={unreachable ? null : me} unreachable={unreachable}>
           <StatePage
             title="Nothing at this address"
-            sub="It may have moved, or it was never a page."
+            sub="It may have moved, or the link may be wrong."
           />
         </AppShell>
       </NavigateProvider>

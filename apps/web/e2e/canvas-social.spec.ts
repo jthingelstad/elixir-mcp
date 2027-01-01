@@ -517,7 +517,7 @@ for (const [label, width] of [
       await expect(page.getByText("Free", { exact: true })).toBeVisible();
       await expect(page.getByText("Your 2v2 teammate twice")).toBeVisible();
       await expect(
-        page.getByText("No ratings, no guesses.", { exact: false }),
+        page.getByText("how often you met and how it went.", { exact: false }),
       ).toBeVisible();
       await noSideways(page);
       await accessible(page, "Find, From your battles");

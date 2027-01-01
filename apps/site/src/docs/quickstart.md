@@ -40,7 +40,7 @@ Gave your tag at signup? This step is done. If not, **your Timeline** asks for i
 use [Settings › Players & following](/settings/players).
 
 To find your tag, open your profile in Clash Royale. It's the code starting
-with **#** below your name. Your first player becomes your **primary**.
+with **#** below your name. Your first player becomes your **main player**.
 
 Your profile and about your last 30 battles (all the game keeps) usually
 show up within a minute. From then on, every battle is recorded as you play.

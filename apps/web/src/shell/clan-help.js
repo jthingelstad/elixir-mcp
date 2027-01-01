@@ -4,7 +4,7 @@ export const CLAN_HELP = {
   title: "Clan",
   docs: "clan",
   lines: [
-    "Clan runs your clan's own policy against the record: who stands where, what a leader may act on, and when. Nothing runs until the clan has a policy.",
-    "What it shows comes from the battle log. A gap is unknown, never a claim that someone did not play.",
+    "Clan uses your clan's own policy to show where everyone stands, what leaders can act on, and when. Nothing runs until the clan has a policy.",
+    "What it shows comes from the battle log. If battles are missing, that doesn't mean someone didn't play.",
   ],
 };

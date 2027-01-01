@@ -159,7 +159,7 @@ export function NoPlayers() {
       <PageHead
         className="stats-head"
         title="Stats"
-        sub="Your season, read back"
+        sub="Your season in numbers"
       />
       <Empty
         title="Stats start with your player"

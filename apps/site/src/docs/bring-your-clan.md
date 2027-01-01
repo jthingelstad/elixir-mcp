@@ -6,7 +6,7 @@ section: clan
 order: 1
 navTitle: "Bring your clan"
 icon: users
-lede: "Clan is where a clan's leaders run the clan against its own record. Sign in with your Elixir account and you are in your clan, as the role you hold in the game."
+lede: "Clan is where leaders run their clan, using what Elixir has recorded. Sign in with your Elixir account and you are in your clan, as the role you hold in the game."
 reviewed: "2026-11-23; the Rules tab, and Rules under Run; 2026-11-17; Clan Timeline, All activity and Clan news, compact head with About this clan, race beside or below activity; 2026-11-13; your own agent reads the policy in the clan directory; 2026-11-13; Follow in the clan head, Elixir's clan follow; 2026-11-12; Recruit and Scout are for elders, co-leaders and the leader, members keep Standing; 2026-11-12; Members is one page: Standing on Standings, Review in Run, Recruit and Scout at the roster's foot, Follow on each row; 2026-11-12; the clan card: its line, race and rule chips, and the Feed's race bar; 2026-11-12; the Feed: thirty lines and More, You here and This week beside it; 2026-11-12; Members' head: Follow everyone and Clan map; 2026-11-12; the tabs Feed, Standings, War, Members, Policy and Run, everyone lands on the Feed, a name opens the player page; 2026-11-06; the picker beside the clan's name; 2026-10-13; your own connection reads your own view (contract 11.12.0); 2026-10-12; one clan at a time by design; a leader's change waits for a roster read within the hour; 2026-10-08 for Bring your clanmates, contracts unchanged"
 ---
 
@@ -88,7 +88,7 @@ member's own away notice, the policy preview and Scout never wait.
 
 If two of your players are in the same clan, the higher role counts.
 
-**One clan at a time, by design.** Each clan in Clan has its own policy,
+**One clan at a time.** Each clan in Clan has its own policy,
 standing, Actions and awards, and nothing is pooled across clans. If
 your players are in different clans (a clan family's main and its
 feeders, say), Clan asks which one to work in and remembers it; switch

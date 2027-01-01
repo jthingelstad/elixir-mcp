@@ -43,7 +43,7 @@ with anyone ([Share a session](/docs/timeline#share-a-session)). Profile's Timel
 You can cheer a recorded item on the Timeline or Moments tab, including an older update from a player you haven't followed. A cheer or comment stays with that item wherever you see it. [Cheers and comments](/docs/timeline#cheers)
 
 **Profile** (`/home/you`) is your own [account page](/docs/verified-players#account-pages),
-with **Your stats**: [your season, read back](/docs/ladder). Each of your
+with **Your stats**: [your season in numbers](/docs/ladder). Each of your
 players opens its own page from there. Your players' pages offer **Your stats**, and a clanmate's page
 **Open in Clan** when your clan runs Clan.
 

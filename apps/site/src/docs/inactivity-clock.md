@@ -41,8 +41,8 @@ is recorded), when they joined (or that they were in the clan before
 recording began), and what the battle count on their profile did across
 Elixir's reads: when it last rose, that it did not, or that it was read too
 few times to say. Under it, every
-removal says: modes the battle log does not carry are not seen, so the
-leader weighs it. A removal never goes to the clan's Discord. The morning email adds one line: the days without a battle
+removal says: some game modes don't show up in the battle log, so Elixir
+can't see them. The leader weighs it. A removal never goes to the clan's Discord. The morning email adds one line: the days without a battle
 and the removal day, then that caveat when it fits. A removal raised before this row existed keeps
 its saved evidence and still carries the sentence.
 

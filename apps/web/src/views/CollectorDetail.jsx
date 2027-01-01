@@ -629,7 +629,7 @@ export function CollectorPage({
           <div className="code__head">
             <span className="label">collector token</span>
             <span className="footnote">
-              Shown once. It is gone from us now.
+              Copy it now. We can&rsquo;t show it again.
             </span>
             <button
               className="btn btn--sm ml-auto"

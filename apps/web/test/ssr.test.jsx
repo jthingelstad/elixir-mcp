@@ -10,7 +10,7 @@ import "./warm-routes.js";
 test("signed-out deep links and redirect roots render complete documents without window", async () => {
   const me = { ok: true, status: 200, data: { authenticated: false } };
   for (const [url, expected] of [
-    ["/home/you/stats", "Your season, read back"],
+    ["/home/you/stats", "Your season in numbers"],
     ["/settings/profile", "Sign in first"],
     ["/settings", "Sign in first"],
   ]) {
@@ -45,7 +45,7 @@ test("every record page signed out renders the sign-in wall, never the page", as
     expect(html, url).not.toContain("Nothing at this address");
   }
   const stats = await renderApp({ url: "/home/you/stats/battles", me });
-  expect(stats).toContain("Your season, read back");
+  expect(stats).toContain("Your season in numbers");
 });
 
 test("sign-in and signup render useful forms on the server", async () => {

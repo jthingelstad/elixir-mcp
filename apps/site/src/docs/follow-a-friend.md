@@ -6,14 +6,14 @@ section: friends
 order: 1
 navTitle: "Follow a friend"
 icon: heart
-lede: "A friend is a player you follow on purpose. Elixir records them like anyone you follow, and includes their play and posts in your digest."
+lede: "A friend is any player you follow who isn't one of your own. Elixir records them like anyone you follow, and includes their play and posts in your digest."
 reviewed: "2026-11-27 your friends' friendly battles suggest players; 2026-11-23 boat battles never suggest anyone, and a player met in battle opens on Together; 2026-11-15 everyone with a place is on Near you and the player map; 2026-11-14 Near you and the player map; 2026-11-13 Find opens on Suggested; 2026-11-12 your digest; 2026-10-01 against contract 9.17.1"
 callout: ["Open it at Settings › Players & following", "/settings/players", "Open Players & following"]
 ---
 
 # Follow a friend
 
-Your own players are your primary and your alts. Every other player you
+Your own players are your main player and your alts. Every other player you
 follow is a **friend**, whether you know them already or met them in the game.
 Friends share the same player-slot limits and recording rules.
 
@@ -23,13 +23,13 @@ On the website:
 
 1. **Settings › Players & following › Follow a player**: enter the tag and press
    **Follow**. Added means recorded; recording starts on the next read.
-2. A new follow is a **Friend**. Your first unnamed player is your primary;
+2. A new follow is a **Friend**. Your first unnamed player is your main player;
    choose **Also you** when adding another player you play as.
 
 Or on **Find** (on the top bar, and a tab on a phone): under **Search**,
 **Follow by player tag** takes the tag and adds
 the player as a friend in one step. It asks for your own player first if you
-have none, and never makes the player your primary. If they verified
+have none, and never makes the player your main player. If they verified
 their player on Elixir, their bell shows a new follower ([the bell](/docs/your-account#notifications)),
 and you also follow their account and their other Verified players
 ([Linked follows](/docs/verified-players#linked-follows)).
@@ -100,7 +100,7 @@ by your choice. Anyone who neither played nor posted is left out.
 Some things are only ever about you. A friend's
 [firsts](/docs/milestones) are told under the friend in your digest, never
 in your own part of it, and a friend cannot be [verified](/docs/verify)
-from your account: that belongs to your primary player and your alts.
+from your account: that belongs to your main player and your alts.
 
 ## Nicknames
 

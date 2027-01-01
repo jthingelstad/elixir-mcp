@@ -335,7 +335,8 @@ export function YouHere({ clan, navigate }) {
           <Panel aria-labelledby="you-weeks">
             <Head id="you-weeks" title="Week by week" />
             <p className="page-head__note px-4">
-              A gap is unknown. Zero battles here does not prove no play.
+              No battles in a week doesn&rsquo;t mean you didn&rsquo;t play.
+              Elixir may not have seen them.
             </p>
             <Table
               columns={[
