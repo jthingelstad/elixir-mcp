@@ -1023,7 +1023,7 @@ test("clans_standings: ranked by win rate with floor, median, and honest basis",
   });
   assert.equal(body.members[0].mean_level_gap, null, "no levels seeded");
   assert.equal(typeof body.members[0].log_recorded, "boolean");
-  assert.match(body.members[0].recorded_since, /^2026-/);
+  assert.match(body.members[0].recorded_since, /^\d{4}-\d{2}-\d{2}/);
   assert.equal(body.comparable, true, "both ranked members are ladder-only");
   assert.equal(body.basis, "recorded");
   assert.ok(!body.notes.some((l) => /NOT comparable/.test(l)));

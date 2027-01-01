@@ -1,6 +1,10 @@
-import { test, expect, vi, afterEach } from "vitest";
+import { test, expect, vi, afterEach, onTestFinished } from "vitest";
 import { screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
-import { YearRecapView, recapFromShared } from "../src/home/YearRecap.jsx";
+import {
+  YearRecapView,
+  recapFromShared,
+  shortDay,
+} from "../src/home/YearRecap.jsx";
 import { SharedItem } from "../src/views/SharedItem.jsx";
 import { api } from "../src/api.js";
 import {
@@ -47,6 +51,29 @@ test("a full year draws every card, in order, as one long page", () => {
   expect(text).not.toMatch(/Top 1000|4,000|4000|rank/i);
   expect(text).toMatch(/Since /);
   expect(screen.getByRole("button", { name: "Share" })).toBeTruthy();
+});
+
+test.each([
+  "2026-12-20T18:00:00Z",
+  "2027-01-01T18:00:00Z",
+  "2028-03-01T18:00:00Z",
+])("a day in the recap's year never repeats the year, read at %s", (today) => {
+  vi.setSystemTime(new Date(today));
+  onTestFinished(() => vi.useRealTimers());
+  const { container } = renderWithProviders(
+    <YearRecapView recap={view(FULL_RECAP)} own />,
+  );
+  const since = [...container.querySelectorAll(".kit-recap__since")];
+  expect(since[0].textContent).toBe("Since Mar 3");
+  expect(container.textContent).not.toMatch(/[A-Z][a-z]{2} \d{1,2} 2026/);
+});
+
+test("a day outside the recap's year keeps its own year", () => {
+  const whenDay = () => "Wed Dec 31 2025";
+  expect(shortDay(whenDay, null, 2026)("2025-12-31T18:00:00Z")).toBe(
+    "Dec 31 2025",
+  );
+  expect(shortDay(whenDay, null, 2025)("2025-12-31T18:00:00Z")).toBe("Dec 31");
 });
 
 test("a thin year shows only what it holds, and says since when", () => {
