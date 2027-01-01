@@ -147,7 +147,7 @@ export function YearRecapView({
   const { whenDay, calendar } = useClock();
   const cards = recapCards(recap, {
     own,
-    day: shortDay(whenDay, calendar),
+    day: shortDay(whenDay, calendar, recap.year),
     share,
     publicView,
   });
@@ -324,14 +324,18 @@ export function RecapStory({ title, cards, contained = false }) {
 }
 
 /** A day with no weekday, "Mar 3": a date-only fact ("2026-03-03") is
- *  read as the calendar date it names, an instant on the reader's clock. */
-export function shortDay(whenDay, calendar) {
+ *  read as the calendar date it names, an instant on the reader's clock.
+ *  The page is headed by its `year`, so a day in it never repeats it: a
+ *  2026 recap read in 2027 still says "Mar 3". A day in any other year
+ *  keeps its own. */
+export function shortDay(whenDay, calendar, year) {
   return (at) => {
     if (!at) return "";
     const s = /^\d{4}-\d{2}-\d{2}$/.test(String(at))
       ? calendar(at)
       : whenDay(at);
-    return s.replace(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) /, "");
+    const d = s.replace(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) /, "");
+    return d.endsWith(` ${year}`) ? d.slice(0, -` ${year}`.length) : d;
   };
 }
 

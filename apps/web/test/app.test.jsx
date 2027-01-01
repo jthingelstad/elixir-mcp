@@ -1,4 +1,4 @@
-import { test, expect, vi, beforeEach } from "vitest";
+import { test, expect, vi, beforeEach, onTestFinished } from "vitest";
 import {
   render,
   screen,
@@ -668,6 +668,9 @@ test(
         "POST /api/me/timeline/seen": [200, { seen_to: timeline.window.to }],
       });
 
+    // A fixed today: the feed adds the year to a day in another year.
+    vi.setSystemTime(new Date("2026-11-07T18:00:00Z"));
+    onTestFinished(() => vi.useRealTimers());
     window.history.pushState({}, "", "/home");
     global.fetch = signedIn("America/Chicago");
     render(<App />);

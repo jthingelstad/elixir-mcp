@@ -3,7 +3,14 @@
  * a row per kind with its local schedule, the kinds that come when something happens, the last few sent,
  * and Every email, which sets every kind at once.
  */
-import { test, expect, vi, beforeEach, afterEach } from "vitest";
+import {
+  test,
+  expect,
+  vi,
+  beforeEach,
+  afterEach,
+  onTestFinished,
+} from "vitest";
 import {
   render,
   screen,
@@ -211,6 +218,9 @@ test(
   "sent to you: the last few, each with its product, opening its record",
   { timeout: 20000 },
   async () => {
+    // A fixed today: a date in another year says its year.
+    vi.setSystemTime(new Date("2026-10-02T15:00:00Z"));
+    onTestFinished(() => vi.useRealTimers());
     await open();
     const sent = screen.getByRole("region", { name: "Sent to you" });
     const row = within(sent).getByRole("link", {

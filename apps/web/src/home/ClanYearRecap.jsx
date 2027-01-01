@@ -490,7 +490,7 @@ export function ClanYearView({
   invite = false,
 }) {
   const { whenDay, calendar } = useClock();
-  const day = shortDay(whenDay, calendar);
+  const day = shortDay(whenDay, calendar, recap.year);
   const cards = clanRecapCards(recap, {
     day,
     share,
