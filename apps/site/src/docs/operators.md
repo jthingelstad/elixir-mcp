@@ -76,7 +76,7 @@ each one, and sees every collector.
 1. **Raise your hand** at Settings › Collectors › Run a collector on
    https://elixir.poapkings.com, pick a machine name and the Clash
    Royale card your collector will wear. The card is its public name,
-   so pick a favourite; a card belongs to one collector, and one that
+   so pick a favorite; a card belongs to one collector, and one that
    is already taken is shown dimmed. You can change it later from the
    collector's own page. This is the only way a collector comes to
    exist: every one is bound to the account that raised it, and you can

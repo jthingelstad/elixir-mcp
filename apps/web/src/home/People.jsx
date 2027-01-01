@@ -412,8 +412,7 @@ export function FromYourBattles() {
         </Rows>
       )}
       <p className="kit-tiny kit-people__slots">
-        Straight from your battle log: how often you met and how it went. No
-        ratings, no guesses.
+        Straight from your battle log: how often you met and how it went.
         {data.more > 0
           ? ` The ${data.people.length} you met most are shown; ${data.more} more are not.`
           : ""}

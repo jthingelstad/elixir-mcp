@@ -211,7 +211,7 @@ test("an eligible removal card says what it rests on and what it cannot see (#53
   assert.equal(row.counter.rise.counter_increase, 1);
   assert.equal(
     row.note,
-    "Modes the battle log does not carry are not seen, so the leader weighs it.",
+    "Some game modes don't show up in the battle log, so Elixir can't see them. The leader weighs it.",
   );
   assert.equal(row.note, REMOVAL_UNSEEN);
   // A promotion or demotion card has no such row.

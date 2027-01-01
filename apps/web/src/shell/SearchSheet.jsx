@@ -229,11 +229,10 @@ function Miss({ tag }) {
   const { follow, busy, error, result } = useFollow();
   return (
     <div className="kit-search__miss">
-      <h2>{tag} has no record here</h2>
+      <h2>Elixir doesn&rsquo;t have {tag} yet</h2>
       <p>
-        Elixir records the players and clans someone added. It does not crawl
-        the whole game. Follow this tag and recording starts within a few
-        minutes.
+        It only records players and clans that someone has added. Follow this
+        tag and recording starts within a few minutes.
       </p>
       {result ? (
         <Followed result={result} />

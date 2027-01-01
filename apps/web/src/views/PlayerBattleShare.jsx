@@ -74,8 +74,8 @@ export function PlayerBattleShare({ url, players }) {
     <div className="mt-4">
       <h3 className="text-sm font-semibold mb-2">Your battle, in your words</h3>
       <p className="footnote mb-3">
-        Your words travel with the message. The link opens the recorded battle
-        anyone can read.
+        What you write goes in the message. Anyone with the link can see the
+        battle.
       </p>
       {step === "edit" ? (
         <form

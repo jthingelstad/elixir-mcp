@@ -170,7 +170,7 @@ describe("actions", () => {
     expect(row.textContent).not.toContain("Ranked1v1");
     expect(
       screen.getAllByText(
-        "Modes the battle log does not carry are not seen, so the leader weighs it.",
+        "Some game modes don't show up in the battle log, so Elixir can't see them. The leader weighs it.",
       ).length,
     ).toBe(2);
     cleanup();
@@ -1561,7 +1561,7 @@ describe("editable clan chat", () => {
     await screen.findByDisplayValue("Old draft");
     expect(screen.getByText("Put back what I had")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Draft in our voice" }));
-    await screen.findByText(/Older words are withheld/);
+    await screen.findByText(/the older message is hidden/);
     expect(screen.queryByLabelText("Chat message")).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Copy the chat message" }),

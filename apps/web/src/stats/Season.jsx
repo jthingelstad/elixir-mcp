@@ -107,7 +107,7 @@ function OneMode({
           titleAs="h2"
         >
           {season.current
-            ? `Elixir has recorded none in this mode since the season began${head.startsAt ? ` on ${when(head.startsAt)}` : ""}. Each mode keeps its own record; the others are a chip away.`
+            ? `Elixir has recorded none in this mode since the season began${head.startsAt ? ` on ${when(head.startsAt)}` : ""}. Each mode is counted separately, so try another one.`
             : `Elixir recorded none in this mode in ${head.name}.`}
         </Empty>
       )}
@@ -448,7 +448,7 @@ function Calendar({ player, mode, season, modeReady }) {
         >
           {mode === "ladder"
             ? `${name} ${season.current ? "runs" : "ran"} ${edge(applied.starts_at)} to ${edge(applied.ends_at)}. Battles after midnight count on the next day.`
-            : "Same key in every mode. Other modes show as a count, never pooled into this one."}
+            : "The key is the same in every mode. Battles in other modes show as a count and aren't added to this one."}
         </PanelNote>
       </Panel>
     </>
@@ -588,9 +588,9 @@ function SeasonExtras({ player, search }) {
     <>
       <Disclosure title="About this record">
         <p className="m-0 text-body-sm text-ink-body">
-          Each mode is its own game and keeps its own record. Stats reads the
-          recorded battles, without pooling modes or rating players. Counts and
-          gaps in the record are shown with the figures they affect.
+          Each mode is counted separately, and Stats doesn&rsquo;t rate players.
+          It uses the battles Elixir has recorded. If some are missing, it says
+          so next to the numbers they affect.
         </p>
       </Disclosure>
       <div>
@@ -606,7 +606,7 @@ function SeasonExtras({ player, search }) {
         <FeedbackSheet
           area="ladder"
           categories={FEEDBACK_CATEGORIES}
-          about={`About Stats, ${playerName(player)}'s season. The page you are on rides along.`}
+          about={`About Stats, ${playerName(player)}'s season. Your note includes the page you're on.`}
           refs={[{ kind: "player", ref: player.player_tag }]}
           context={{
             page: "season",

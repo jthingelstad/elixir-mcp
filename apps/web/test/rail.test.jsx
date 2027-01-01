@@ -237,7 +237,9 @@ test(
       return d;
     });
     expect(drawer.textContent).toContain("Help for Usage and limits");
-    expect(drawer.textContent).toContain("The page you are on rides along.");
+    expect(drawer.textContent).toContain(
+      "Your note includes the page you’re on.",
+    );
     expect(window.location.pathname).toBe("/settings/usage");
     expect(
       within(drawer)

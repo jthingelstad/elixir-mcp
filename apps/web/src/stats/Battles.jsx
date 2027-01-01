@@ -97,7 +97,7 @@ function ModeBattles({ player, group, titled, modeReady, season, startsAt }) {
         }
       >
         {season.current
-          ? `Elixir has recorded none in this mode since the season began${startsAt ? ` on ${when(startsAt)}` : ""}. Each mode keeps its own record; the others are a chip away.`
+          ? `Elixir has recorded none in this mode since the season began${startsAt ? ` on ${when(startsAt)}` : ""}. Each mode is counted separately, so try another one.`
           : `Elixir recorded none in this mode in ${season.name}.`}
       </Empty>
     );
@@ -111,8 +111,7 @@ function ModeBattles({ player, group, titled, modeReady, season, startsAt }) {
           <span>
             This page reads the newest {fmt(sweep.data.battles.length)} of{" "}
             {fmt(sweep.data.total)} {titled ? `${words} ` : ""}battles, so
-            anything older is not listed here. It is not a claim that there were
-            none.
+            anything older is not listed here.
           </span>
         </div>
       ) : null}

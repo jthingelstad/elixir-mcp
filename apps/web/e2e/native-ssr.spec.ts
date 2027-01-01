@@ -158,7 +158,7 @@ test("@narrow native production HTML hydrates with session, clock and browser pr
       ).toBeVisible();
     if (route === "/home/you/stats")
       await expect(
-        page.getByRole("heading", { name: "Your season, read back" }),
+        page.getByRole("heading", { name: "Your season in numbers" }),
       ).toBeVisible();
     expect(errors, route).toEqual([]);
   }

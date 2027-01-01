@@ -62,8 +62,8 @@ export function FollowMePage() {
             </Link>
           }
         >
-          Friends sit beside your own record, so Elixir needs to know who you
-          are before you follow anyone. Then open this link again.
+          Elixir needs to know who you are before you follow anyone. Then open
+          this link again.
         </Empty>
       </>
     );

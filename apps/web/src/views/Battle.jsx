@@ -114,7 +114,7 @@ export function endedSentence(basis, sides) {
     out.push(
       l.outcome === "draw"
         ? "Overtime ran out with the crowns level: a draw."
-        : "Overtime ran out with the crowns level, and the tiebreaker - the side whose weakest tower stood higher - decided it.",
+        : "Overtime ran out with the crowns level, and it went to the tiebreaker: the side whose weakest tower had more health won.",
     );
   }
   for (const s of sides) {
@@ -201,9 +201,8 @@ export function Battle({ battleRef, me, standIn = false }) {
   if (!read)
     return (
       <Empty title="No battle at this link">
-        Elixir holds no recorded battle under this id. A link from Elixir names
-        a battle it has recorded; a battle played in the last few minutes may
-        not have been read yet.
+        Elixir doesn&rsquo;t have a battle at this link. If it was played in the
+        last few minutes, try again soon.
       </Empty>
     );
   if (read.matches)
@@ -677,7 +676,9 @@ function DeckPanel({ player, outcome, deck, narrow }) {
             </div>
           </div>
         ) : (
-          <p className="nil">The record holds no deck for this side.</p>
+          <p className="nil">
+            Elixir doesn&rsquo;t have the deck for this side.
+          </p>
         )}
       </div>
     </section>

@@ -526,8 +526,8 @@ export function SendFeedback({ me, path }) {
           categories={FEEDBACK_CATEGORIES}
           about={
             clan
-              ? `About Clan, in ${clan.name ?? clan.clan_tag}. The page you are on rides along.`
-              : "About Clan. The page you are on rides along."
+              ? `About Clan, in ${clan.name ?? clan.clan_tag}. Your note includes the page you're on.`
+              : "About Clan. Your note includes the page you're on."
           }
           refs={clan ? [{ kind: "clan", ref: clan.clan_tag }] : []}
           context={{ page: pageOf(path) ?? "clan" }}

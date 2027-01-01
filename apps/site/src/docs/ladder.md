@@ -1,6 +1,6 @@
 ---
 slug: ladder
-title: "Stats: your season, read back"
+title: "Stats: your season in numbers"
 description: "Stats, a tab of You at /home/you/stats: one of your players' Clash Royale season as Elixir recorded it, one mode at a time, read from the same tools a connected app calls. What each page shows, which tool each number comes from, and what Stats deliberately leaves out."
 section: ladder
 order: 1
@@ -11,7 +11,7 @@ guide: ladder
 callout: ["Open it at Stats › Season", "/home/you/stats", "Open Stats"]
 ---
 
-# Stats: your season, read back
+# Stats: your season in numbers
 
 The game forgets: its battle log holds roughly your last 30 battles. Elixir keeps
 every battle it records, and **Stats**, at `/home/you/stats`, reads that record

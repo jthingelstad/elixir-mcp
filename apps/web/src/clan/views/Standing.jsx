@@ -301,8 +301,9 @@ function You({ you, who, how, clan, navigate }) {
           <div className="callout callout--warn">
             <span>
               {Math.floor(you.days_idle)} days since your last battle; this clan
-              counts a member at risk from {you.at_risk_days} days. Modes the
-              battle log does not carry are not seen.
+              counts a member at risk from {you.at_risk_days} days. Some game
+              modes don&rsquo;t show up in the battle log, so Elixir can&rsquo;t
+              see them.
             </span>
           </div>
         ) : null}

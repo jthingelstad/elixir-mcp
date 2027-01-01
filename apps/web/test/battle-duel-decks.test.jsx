@@ -88,7 +88,7 @@ function readOf({ games, score }) {
   };
 }
 
-const NIL = "The record holds no deck for this side.";
+const NIL = "Elixir doesn’t have the deck for this side.";
 const view = (read) =>
   renderWithProviders(
     <BattleView

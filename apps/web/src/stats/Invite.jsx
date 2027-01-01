@@ -30,15 +30,15 @@ export function StatsInvite({ returnTo, onSignIn }) {
     >
       <p className="eyebrow">Stats</p>
       <h1 className="hero-title" id="stats-invite">
-        Your season, read back
+        Your season in numbers
       </h1>
       <p className="lede">
-        Stats reads your own battles back to you, one season and one mode at a
-        time, from what Elixir has recorded.
+        Stats shows your own battles, one season and one mode at a time, from
+        what Elixir has recorded.
       </p>
       <p className="page__lede">
         {MODES.map((m) => m.label).join(", ")}: each mode is its own game, so
-        each has its own view, and nothing pools across them.
+        each has its own view.
       </p>
       <ul className="mt-5 grid gap-3 p-0">
         {STATS_PAGES.map((p) => (

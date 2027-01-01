@@ -205,7 +205,7 @@ for (const [label, width] of [
       await mockApi(page, { "GET /api/me": [200, SIGNED_OUT] });
       await page.goto("/home/you/stats");
       await expect(
-        page.getByRole("heading", { name: "Your season, read back" }),
+        page.getByRole("heading", { name: "Your season in numbers" }),
       ).toBeVisible();
       const nav = page
         .locator(".kit-top")

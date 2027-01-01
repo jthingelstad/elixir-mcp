@@ -58,7 +58,7 @@ export function Refused({ reason, me, onRecheck, checking }) {
         }
         style={{ margin: "40px auto 0" }}
       >
-        There is no such gate page.
+        There&rsquo;s no page here.
       </Empty>
     );
   }

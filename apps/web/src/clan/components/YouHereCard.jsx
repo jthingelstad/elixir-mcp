@@ -95,7 +95,7 @@ function Clock({ inactivity, awayTo, navigate }) {
       <span>
         {held
           ? "Your activity could not be read just now."
-          : `${Math.floor(inactivity.days_idle)} ${noun(Math.floor(inactivity.days_idle), "day")} since your last battle; this clan counts a member at risk from ${inactivity.at_risk_days}. Modes the battle log does not carry are not seen.`}
+          : `${Math.floor(inactivity.days_idle)} ${noun(Math.floor(inactivity.days_idle), "day")} since your last battle; this clan counts a member at risk from ${inactivity.at_risk_days}. Some game modes don't show up in the battle log, so Elixir can't see them.`}
       </span>
       {!held && awayTo ? (
         <Link to={awayTo} navigate={navigate} className="btn btn--sm">

@@ -61,8 +61,8 @@ export function TimelineEvidence({
       {query.isError ? (
         <div role="alert">
           <p>
-            This evidence is unavailable or changed. Refresh the timeline and
-            open it again.
+            These games couldn&rsquo;t be loaded, or they&rsquo;ve changed.
+            Refresh the timeline and open it again.
           </p>
           <button className="btn btn--sm" type="button" onClick={onRefresh}>
             Refresh timeline
@@ -111,7 +111,7 @@ export function TimelineEvidence({
           ) : (
             <p>
               {evidence.status === "proved"
-                ? "This recorded game proves the crossing."
+                ? "This is the game where it happened."
                 : "Elixir read the change, but the game that crossed it is unknown or unavailable."}
             </p>
           )}

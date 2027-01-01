@@ -14,7 +14,9 @@ import { settingsHere } from "../lib/settings.js";
 const FALLBACK = {
   title: "this page",
   docs: "home",
-  lines: ["Elixir records your Clash Royale battles and reads them back."],
+  lines: [
+    "Elixir records your Clash Royale battles so you can look back at them.",
+  ],
 };
 
 export function helpFor(path) {

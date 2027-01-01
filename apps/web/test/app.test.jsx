@@ -491,7 +491,7 @@ test(
       "GET /api/me": [200, { authenticated: false }],
     });
     render(<App />);
-    expect(await screen.findByText("Your season, read back")).toBeTruthy();
+    expect(await screen.findByText("Your season in numbers")).toBeTruthy();
     expect(screen.queryByText("Sign in first")).toBeNull();
     expect(
       screen

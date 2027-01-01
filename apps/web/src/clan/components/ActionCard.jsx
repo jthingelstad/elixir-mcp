@@ -776,7 +776,7 @@ function LeaderMessage({
 /** What a draft refusal means, in a leader's words. */
 const DRAFT_ERROR = {
   removal_evidence_held:
-    "This removal no longer qualifies. Removal words are withheld; reload the action.",
+    "This removal no longer qualifies, so you can't send its message. Reload the action.",
   draft_changed:
     "The action's context changed. Reload it before drafting or sending these words.",
   departure_unconfirmed:
@@ -1119,7 +1119,7 @@ function ReasonMore({ action, open }) {
       : action.type === "departure" && open
         ? 'Kicked reads "was removed" everywhere. Left and Ignore read "departed"; Ignore records nothing about why.'
         : action.type === "away"
-          ? "This does not mean you did not play: modes the battle log does not carry are not seen."
+          ? "This does not mean you did not play: some game modes don't show up in the battle log, so Elixir can't see them."
           : null;
   return line ? <p className="page-head__note m-0">{line}</p> : null;
 }
@@ -1297,7 +1297,7 @@ function BoundActionCard({
           setContextInvalid(true);
           onChanged?.();
           return setError(
-            "Current evidence does not establish inactivity. Removal words and completion are withheld; reload the action.",
+            "Elixir can't show that this member has been inactive, so you can't send or finish this removal. Reload the action.",
           );
         }
         return setError(
@@ -1441,8 +1441,8 @@ function BoundActionCard({
               <time dateTime={action.removal_safety.checked_at}>
                 {whenAt(action.removal_safety.checked_at, zone)}
               </time>
-              . Removal copy, drafting and completion are withheld. The saved
-              evidence and log below are historical.
+              . You can&rsquo;t draft, send or finish this removal. The details
+              and log below are from earlier.
               {open && action.can_act
                 ? " Leadership may still explicitly decline this open Action."
                 : " This Action is closed; its decisions and audit remain recorded."}
@@ -1499,8 +1499,8 @@ function BoundActionCard({
         ) : null}
         {contextInvalid ? (
           <div className="callout callout--warn" role="alert">
-            The action&rsquo;s context changed. Older words are withheld. Reload
-            the action before drafting or sending.
+            Something about this action changed, so the older message is hidden.
+            Reload the action before you draft or send.
             <button type="button" className="btn btn--sm" onClick={onChanged}>
               Reload action
             </button>

@@ -342,7 +342,7 @@ function actionRow(need, clan, { when }) {
           need.away_max_days != null
             ? `Mark yourself away, for up to ${need.away_max_days} days.`
             : "Mark yourself away.",
-          "Keeps you off the removal list while it's on. The days keep counting. Modes the battle log doesn't carry aren't seen.",
+          "Keeps you off the removal list while it's on. The days keep counting. Some game modes don't show up in the battle log, so Elixir can't see them.",
         ]
           .filter(Boolean)
           .join(" "),
@@ -373,7 +373,7 @@ function actionRow(need, clan, { when }) {
       return {
         key,
         title: named("Remove from the clan:"),
-        detail: `${need.headline ? `${need.headline} ` : ""}Modes the battle log doesn't carry aren't seen, so you weigh it.`,
+        detail: `${need.headline ? `${need.headline} ` : ""}Some game modes don't show up in the battle log, so Elixir can't see them. You weigh it.`,
         cta: "Open",
         to,
       };

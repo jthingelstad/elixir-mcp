@@ -47,9 +47,8 @@ export function FollowFromHere({ sides, me, first = null }) {
       <Panel title="Follow from here" aria-label="Follow from here">
         <div className="kit-panel__body">
           <p className="text-(length:--t-panel-head) text-ink-body">
-            Add your own player first. Friends sit beside your own record, so
-            Elixir needs to know who you are before you follow anyone; then come
-            back to this page.
+            Add your own player first. Elixir needs to know who you are before
+            you follow anyone. Then come back to this page.
           </p>
           <Link to="/timeline" className="btn btn--sm mt-3">
             Add your player

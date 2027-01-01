@@ -82,7 +82,7 @@ export function RaiseCollector({ navigate }) {
             <p className="footnote" style={{ margin: "10px 0 0" }}>
               Public: the card is the collector&rsquo;s name on every list. Its
               status and fetch counts are public, credited to your main player.
-              Pick a favourite. One that is dimmed is already another
+              Pick a favorite. One that is dimmed is already another
               collector&rsquo;s.
             </p>
           </div>

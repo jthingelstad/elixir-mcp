@@ -115,9 +115,7 @@ for (const width of [390, 1280]) {
     await page.getByText("Recent battles in this clan").click();
     await page.getByText("How these are counted").click();
     await expect(
-      page.getByText(
-        /^A gap is unknown\. No battle here does not prove no play/,
-      ),
+      page.getByText(/^No battles here doesn’t mean they didn’t play/),
     ).toBeVisible();
     await page.getByRole("button", { name: "Older battles" }).click();
     const axe = await new AxeBuilder({ page })

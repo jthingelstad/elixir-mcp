@@ -223,7 +223,7 @@ export function Seen({ me }) {
               </>,
             ],
             [
-              "Your account’s machinery",
+              "Your account activity",
               <>
                 Only you: sign-ins and devices, connections, usage and calls,
                 the mail sent to you, and your feedback.

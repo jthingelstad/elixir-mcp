@@ -23,7 +23,7 @@ Elixir fixes that.
 - **Follow the players you care about.** Their sessions, their firsts (a new
   Arena, a new league) and their best battles land in one feed on
   [your Timeline](/timeline), newest first, with your own play in it.
-- **Cheer them on.** Every item takes a cheer, from twenty happy glyphs.
+- **Cheer them on.** There are twenty cheers to pick from.
 - **Show off.** Post about one of your own battles and tell the story in your
   own words.
 - **Keep up with your clan.** Follow it to see its week. Lead it? Run it on
@@ -39,15 +39,14 @@ anyone; a battle link opens once you sign in.
 **What powers it:** the Clash Royale API only knows what's true right now:
 your last ~30 battles, your trophies today. Elixir's
 [collectors](/docs/operators) keep reading, store every battle once (however
-many members saw it), and turn the stream into daily records, war results
-and feed moments. Following a player is what starts recording them
+many members saw it), and use them for daily records, war results and your Timeline. Following a player is what starts recording them
 ([Recording and coverage](/docs/recording)). That same record is your season
 in [Stats](/home/you/stats), your clan's week in [Clan](/clan), and the facts
 behind every feed item and digest.
 
 **Bring your own AI:** connect an AI agent over MCP and ask it about your
 games. *"How has my ladder win rate changed since I swapped Cannon for
-Musketeer?"* is a real question it can answer here. It's optional: you don't
+Musketeer?"* is the kind of question it can answer. It's optional: you don't
 need an agent to use Elixir. Connect it at `https://elixir.poapkings.com/mcp`
 with Claude or another MCP client
 ([Connect a client](/docs/connect-a-client)).

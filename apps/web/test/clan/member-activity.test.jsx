@@ -40,7 +40,7 @@ test("member evidence retains unknowns and continues past an empty filtered page
   await screen.findByRole("heading", { name: /Test member/ });
   // A gap is unknown, in the words of the page's folded note.
   expect(
-    screen.getByText(/No battle here does not prove no play/),
+    screen.getByText(/No battles here doesn’t mean they didn’t play/),
   ).toBeTruthy();
   expect(screen.getByText("Season 136, week 4")).toBeTruthy();
   expect(screen.getByText(/No battle in this clan on this page/)).toBeTruthy();

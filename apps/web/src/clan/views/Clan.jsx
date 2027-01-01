@@ -471,7 +471,7 @@ export function Clan({
           }
           action={
             <Link className="btn btn--primary" to={`${SETTINGS}/players`}>
-              Start tracking {clan.name ?? roster.clan_tag}
+              Follow {clan.name ?? roster.clan_tag}
             </Link>
           }
         >
