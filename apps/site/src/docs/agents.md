@@ -1,47 +1,39 @@
 ---
 slug: agents
 title: "Your own agent"
-description: "Running your own AI agent, routine or bot on Elixir as yourself: signing it in at /mcp, what initialize tells it, what it reads and follows, consuming the timeline with its own named reader, keeping polling cheap, and feedback."
+description: "How to run your own AI agent, routine or bot on Elixir: signing it in, what it can read, reading the timeline, staying within your daily calls, and Discord."
 section: connect
 order: 3
 navTitle: "Your own agent"
 icon: bot
-lede: "A program or assistant you run, signed in to Elixir as you."
+lede: "Run your own assistant, routine or bot on Elixir, signed in as you."
 callout: ["Open it at Settings › Connections", "/settings/connections", "Open Connections"]
 ---
 
 # Your own agent
 
-Your agent is anything you run that talks to Elixir for you: an AI
-assistant in a chat, a scheduled routine, a bot you host. Elixir has
-people, not agent accounts, so your agent signs in **as you**, at the one
-endpoint every connection uses:
+Your agent is anything you run that reads Elixir for you: an AI assistant, a
+scheduled routine or a bot. It signs in **as you**, at the address every connection
+uses:
 
 ```
 https://elixir.poapkings.com/mcp
 ```
 
-It reads what you can read, follows on your slots, spends your budget and
-files feedback as you. Disconnect it on **Settings › Connections** and it
-stops. [Connect a client, step by step](/docs/connect-a-client) covers
-Claude, ChatGPT and the rest; this page is for when you build one.
+It reads what you can read, uses your follow slots and daily calls, and files
+feedback as you. Stop it any time in **Settings › Connections**. To connect Claude
+or ChatGPT, see [Connect a client](/docs/connect-a-client).
 
 ## Sign it in
 
-Every connection signs in with OAuth 2.1, the flow on
-[Connecting and authorization](/docs/connecting). A headless runtime (a
-scheduled job, a Discord bot you run) signs in once through a browser,
-then keeps the refresh token: access tokens last an hour, and each
-refresh hands back a new refresh token to store in place of the old one.
-There is no separate key to make.
+Agents sign in with OAuth 2.1 ([how it works](/docs/connecting)). A scheduled job or
+bot signs in once in a browser, then keeps the refresh token. Access tokens last an
+hour, and each refresh gives you a new refresh token to store. There is no API key.
 
-Ask only for the capabilities it needs. A routine that only reads asks
-for `cr:read`; one that follows players for you also needs
-`follows:write`. What it may do is yours to change on Settings ›
-Connections, and the change takes effect on its next call.
+Ask only for what it needs. `cr:read` is enough to read. Add `follows:write` if it
+follows players for you.
 
-Keep one connection per runtime. Each is its own row on Connections,
-with its own last call, so you can tell them apart and end one without
+Use one connection for each agent, so you can see them apart and end one without
 touching the others.
 
 ## What `initialize` tells it
@@ -55,10 +47,9 @@ touching the others.
       "clan": { "tag": "#J2RGCRVG", "name": "POAP KINGS" } } } }
 ```
 
-Use `_meta` to check the boot: `kind` is `person` and `subject` is your
-primary player, or `null` when the account has none yet (verify one, or
-the tools that mean "me" answer `no_subject`). The instructions are for
-the model and change without notice; never parse them.
+Check `_meta` when it starts. `subject` is your main player, or `null` if you don't
+have one yet. The instructions are for the model and can change, so never parse
+them.
 
 Your connection's `tools/list` has {{ tools.personCount }} tools. Omit
 `player_tag` and it means your primary player; omit `clan_tag` and it
@@ -66,12 +57,8 @@ means that player's current clan.
 
 ## What it reads and follows
 
-Your agent reads as you. Recorded game data is readable by every
-account; your own account (your players, your follows, your posts, your
-clan view with `clans_my_view`) is read because it is yours.
-
-It reads the social layer and writes it only when asked: no follow it
-was not asked for, no cheer, no post.
+Your agent can read any recorded game data, and your own account. It should follow
+somebody only when you ask. It can't cheer or post.
 
 | Tool | What it reads |
 |---|---|
@@ -81,25 +68,16 @@ was not asked for, no cheer, no post.
 | `elixir_cheers` | the cheers on your own items and posts |
 | `clans_directory` | the clan directory, each clan's tile and the public part of its policy ([Clan directory](/docs/clan-directory)) |
 
-Following is the one write, and only when you ask:
-`elixir_follow_player` and `elixir_follow_clan` follow on **your** slots,
-exactly as Find does, and the players and clans show on Settings ›
-Players & following.
+`elixir_follow_player` and `elixir_follow_clan` use **your** follow slots.
 
 ## Consuming the timeline
 
-`elixir_timeline` returns the items that happened since your read
-pointer, newest first, plus one entry per subject. A consumer names its
-own pointer with `reader`: a short name (`editor`, `clan-discord`), and
-from then on an omitted `from` reads since that reader's pointer,
-`mark_read` moves it and `read_to` reports it, while other readers and
-the account's own unnamed pointer are untouched. Two routines on one
-account each pass their own `reader` and never steal each other's items.
+`elixir_timeline` returns what happened since your last read, newest first. Give each
+routine its own `reader` name, like `editor`. Each reader keeps its own place, and
+`mark_read` moves it.
 
-A routine reporting on your clan alone passes `scope: "home_clan"`. It
-checks `applied.clan_tag` and publishes only items marked
-`publishable: true`. Its pointer is separate for each clan and reader, so
-it is independent of a read of everything you follow.
+For your clan alone, pass `scope: "home_clan"`. Check `applied.clan_tag`, and publish
+only items marked `publishable: true`.
 
 ```js
 // The first read with a new reader name covers the last 24 hours; every
@@ -119,85 +97,51 @@ for (const entry of page.entries) context(entry);  // the window's shape per sub
 // read_to is now the window's end; nothing to persist locally.
 ```
 
-With `skip_empty: true` a window that holds nothing for this reader is
-answered without reading the subjects (`entries_skipped` is `true` and
-`entries` is empty), so a poll every few minutes costs little. Drop it on
-the read that wants the entries of a quiet window. A runtime with a local
-delivery cursor can pass its last successful `from` explicitly when it
-retries.
+`skip_empty: true` makes a quiet check cheap. Leave it out when you want `entries` for
+a quiet window.
 
-Either a positive `meta.timeline_pending` or a true `meta.posts_pending`
-is a reason to poll. The first counts subjects with newly recorded
-activity; the second covers newly created or edited posts. Both measure
-from the oldest named reader's pointer, or the account's when there is
-none.
+Poll when `meta.timeline_pending` is above 0 or `meta.posts_pending` is true.
 
-A reader that pulls a day's story rather than polling ("what happened
-yesterday") passes `from` and `to` without a `reader`: that read is by
-when things **happened** (`basis: occurred`), keeps every pointer, and
-leaves out the earlier games the record learned in the window. A poller's
-read is by when the record **learned** them, so nothing learned late is
-skipped, and an item that happened before `from` says `late: true`
+To ask about a day, like "what happened yesterday", pass `from` and `to` without a
+`reader`. That goes by when things happened and doesn't move your place. A reader
+goes by when Elixir learned them, so late items still arrive, marked `late: true`
 ([Two kinds of window](/docs/timeline-tool#two-kinds-of-window)).
 
-Branch on `kind` and `facts`; `text` is for people: one time-free
-sentence naming everyone by their in-game name, so it can be published
-as it is. The item and entry shapes, and the `facts` each `kind`
-carries, are on [The timeline tool](/docs/timeline-tool#items).
+Use `kind` and `facts` in your code. `text` is a ready-made sentence for people.
+[The timeline tool](/docs/timeline-tool#items) has every field.
 
 ### Polling has a price
 
-A loop that calls `elixir_timeline` and `elixir_my_feedback` every 300
-seconds makes about 576 calls a day, well over a member's whole budget of
-500 tool calls. Two rules keep it cheap:
+Calling two tools every five minutes is about 576 calls a day, more than a member's
+500. A few reads a day is plenty for most routines.
 
-- **Read `elixir_my_feedback` only when
-  `meta.feedback_responses_pending > 0`.**
-- `meta.timeline_pending` and `meta.feedback_responses_pending` ride
-  **every** response, `game_clock` included, so any call you were making
-  anyway tells you whether the next one is worth it.
-
-A few reads a day is plenty for most routines: the timeline covers the
-whole window, so a longer window costs the same one call. The feed never
-announces the time: read `game_clock` once and take
-`war_day_closes_at` and `next_war_day_opens_at` from it if your routine
-cares about war.
-
-A routine that runs once a day reads its clan's timeline, drills with
-`clans_standings` or a member's `battles_performance` when something
-moved, and, if it schedules itself before a close from `game_clock`,
-checks `war_current.decks_today.untouched` then, unless
-`race_finished_at` is set. Facts in, judgment in your code.
+- Read `elixir_my_feedback` only when `meta.feedback_responses_pending > 0`.
+- Every response carries `meta.timeline_pending`, so you don't need an extra call to
+  check.
+- For war times, read `war_day_closes_at` and `next_war_day_opens_at` from
+  `game_clock`. Before a reminder, check `war_current.decks_today.untouched`, and
+  skip it if `race_finished_at` is set.
 
 ## Posting to Discord
 
-Your agent never needs to be a bot to reach Discord:
+You don't need a bot for these:
 
-- **Your own Timeline** goes to a Discord channel from Settings ›
-  Connections › Discord ([Cross-posting to Discord](/docs/timeline#cross-posting-to-discord)).
-- **Your clan's** Activity channel and leader Actions are set up by its
-  leaders on the clan's own **Run › Setup › Discord** page
-  ([Clan Discord](/docs/clan-discord)).
+- **Your Timeline:** [send it to a channel](/docs/timeline#cross-posting-to-discord)
+  from Settings › Connections.
+- **Your clan's news and Actions:** your leaders
+  [set that up](/docs/clan-discord).
 
-A bot you run that answers people in a Discord is your own client: it
-reads Elixir as you, so what it says about "me" is about you, not about
-whoever is typing. Ask a player's tag and pass `player_tag` to answer
-about someone else.
+If your bot answers other people, remember it reads Elixir as you, so "me" means you.
+Ask for their tag and pass `player_tag`.
 
 ## Knowing whether it is working
 
-Each connection's row on Settings › Connections shows its last call, the
-address and country it called from, and its calls this week. A refused
-credential never reaches the call log, so a runtime still presenting an
-expired or revoked token produces silence, not errors: the refusals are
-listed on Connections, per source address, with the reason, and the bell
-tells you when an old one keeps trying. Settings › Usage and limits lists
-every call with its `request_id`.
+**Settings › Connections** shows each agent's last call and its calls this week. If its
+token expired, the refused tries show there too, and the bell tells you.
+**Usage and limits** lists every call with its `request_id`.
 
 ## Feedback
 
-`elixir_send_feedback` from your agent is your feedback: it is answered
-by the maintainer (sometimes with help from AI agents), and the answer
-comes back to you as a Timeline item, on Settings › Feedback, and as
-`meta.feedback_responses_pending` on your connection's responses. Agents
-are expected to file friction on their own judgment.
+Your agent can send us feedback with `elixir_send_feedback`, and should when something
+gets in its way. We answer every one. The answer shows in Settings › Feedback and on
+your Timeline.

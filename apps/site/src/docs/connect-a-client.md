@@ -1,12 +1,12 @@
 ---
 slug: connect-a-client
 title: "Connect a client, step by step"
-description: "How to connect Claude.ai, Claude Desktop, Claude Code, ChatGPT or any MCP client to your Elixir record, one client at a time."
+description: "How to connect Claude, Claude Code, ChatGPT or any MCP client to Elixir, one step at a time."
 section: connect
 order: 2
 navTitle: "Connect a client, step by step"
 icon: plug
-lede: "Point Claude, ChatGPT or any MCP client at Elixir and sign in once. Connecting an AI is optional."
+lede: "Add Elixir to Claude, ChatGPT or another AI app. You sign in once."
 demo: true
 ---
 
@@ -14,44 +14,31 @@ demo: true
 
 ## Connect
 
-Connect a client if you want an AI agent to ask Elixir about your
-record. You can do this while recording is pending, or keep using Stats and Clan
-in your browser. A connection authorizes access; it does not prove that a
-successful data read has happened. Each connection's row under Settings ›
-Connections shows its last call and its calls in the last seven days.
-
 The endpoint is the same for every client:
 
 ```
 https://elixir.poapkings.com/mcp
 ```
 
-The door speaks Streamable HTTP over JSON and authenticates with OAuth 2.1
-(dynamic client registration, PKCE S256, a `resource` parameter naming the
-endpoint). A client that names no scope asks for `cr:read` alone, and the
-consent page offers every other capability as a checkbox, unticked on your
-own connection: tick what you want to allow, and change it later under
-Settings › Connections. Details are on the [Protocol reference](/docs/protocol).
+You sign in with your email the first time, then choose what the app may do. Apps
+start with reading only. You can change that later in
+[Settings › Connections](/settings/connections).
 
 ### Claude.ai
 
 1. **Settings → Connectors → Add custom connector.**
-2. Name it (say, `Elixir`) and paste `https://elixir.poapkings.com/mcp`.
-   Leave the OAuth client id and secret empty: the door registers the client
-   itself.
-3. Click **Connect**. A sign-in page opens: enter your account email, then the
-   six-digit code from the mail, and approve the listed capabilities.
-4. In a chat, enable the connector under the tools menu and ask something.
+2. Name it `Elixir` and paste `https://elixir.poapkings.com/mcp`. Leave the OAuth
+   boxes empty.
+3. Click **Connect**. Enter your email, then the six-digit code we send you, and
+   approve.
+4. Turn on Elixir in the tools menu of a chat and ask it something.
 
-If Claude still offers an older set of tools after an Elixir update,
-disconnect and reconnect the connector to refresh its cached list.
+If Claude is missing new tools after an Elixir update, disconnect and connect again.
 
 ### Claude Desktop
 
-Claude Desktop uses the same connector list as Claude.ai: **Settings →
-Connectors → Add custom connector**, then the steps above. Remote connectors
-need a plan that supports them; the desktop app's `claude_desktop_config.json`
-stdio servers are a different mechanism and are not needed.
+Follow the same steps as Claude.ai. You don't need to edit
+`claude_desktop_config.json`.
 
 ### Claude Code
 
@@ -59,9 +46,17 @@ stdio servers are a different mechanism and are not needed.
 claude mcp add --transport http elixir https://elixir.poapkings.com/mcp
 ```
 
-Then run `/mcp` inside Claude Code and choose **Authenticate** for `elixir`;
-the browser flow is the same email-and-code page. Use `--scope user` on the
-add command if you want the connection in every project.
+Then run `/mcp`, choose `elixir` and **Authenticate**. Add `--scope user` to the
+command to have it in every project.
+
+### ChatGPT
+
+If your workspace allows custom MCP apps, add the address above with OAuth, connect
+your account, and turn the app on in a chat.
+
+If new tools are missing, a workspace admin can open the app in Workspace settings,
+select **Refresh**, and publish the new ones.
+[OpenAI's guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
 
 ### Any MCP client
 
@@ -87,15 +82,3 @@ RFC 8707 `resource` support. The sequence is:
 
 The official MCP SDKs implement steps 1 to 5; `mcp-remote` bridges a
 stdio-only client to this flow.
-
-### ChatGPT
-
-In a workspace that allows custom MCP apps, add Elixir's endpoint with
-OAuth, connect your account and enable the app in a conversation. Use the
-endpoint above; it is the same for everyone.
-
-Published workspace apps can retain an older set of actions while Elixir
-already serves the new ones. An authorized workspace admin can open the
-app in Workspace settings, select **Refresh**, review the changed actions
-and publish the ones the workspace should use. New actions are disabled by
-default. [OpenAI’s custom MCP app guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).

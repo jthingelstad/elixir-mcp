@@ -1,135 +1,53 @@
 ---
 slug: ladder
 title: "Stats: your season in numbers"
-description: "Stats, a tab of You at /home/you/stats: one of your players' Clash Royale season as Elixir recorded it, one mode at a time, read from the same tools a connected app calls. What each page shows, which tool each number comes from, and what Stats deliberately leaves out."
+description: "Stats shows your Clash Royale season, one game mode at a time: your record, your battles, your decks and your cards. How to pick a mode, a season and a player."
 section: ladder
 order: 1
 navTitle: "Reading your stats"
 icon: chart-line
-lede: "Your season as the record holds it, one mode at a time: a mirror, not a coach. Every number on it is one a tool returned."
+lede: "See how your season is going, one game mode at a time."
 guide: ladder
 callout: ["Open it at Stats › Season", "/home/you/stats", "Open Stats"]
 ---
 
 # Stats: your season in numbers
 
-The game forgets: its battle log holds roughly your last 30 battles. Elixir keeps
-every battle it records, and **Stats**, at `/home/you/stats`, reads that record
-back to you as a season: what you played, in which mode, and how it went.
-Tap **Stats** in the tabs (at the foot on a phone, in the top bar on a wide
-screen). **Your stats** on your Profile opens it too. It is signed in like
-your Timeline. A bar at the top says whose
-season, which season and which mode you are reading; four tabs under it are
-the pages: **Season**, **Battles**, **Decks** and **Cards**.
+Clash Royale only keeps your last 30 battles or so. Elixir saves every one it
+sees, and **Stats** shows you the whole season. Tap **Stats** in the tabs to
+open it.
 
-Stats is a mirror, not a coach. It shows what happened and leaves the
-conclusion to you: no verdict, no pace, no advice, and no number the tools
-do not return. There is no model behind it; each page is a handful of the
-same tool reads a connected app makes. They are your own reads of your own
-record, so they never count against your daily tool-call quota or your
-connected apps' hourly limit; the website has an hourly limit of its own, and
-they are not in your call log ([Limits](/docs/limits)).
+- **Season:** your record, your trophies and the days you played.
+- **Battles:** every battle, newest first.
+- **Decks:** the decks you played and how each one did.
+- **Cards:** the cards you played, and the cards you faced.
 
-## A player just added
-
-A tag you have just added has nothing on record yet, so Stats says the
-first read is on its way, on every page, instead of an empty season or a
-read error. It holds that until both reads of the first read are in: the
-profile (usually seconds after the add) and the battle log, which brings
-roughly the last 30 battles. A player whose battle log is read and empty
-is shown as an empty season, not a wait. If Clash Royale has no player with
-that tag, Stats says **Tag not found**, in the words Settings uses, and **Fix
-the tag** opens the player's page in Settings at the place to type the right
-one. A tag given at signup is just added in the same way. The player list stays
-at the top of both, so you can switch back to a player already on record.
+Stats shows you what happened. It doesn't rate you or tell you what to play.
 
 ## One mode at a time
 
-Each mode is its own game, so each has its own chip in the bar, and nothing on a
-page pools across them. **Trophy Road** and **Ranked** match you by
-different rules; a war battle draws its opponent from the clans racing that
-week, not from your trophies; an event plays by its own. A win rate across
-all of them would describe none of them. [Modes](/docs/modes) says how
-Elixir tells them apart.
+Pick a mode at the top: Trophy Road, Ranked, War, Events or Casual. **Other**
+shows up if you played a Challenge or a Tournament. Each mode is its own game, so
+Stats never adds them together. It opens on the one you played most lately.
 
-There are five chips: Trophy Road, Ranked, War, Events and Casual.
-A sixth, **Other**, appears only when your season holds a Challenge or a
-Tournament battle. It shows the two apart, one panel each, because a Tournament
-is not a Challenge; they are never added up.
-
-The chip sticks as you move between tabs. Stats opens on the mode you played
-most in the last 30 days, ties keeping the order of the chips; with no recorded battles,
-Trophy Road is the default. The mode is part of the address
-(`/home/you/stats/decks?mode=war`), so a link to one mode stays in it.
-
-On War, every tab says this week's decks and points for your clan's race, as
-the clan's record holds them, and links to the race in Clan. A duel spends one
-deck a round, so decks and battles differ. Where the game has not drawn the
-season's races yet, the line says so, and where the race cannot be read there
-is no line.
+[Modes](/docs/modes) says what goes where.
 
 ## Which season
 
-Stats opens on the current season, and the **Season** list in the bar
-offers every season your player has battles in: the
-current one, the last one, and each one before it back to the first battle
-Elixir recorded. The list comes from the tools, not a calendar: one
-[battles_performance](/docs/tools/battles#battles_performance) read from
-that first battle, whose `applied.window` names each season the window
-crossed. Seasons are named as everywhere else in Elixir, **Season 136**,
-and the one running is marked *now*.
-
-The season is part of the address (`/home/you/stats?season=135`), like the mode,
-so a link to a past season stays on it, a reload keeps it, and every page
-honours it: Season, Battles, Decks and Cards each read that season with
-`season: 135`. Emails that describe a season link Stats with
-it (see [Emails](/docs/email)).
-
-When the current season has no recorded battles yet (the first days after
-the first-Monday roll, in any mode) and your player has a season before
-it on record, Stats opens on last season and says so above the page, with
-the empty one a click away. A
-season you ask for in the address is always the one shown, even when it is
-empty, and a player whose first read has not landed still sees it on its
-way, never last season.
-
-A player's record under Settings › Players & following links a saved profile directly to its dated
-profile view, and retained battles directly to the battle browser,
-including older seasons. It does not use an empty current season as proof
-that those records are missing.
+Stats opens on the season happening now. Pick an older one from the **Season**
+list, all the way back to the first battle Elixir has for you. Early in a new
+season, before you've played, it shows last season.
 
 ## Whose season
 
-Stats reads your own players: your primary, and any alt you follow as
-yours. The first thing in the bar is whose season you are reading: a name and
-a tag with one player, a list to switch with more than one. With no player of your
-own yet, Stats offers **Add your player**.
+Stats is for your own players and the ones you follow. Switch between your
+players at the top. For a friend, open their page and tap **Their stats**.
 
-Stats also opens for a player you follow: their player page has a
-**Their stats** link. Their season reads the same way as yours, the same
-pages and the same numbers, with "their" where yours says "your", and a
-link back to their player page in place of Profile's tabs. Stats opens only
-for your own players and the players you follow; a player you watch, or
-anyone else, is refused, and unfollowing closes it again.
+## If something's missing
 
-Beside the chips, a small chip says when this player's battle log was last read.
-Open it for what that means: the game keeps about the last 30 battles, so a long
-session between reads can leave a gap, and a gap means unknown, not no battles.
+If you just added your player, give it a minute. If it says **Tag not found**,
+tap **Fix the tag**.
 
-## What Stats leaves out
-
-- **A verdict.** Nothing on Stats rates you, projects a pace ("at this
-  rate, Arena 20 by Friday") or suggests a change. A record is evidence;
-  what it means is yours to say.
-- **When you play.** The sessions on Battles say when you played, and
-  no chart sums them into an hour-of-day habit.
-- **Comparing two decks.** There is no deck-against-deck page; each deck's
-  record sits in its own row, and a comparison across rows is only fair
-  within one mode and a similar level gap.
-- **How everyone plays a card.** The card lists show your battles only.
-  Elixir keeps no cross-player card statistics; a card's public page holds
-  its catalog facts.
-- **Matchup expectations.** How you should do against a deck is a judgment
-  Elixir does not make; what happened against it is on the record.
-- **A label for what beats you.** The cards you faced read most battles
-  first: no card is called anything, and no row says what to do about it.
+If you play a long session, Elixir can miss a few battles. Tap the small chip
+beside the modes to see when it last checked. If battles are missing, that
+doesn't mean you didn't play.

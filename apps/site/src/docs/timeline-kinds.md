@@ -90,3 +90,60 @@ already standing on it, because matchmaking pairs a climber with the
 players sitting on the floor above, but it need not be. The floor is read
 from the record (the lowest trophies any reading has shown in that arena,
 or this player's own gated loss), never assumed.
+
+## Attested fact types
+
+Clan tells Elixir what a person did in a clan. Elixir keeps these attested
+facts apart from the game record and labels each with its source, the
+person's player, their role and the time.
+
+| Type | Subject | Who may attest it | Who sees it | Detail |
+| --- | --- | --- | --- | --- |
+| `departure_classified` | clan, about a member | leader, co-leader | the clan | `kind` (`kick` or `leave`), `left_at` |
+| `role_change_made` | clan, about a member | leader, co-leader | the clan | `from`, `to` (`member`, `elder`, `coLeader`, `leader`) |
+| `award_granted` | clan, about a member | leader, co-leader, elder | the clan | `award` (60 characters), `season_id`, `place` |
+| `member_away` | clan, about a member | leader, co-leader, or the member | the clan | `until` (an instant, or null) |
+| `clan_message` | clan | leader, co-leader, elder (a Clan Leader Message: leaders and co-leaders) | the clan | `channel` (`leader_message` or `clan_chat`), `title` (24), `body` (200) |
+| `award_standing` | clan, about a member | Clan itself, from the clan's own rules | the clan | `award` (60), `award_id` (40), `season_id`, `place` (1-10), `value`, `unit` (`points`, `donations` or `war_decks`), `as_of`, `previous_player_tag` |
+| `drop_game` | player | Elixir Drop's game server | the verified player and followers | game ID, mode, score, answer count, start and finish, and card highlights |
+| `personal_record` | player | nobody now; the ones stored stay | whoever has the player on their timeline | `game` (40), `score`, `previous_best` |
+
+"The clan" is anyone whose verified player is in it today. A fact for
+the clan's leaders reaches only a person whose verified player leads it,
+and never mail.
+A departure's kind is the clan's: the game already tells the whole clan
+in clan chat that a member was kicked, and its leaders say why there.
+
+A clan fact is written by a **person**, in Clan. The one exception is
+what Clan itself computes from the clan's own rules: `award_standing`,
+where a member stands in one of the clan's own awards for a season still
+running (Clan writes it each morning). The attester is the person's
+**verified** player in that clan, with the role Elixir's roster record
+holds for it now; a role the type does not allow is refused.
+
+## Cheer ids
+
+`elixir_cheers` counts cheers by id.
+
+| Cheer | Glyph | Id |
+| --- | --- | --- |
+| Well played (one tap) | thumbs up | `well_played` |
+| On fire | flame | `on_fire` |
+| Royal | gem | `royal` |
+| Wow | sparkles | `wow` |
+| Ha | laughing face | `ha` |
+| Grind | flexed arm | `grind` |
+| Love it | heart | `love_it` |
+| Good game | handshake | `good_game` |
+| Congrats | party popper | `congrats` |
+| Clutch | lightning bolt | `clutch` |
+| High five | open hand | `high_five` |
+| Champion | medal | `champion` |
+| Nailed it | target | `nailed_it` |
+| Climbing | rocket | `climbing` |
+| Big brain | brain | `big_brain` |
+| Ice cold | snowflake | `ice_cold` |
+| Close one | hourglass | `close_one` |
+| Lucky | clover | `lucky` |
+| Fun to watch | popcorn | `fun_to_watch` |
+| Getting better | sprout | `getting_better` |

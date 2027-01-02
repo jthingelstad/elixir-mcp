@@ -7,58 +7,38 @@ order: 9
 navTitle: "Passport"
 icon: stamp
 lede: "Your passport holds Stamps: small marks for things you do in Elixir, each with the day you earned it."
-reviewed: "2026-11-15 a passport lives under its account page; 2026-11-15 a place shows on the maps and Near you, never on a passport; 2026-11-14 against contract 13.1.1"
+reviewed: "2027-01-02 shortened"
 ---
 
 # Your passport
 
-Every Elixir account has a passport. It holds Stamps, small marks for
-milestones in Elixir: verifying your player, picking your picture,
-following your people, cheering them on. A Stamp never stands for a win,
-trophies or a rank.
+Your passport holds Stamps. You earn them for things you do in Elixir, like
+verifying your player, picking your picture, following people and cheering them
+on. They're never for wins, trophies or ranks.
 
 ## Find it
 
-- Tap your picture in the top bar, then **Passport**.
-- Or open **Profile** and tap **Your passport**.
-- **Settings > Profile** shows a preview at the top.
+Tap your picture in the top bar, then **Passport**.
 
-## What a Stamp shows
+## Stamps
 
-Each Stamp wears its name and the day you earned it. A Stamp from before
-passports existed says **Before** over its day, and its detail says
-"Earned before" that day. A Stamp you have not earned yet is a plain
-outline that says **Not earned**, or **Optional** for the ones you can
-skip.
+Each Stamp shows its name and the day you earned it. Ones you haven't earned yet
+are an outline.
 
-Some Stamps have three levels, I, II and III. Every level wears the same
-colour. Levels count totals, not streaks, and an earned level stays
-earned.
+Tap a Stamp to see how to earn it and how far along you are. Some have three
+levels. Once you earn a level, you keep it.
 
-Tap a Stamp to see its rule and its levels. On your own passport it also
-shows how far along you are and a button to the place where you earn it.
-
-When you earn a Stamp, the bell gets a line for it. Tap the line to open
-that Stamp on your passport. Opening your passport also checks for Stamps
-you have earned since, so a new one can show up while you look.
+You get a notification when you earn a Stamp.
 
 ## Other members' passports
 
-When a verified player has a passport, their player page shows a row with
-their latest Stamps and **Open passport**. Any signed-in member can open
-it. They see what was earned and when, and the rules. They never see your
-progress, your settings or where you are: your place shows on your
-clans' maps, the player map and Near you, never on a passport, and the
-On the Map Stamp only says you set one. On your own passport, its button opens
-[Your place](/docs/your-account#your-place) with the picker ready.
+Tap **Open passport** on a verified player's page to see theirs. Members can see
+which Stamps you've earned and when. They can't see your progress, your settings
+or where you are.
 
-**Copy passport link** on your passport copies the address members can
-open. A passport lives on its account page, at
-`/home/account/<id>/passport`; see
-[Account pages](/docs/verified-players#account-pages).
+**Copy passport link** gives you a link to your own. It only opens for members.
 
 ## The gold mark
 
-The Player verified Stamp keeps the day your player was first verified.
-The gold mark beside a name shows who is verified now, so it can go while
-the Stamp stays. See [Verified players](/docs/verified-players).
+The Player verified Stamp stays once you earn it. The gold mark beside a name
+means the player is [verified](/docs/verified-players) right now.

@@ -1,7 +1,7 @@
 ---
 slug: ladder-decks
 title: "Stats decks"
-description: "The Decks tab in Stats: the decks recorded in your season, how often each was played and how each went."
+description: "The Decks tab in Stats: every deck you played this season, how often you played it and how it did."
 section: ladder
 order: 4
 navTitle: "Decks"
@@ -14,23 +14,14 @@ guide: ladder
 
 ## Decks
 
-**Decks**, at `/home/you/stats/decks`, is every deck you played in the season in the
-chosen mode, most played first, from
-[battles_decks](/docs/tools/battles#battles_decks) with that one `mode` and the
-season: one read for the list and one per shown deck for its cards (six show until **Show all**), so a deck you took
-from Trophy Road into an event has a record on each chip and never one across
-them. A deck is its exact cards, forms and tower troop, so the same eight cards
-with an evolution moved are two decks, and a war deck (which has no tower troop)
-is its own row.
+Every deck you played this season in the mode you picked, most played first. Each
+one shows its cards, average elixir, battles, record and win rate, and how your
+card levels compared with your opponents'.
 
-- **Every chip**: each deck shows its archetype label, its evolutions and hero
-  forms, the days you first and last played it, its average elixir, its eight
-  cards in their real art, its battles, record and win rate, and how many levels
-  your cards sat above or below your opponents', on average.
-- **A swap of forms**: when two decks of one mode are the same eight cards
-  with a form moved, and you put the first down before you picked the
-  second up, the page draws the swap: the forms before and after, the
-  cards that did not change, and each deck's own record. It reads back
-  what happened after the change; it does not say the change caused it.
-- **Duel rounds**: on War, a duel has no single deck, so the decks you played in
-  its rounds have a panel of their own, each round won or lost on its own crowns.
+If you change one card, an evolution, a hero or the tower troop, Elixir counts it
+as a different deck.
+
+- **Swapping an evolution or hero:** if that's all you changed, you see how you
+  did before and after.
+- **War duels:** you play more than one deck in a duel, so those decks have their
+  own list, round by round.

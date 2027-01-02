@@ -115,6 +115,11 @@ before(async () => {
 
 after(async () => scratch?.drop());
 
+// The runs above stamp their attempts from the real clock, so the nights
+// after them count from it too. A fixed date would stop being later.
+const suiteStart = Date.now();
+const nightAt = (n) => new Date(suiteStart + n * 86_400_000);
+
 test("{year_recap: true} is its own op with the batch limits", () => {
   assert.deepEqual(eventOps({ year_recap: true }), ["year_recap"]);
   assert.ok(JOB_LIMITS.year_recap);
@@ -220,12 +225,12 @@ test("short runs always advance: the stalest first, a player below the floor in 
       ).rows.map((r) => [r.subject_tag, r.attempted_at.getTime()]),
     );
   // Each night has time for one batch of one player.
-  const night = async (at) => {
+  const night = async (n) => {
     let batches = 0;
     return storeYearRecaps(db, {
       year: 2026,
       batch: 1,
-      startedAt: new Date(at),
+      startedAt: nightAt(n),
       remainingMs: () => (batches++ === 0 ? 600_000 : 1_000),
     });
   };
@@ -235,29 +240,26 @@ test("short runs always advance: the stalest first, a player below the floor in 
     [NAMED],
   );
   const before = await attempts();
-  const first = await night("2027-01-02T06:35:00Z");
+  const first = await night(1);
   assert.equal(first.players, 1);
   assert.equal(first.incomplete, true);
   assert.equal(first.remaining, 1);
-  const second = await night("2027-01-03T06:35:00Z");
+  const second = await night(2);
   assert.equal(second.players, 1);
   assert.equal(second.remaining, 1);
   const after = await attempts();
   // The two nights took the two unfrozen followed players, one each,
   // QUIET (below the floor, no recap row) included: neither night took
   // the same player twice.
-  const night1 = Date.parse("2027-01-02T06:35:00Z");
-  const night2 = Date.parse("2027-01-03T06:35:00Z");
+  const night1 = nightAt(1).getTime();
+  const night2 = nightAt(2).getTime();
   const taken = [...after].filter(([t, at]) => at !== before.get(t));
   assert.deepEqual(taken.map(([, at]) => at).sort(), [night1, night2]);
   assert.ok(taken.some(([t]) => t === QUIET));
   // The third night starts again with whoever the first night took.
   const firstTaken = taken.find(([, at]) => at === night1)[0];
-  await night("2027-01-04T06:35:00Z");
-  assert.equal(
-    (await attempts()).get(firstTaken),
-    Date.parse("2027-01-04T06:35:00Z"),
-  );
+  await night(3);
+  assert.equal((await attempts()).get(firstTaken), nightAt(3).getTime());
 });
 
 test("a never-computed player goes before every stale one", async () => {
@@ -274,7 +276,7 @@ test("a never-computed player goes before every stale one", async () => {
   const run = await storeYearRecaps(db, {
     year: 2026,
     batch: 1,
-    startedAt: new Date("2027-01-05T06:35:00Z"),
+    startedAt: nightAt(4),
     remainingMs: (() => {
       let n = 0;
       return () => (n++ === 0 ? 600_000 : 1_000);
@@ -285,7 +287,7 @@ test("a never-computed player goes before every stale one", async () => {
     "select attempted_at from year_recap_attempt where subject_tag = $1",
     [FRESH],
   );
-  assert.equal(rows[0]?.attempted_at.toISOString(), "2027-01-05T06:35:00.000Z");
+  assert.equal(rows[0]?.attempted_at.toISOString(), nightAt(4).toISOString());
 });
 
 test("players and clans take turns: a short night still reaches a clan", async () => {
@@ -305,7 +307,7 @@ test("players and clans take turns: a short night still reaches a clan", async (
   const run = await storeYearRecaps(db, {
     year: 2026,
     batch: 1,
-    startedAt: new Date("2027-01-06T06:35:00Z"),
+    startedAt: nightAt(5),
     remainingMs: () => (n++ < 2 ? 600_000 : 1_000),
   });
   assert.equal(run.players, 1);
@@ -315,7 +317,7 @@ test("players and clans take turns: a short night still reaches a clan", async (
     "select attempted_at from year_recap_attempt where subject_kind = 'clan' and subject_tag = $1",
     [CLAN],
   );
-  assert.equal(rows[0]?.attempted_at.toISOString(), "2027-01-06T06:35:00.000Z");
+  assert.equal(rows[0]?.attempted_at.toISOString(), nightAt(5).toISOString());
 });
 
 test("retention keeps a recap for good, whatever its age", async () => {
