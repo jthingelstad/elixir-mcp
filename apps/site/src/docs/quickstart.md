@@ -58,7 +58,7 @@ Turn on the ones you want in [Settings › Emails](/settings/emails).
 
 ## What next
 
-- Tap **Stats** to see [how your season is going](/docs/ladder).
+- Tap **Stats** to see [your stats](/home/you/stats) for the season.
 - [Bring your clan](/docs/bring-your-clan).
 - [Follow a friend](/docs/follow-a-friend).
 - [Connect your own AI](/docs/connect-a-client), if you have one, and ask about
