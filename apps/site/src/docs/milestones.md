@@ -1,54 +1,37 @@
 ---
 slug: milestones
 title: "Milestones"
-description: "Firsts: which moments count and at what steps, why a move down or a repeat never counts, and where they reach you: your timeline as the record learns them, and your digest emails. There is no milestone email of its own."
+description: "Which firsts Elixir tells you about, like a new Arena, a new league or a legendary badge, and where you see them."
 section: friends
 order: 5
 navTitle: "Milestones"
 icon: sparkles
-lede: "A big first (a new arena, a promotion, a new best, a legendary badge) is told on your timeline and in your digest, for you and for the people you follow. Never a move down."
-reviewed: "2026-11-12 the milestone email folded into the one digest; 2026-10-08 for legendary badges as milestones, contract 11.5.2"
+lede: "A new Arena, a new league, a legendary badge. Elixir tells you about big firsts, for you and for the people you follow."
+reviewed: "2027-01-02 shortened"
 callout: ["Choose your emails at Settings › Emails", "/settings/emails", "Open Emails"]
 ---
 
 # Milestones
 
-A milestone is something a player did for the first time on record. Your
-[timeline](/docs/timeline) shows it as soon as the record learns it, and
-your [digest](/docs/email#the-digests) tells it once, with the rest of
-the people you follow and your clan's week.
-
-## Whose moments
-
-Yours, your alts', and those of the friends and players you follow. Each
-reaches you the same way: on the timeline, and in the next digest under
-the player it belongs to.
+A milestone is something a player did for the first time. You see it on
+[your Timeline](/docs/timeline) and in [your emails](/docs/email#the-digests).
 
 ## What counts
 
-| Moment | Counts when |
+| Milestone | When |
 |---|---|
-| A new arena | a player reaches an arena higher than the one they left |
-| A promotion in Ranked | a player reaches a higher league |
-| A new best | best trophies pass a multiple of 500 for the first time on record |
+| A new Arena | reaching a higher Arena |
+| A new league | moving up in Ranked |
+| A new best | every 500 trophies |
 | Career wins | every 1,000 wins |
-| Collection Level | every 5 levels below 100, every 50 up to 1,000, every 100 above |
-| An Evolution or Hero | a form of a card new to the collection (an Evolution and a Hero of one card are two firsts) |
-| A legendary badge | a one-off legendary badge earned |
+| Collection Level | every 5 levels up to 100, every 50 up to 1,000, then every 100 |
+| An Evolution or Hero | getting a new one |
+| A legendary badge | earning one |
 
-A card unlocked and a badge level are items on the timeline and a count
-in the digest, never a headline of their own.
+Each one is told once. Climbing back to an Arena you already reached doesn't
+count, and Elixir never makes news of moving down.
 
-## Firsts only
+If Elixir saw the battle that did it, you can open that battle.
 
-A first is told once. Climbing back into an arena already reached is not
-news, and **a move down never counts**. A new arena and a promotion carry
-the battle that decided them when the record has it, with a link to [the
-battle's own page](/docs/battles#a-battles-page).
-
-## In your digest
-
-Firsts have no email of their own: yours and your alts' lead your part
-of [the digests](/docs/email#the-digests). To hear sooner, turn on the
-daily brief on [Settings › Emails](/settings/emails); to hear at once,
-open your timeline.
+To hear about milestones sooner by email, turn on the daily brief in
+[Settings › Emails](/settings/emails).

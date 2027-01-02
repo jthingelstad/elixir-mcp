@@ -1,20 +1,18 @@
 ---
 slug: choosing-a-tool
 title: "Choosing a tool"
-description: "Which tool answers which shape of question, the four call sequences most answers follow (how am I doing, scout a bracket, name to tag to drill, how have I moved), and the conventions every tool shares on one screen: defaults, windows, verbosity, notes and docs, live reads and the timezone argument."
+description: "Which Elixir tool answers which question, four common sequences of calls, and the rules every tool shares."
 section: connect
 order: 4
 navTitle: "Choosing a tool"
 icon: compass
-lede: "The tool reference is exhaustive. This page is the map: question in, tool out."
+lede: "Find the question you're asking and the tool that answers it."
 ---
 
 # Choosing a tool
 
-The [tool reference](/docs/tools) lists every tool with every argument. This
-page is the shorter thing an agent reads first: given the shape of a
-question, which tool answers it, in what order, and the handful of
-conventions that hold everywhere.
+Find the question, then call the tool. The [tool reference](/docs/tools) has every
+argument.
 
 ## Question shape to tool
 
@@ -28,10 +26,10 @@ conventions that hold everywhere.
 | What day is it in the game? Season, war day, when it rolls | `game_clock` |
 | My clan today: standings, who still has decks | `war_current` (`decks_today` can guide a nudge only while `race_finished_at` is null) |
 | Every current member's W/L/D over a short window | `clans_standings({ days: 1, min_battles: 1 })`, or explicit `from`/`to`; each row carries the ladder `net_trophies` and the `current_streak` too, and one member's battle-by-battle detail is `battles_performance` |
-| Which clanmates played this exact deck? | `battles_decks` for a `deck_hash`, then `battles_query({ deck_hash })` without `player_tag`, and compare the returned tags with `clans_roster`; this is exact deck evidence, not a playstyle similarity score |
+| Which clanmates played this exact deck? | `battles_decks` for a `deck_hash`, then `battles_query({ deck_hash })` without `player_tag`, and compare the returned tags with `clans_roster` |
 | Who has gone quiet? | `clans_roster`, reading `last_seen_in_game` beside `last_recorded_battle` |
 | What is waiting for me in Clan, and how do I stand there? | `clans_my_view` (your own connection only: the policy summary, your own standing line and the Actions waiting for you, each with a link to decide it in Clan; never another member's line or a removal) |
-| Who should be promoted, demoted or removed? | Elixir serves the facts and the clan decides: `clans_participation` (war decks, battles and donations per member per week), `clans_standings` (win rate and activity over a window, with who joined mid-window and whose battles were not recorded), and `clans_roster` (role, tenure, `last_seen_in_game`). Read a member's week with the recording note in view: a low count can be a recording gap. |
+| Who should be promoted, demoted or removed? | Elixir serves the facts and the clan decides: `clans_participation` (war decks, battles and donations per member per week), `clans_standings` (win rate and activity over a window, with who joined mid-window and whose battles were not recorded), and `clans_roster` (role, tenure, `last_seen_in_game`). A low count can mean missing battles. |
 | What did every member do this week, and the weeks before? | `clans_participation` (battles, ranked battles and donations per member per week, and war decks used per race week, in one call) |
 | How has the clan moved over the season: score, war trophies, members, the members' trophies? | `clans_series` (one point per game day, with the aggregates over the members' rows) |
 | How has each member's trophies or rank moved day by day? | `clans_members_series` (every member's day series in one call; compact for first, last and delta) |
@@ -68,84 +66,52 @@ flag; everything else reads the record.
 
 ## Four sequences
 
-**How am I doing.** `players_summary` for the headline (trophies, the fixed
-last 30 days, the most-played deck), then `battles_performance` with a window
-or `before_after` for the comparison the person actually asked about, then
-`battles_decks` if the answer is about decks. Read `meta.freshness_seconds`
-before quoting a number.
+**How am I doing.** `players_summary`, then `battles_performance` for the window they
+asked about, then `battles_decks` if it's about decks. Read `meta.freshness_seconds`
+before you quote a number.
 
-**Scout a bracket.** `game_clock` to know whether it is a battle day, then
-`war_current` once for your own standings and the five clans in the race,
-then `war_rivals` for what the record knows about each rival, then, for the
-one that matters, `war_current({ clan_tag, live: true })` or
-`clans_roster({ clan_tag, live: true })`: a fresh read of any clan, recorded
-or not, served at once if one is in hand, otherwise queued while the record
-answers with `live_status.state: "pending"` and when to call again.
-If a rival's recorded roster returns `not_recorded`, follow its exact
-`clans_roster({ clan_tag, live: true })` retry hint; `live_pending` means wait
-`retry_after_s` and repeat, not that the roster is unobtainable. A live read
-records that reading but does not start an ongoing clan watch.
+**Scout a bracket.** `game_clock` to see if it's a battle day, `war_current` for the
+race, then `war_rivals` for each rival. For one rival, call
+`war_current({ clan_tag, live: true })` or `clans_roster({ clan_tag, live: true })`.
+If it isn't ready, `live_status.state` is `"pending"` and says when to call again. On
+`not_recorded`, make the live call in the hint. On `live_pending`, wait
+`retry_after_s` and repeat.
 
-**Name to tag to drill.** `players_search({ query })` resolves a name (your
-nicknames and clanmates rank first), then any player tool with the tag. In
-the other direction, `players_names` resolves up to 100 tags without the
-live lane, and `players_profile({ live: true })` fetches one the record has
-never named.
+**Name to tag to drill.** `players_search({ query })` finds a name, and your nicknames
+and clanmates come first. Then use any player tool with the tag. `players_names` turns
+up to 100 tags into names. For a player Elixir has never seen, use
+`players_profile({ live: true })`.
 
-**How have I moved.** `players_series` for the series itself (trophies by
-default; `metrics` picks Ranked, a lifetime counter or the clan
-rank; one point per game day with `day`, `kind` and the stamps that wrote
-it), then `battles_performance({ group_by: "week" })` for the win rate and
-mode split behind each stretch of it (clipped weeks say `partial`), and
-`battles_decks` for the `mean_level_gap` behind each deck, so a move can be
-read beside the card levels it was made with. Read
-`applied.window.crosses` on every one: a season roll resets the seasonal
-trophies and the ranked standing, so the two sides of it are not one series.
+**How have I moved.** `players_series` for trophies, rank or a counter by day, then
+`battles_performance({ group_by: "week" })` for the results behind it, and
+`battles_decks` for `mean_level_gap`. Check `applied.window.crosses`: a new season
+resets trophies, so don't compare across it.
 
 ## Conventions on one screen
 
-- **Omit `player_tag` to mean the caller**: your primary player. Omit
-  `clan_tag` to mean that player's current clan; when that clan is not recorded, or there is none, the call is
-  refused with the fixing call in the hint, never answered for another
-  clan. Nothing is looked up first.
-- **Every read names a player or a clan.** No tool reads the whole record or totals every player who ran a deck.
-- **Windows are `from`/`to`**, ISO instants or `YYYY-MM-DD` resolved in the
-  account's timezone; a date-only `to` covers that whole day. The daily
-  series (`players_series`, `clans_series`, `clans_members_series`)
-  run on game days and floor an instant to its day, saying so. `days` and
-  `weeks` are sugar; `season` (`current`, `previous`, `2026-08` or `135`)
-  bounds one season on every windowed tool, `elixir_timeline` included.
-  Every windowed response echoes `applied.window` with a `source` of
-  `argument`, `default`, `unbounded`, `season` or `fixed`, the `season` it
-  starts in and `crosses`, every season roll inside it (a note fires when
-  there is one); see
+- **Omit `player_tag`** to mean your main player. Omit `clan_tag` to mean that
+  player's clan. If there isn't one on record, the call is refused and the hint says
+  what to do.
+- **Every read names a player or a clan.** No tool totals the whole record.
+- **Windows are `from`/`to`**, as ISO instants or `YYYY-MM-DD` in the account's time
+  zone. A date-only `to` covers the whole day. `days`, `weeks` and `season`
+  (`current`, `previous`, `2026-08` or `135`) work too. `applied.window` says what was
+  read, and `crosses` lists any season change inside it. See
   [Windows and timezones](/docs/clocks#windows-and-timezones) and
   [Seasons](/docs/clocks#seasons).
-- **`verbosity: "compact"` is the one size control**, accepted on every
-  tool. It drops the bulk and keeps identities and counts (a tool with one
-  size says so in a note); a result over the delivery cap answers
-  `result_too_large` naming the arguments that narrow it.
-- **Every response carries `notes[]` and `docs`.** The notes are one-sentence
-  caveats to repeat with the numbers; `docs` is a `page#section` for
-  `elixir_docs` where the formulas live.
-- **`live: true` asks for a fresh read** on `players_profile`, `clans_roster`,
-  `war_current`, `battles_query`: served at once if a
-  read inside the API's cache window is in hand, otherwise queued while
-  the record answers now with `live_status.state: "pending"` and when to
-  call again. `live_fetch` is the raw catch-all and the last resort; it
-  stores nothing, and refuses a battle log, which never fits the cap.
-- **`timezone`** on any windowed tool names an IANA zone for that call's
-  date-only bounds and local labels, for agents serving people in several
-  zones.
-- **Errors are a closed set** with a `hint` naming the next call; check the
-  body, not only the transport flag. The codes are on the
+- **`verbosity: "compact"`** makes any answer smaller. `result_too_large` names the
+  arguments that narrow it.
+- **Repeat `notes[]`** with the numbers. `docs` names the page to read in
+  `elixir_docs`.
+- **`live: true`** asks for a fresh read on `players_profile`, `clans_roster`,
+  `war_current` and `battles_query`. If it's queued, you get the recorded answer now.
+  `live_fetch` is the last resort. It stores nothing and can't fetch a battle log.
+- **`timezone`** sets the zone for one call.
+- **Errors come with a `hint`** that names the next call. The codes are on the
   [Protocol reference](/docs/protocol#errors).
-- **A heavy aggregation can return `query_timeout`** rather than a partial
-  answer. Retry after a few seconds, or narrow `from`/`to`; lowering `limit`
-  only reduces output, not scan cost. Keep the request id if it persists.
+- **On `query_timeout`**, wait a few seconds or narrow `from`/`to`. A smaller `limit`
+  doesn't help.
 
-Two tools read Clan. `clans_my_view` reads your own view (the policy
-summary, their standing line, the Actions waiting for them), for a player
-you have verified; see [Your own view](/docs/clan-your-own-view#your-own-view).
-`clans_directory` reads the clan directory, the public part of every saved
-policy, as you read it in Find ([Clan directory](/docs/clan-directory#agents)).
+`clans_my_view` reads [your own view](/docs/clan-your-own-view#your-own-view) of your
+clan, for a player you've verified. `clans_directory` reads the
+[clan directory](/docs/clan-directory#agents).

@@ -1,13 +1,13 @@
 ---
 slug: about
 title: "About Elixir"
-description: "Elixir is the missing social layer of Clash Royale: follow your friends and your clan, see how they play, and cheer them on. What it is, how you use it, what feeds it, and who runs it."
+description: "Elixir is the missing social layer of Clash Royale: follow your friends and your clan, see how they play, and cheer them on. What you can do here, where the battles come from, and who runs it."
 section: start
 order: 1
 navTitle: "Welcome"
 icon: info
 lede: "Follow your friends and your clan, see how they play, and cheer them on."
-reviewed: "2026-11-23 your own agent, and Discord by webhook; 2026-11-14 the family pages are gone; 2026-11-13 the social layer first; 2026-10-12 who writes the words"
+reviewed: "2027-01-02 shortened"
 callout: ["Open it at Status and data", "/data", "Status and data"]
 ---
 
@@ -20,60 +20,46 @@ Most of Clash Royale is you against one opponent. You can add friends in
 the game, but you can't see their battles or celebrate what they pull off.
 Elixir fixes that.
 
-- **Follow the players you care about.** Their sessions, their firsts (a new
-  Arena, a new league) and their best battles land in one feed on
-  [your Timeline](/timeline), newest first, with your own play in it.
+- **Follow players you care about.** Their battles, new Arenas and new leagues
+  show up on [your Timeline](/timeline), next to your own.
 - **Cheer them on.** There are twenty cheers to pick from.
-- **Show off.** Post about one of your own battles and tell the story in your
-  own words.
-- **Keep up with your clan.** Follow it to see its week. Lead it? Run it on
-  your clan's rules in [Clan](/clan).
-- **Get your digests.** Your friends and your clan's news by email, daily,
-  weekly or each season, so you keep up even when you don't open Elixir.
+- **Show off.** Post about one of your own battles in your own words.
+- **Keep up with your clan.** Follow it to see its week. If you lead it, run it
+  from [Clan](/clan).
+- **Get it by email.** Your friends and your clan, daily, weekly or each season.
 
-**Getting started:** sign in, add your player tag, follow a few people and
-choose your emails. The [Quickstart](/docs/quickstart) walks you through it.
-Everything inside needs an account. A post someone shares opens for
-anyone; a battle link opens once you sign in.
+The [Quickstart](/docs/quickstart) gets you set up in four steps. You need an
+account to look around. A shared post opens for anyone.
 
-**What powers it:** the Clash Royale API only knows what's true right now:
-your last ~30 battles, your trophies today. Elixir's
-[collectors](/docs/operators) keep reading, store every battle once (however
-many members saw it), and use them for daily records, war results and your Timeline. Following a player is what starts recording them
-([Recording and coverage](/docs/recording)). That same record is your season
-in [Stats](/home/you/stats), your clan's week in [Clan](/clan), and the facts
-behind every feed item and digest.
+## Where the battles come from
 
-**Bring your own AI:** connect an AI agent over MCP and ask it about your
-games. *"How has my ladder win rate changed since I swapped Cannon for
-Musketeer?"* is the kind of question it can answer. It's optional: you don't
-need an agent to use Elixir. Connect it at `https://elixir.poapkings.com/mcp`
-with Claude or another MCP client
-([Connect a client](/docs/connect-a-client)).
+Clash Royale only shares your last 30 battles or so. Elixir keeps checking and
+saves each one, so your history keeps growing. It starts when somebody follows
+the player. See [Recording and coverage](/docs/recording).
 
-**Who runs it:** this is a hobby service operated by Jamie Thingelstad
-for the POAP KINGS clan and friends. It is free, and no paid version is
-planned (see [Terms](/docs/terms)). Occasional product updates go out on the
-Elixir newsletter. New signup has a checked “Send me Elixir product news”
-box; uncheck it before requesting your sign-in email to skip enrollment.
-Every issue has an unsubscribe
-link, and unsubscribing sticks.
+## Bring your own AI
 
-**Who writes the words:** Elixir's own voice (the emails, the timeline's
-lines, Stats and this site) is written from the record by code, and
-Elixir pays for no language model. A model writes only where someone
-brings their own: a clan's leaders can add the clan's own key in
-[Clan](/docs/clan-policy) to draft messages, and your own AI agent writes
-its own answers from the record it reads here.
+You can connect an AI app and ask it things like "How has my ladder win rate
+changed since I swapped Cannon for Musketeer?" You don't need one to use Elixir.
+See [Connect a client](/docs/connect-a-client).
 
-**Inside Elixir:** [Clan](/clan) helps you run your clan: standing, the
-Elder band and the actions leaders decide, using your clan's own policy.
-[Stats](/home/you/stats) explores your own play, mode by mode.
-[Elixir Drop](https://drop.poapkings.com) is a separate elixir-cost learning
-game. A clan's leaders can send its news to the clan's Discord from
-Clan ([Clan Discord](/docs/clan-discord)). The code is public. Start at
-[jthingelstad/elixir-mcp](https://github.com/jthingelstad/elixir-mcp);
-the [Architecture](/docs/architecture) page maps the related repos.
+Elixir itself doesn't use AI to write anything. The emails, the Timeline and
+your Stats are all written by ordinary code. A clan's leaders can add their own
+AI key to help draft [clan messages](/docs/clan-policy).
+
+## Who runs it
+
+Jamie Thingelstad runs Elixir as a hobby, for the POAP KINGS clan and friends.
+It's free, and no paid version is planned (see [Terms](/docs/terms)).
+
+Elixir sends product news by email now and then. The box for it is checked when
+you sign up, so uncheck it if you don't want it. Every issue has an unsubscribe
+link.
+
+The code is public at
+[jthingelstad/elixir-mcp](https://github.com/jthingelstad/elixir-mcp).
+[Elixir Drop](https://drop.poapkings.com) is Jamie's separate game for learning
+what cards cost.
 
 *This material is unofficial and is not endorsed by Supercell. For more
 information see Supercell’s Fan Content Policy:
